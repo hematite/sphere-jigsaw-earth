@@ -1,13 +1,28 @@
 import type { DragVisualState, SphericalJigsawGame, ToastPayload } from './game';
-import {
-  GLOBE_THEMES,
-  GLOBE_VARIATIONS,
-  getResolvedGlobeStyle,
-} from './earthMap';
+import { GLOBE_VARIATIONS } from './earthMap';
 import { isBgmTrackId, type BgmSelection } from './audio';
 import {
+  BGM_TRACK_LABELS,
+  MENU_FEATURE_TIPS_BY_LANG,
+  SUBDIVISION_TEXTS,
+  applyDocumentLanguage,
+  getLanguage,
+  getLocalizedBadgeLabels,
+  getLocalizedFilterLabels,
+  getLocalizedSubdivisionDualFigure,
+  getLocalizedSubdivisionDualInfo,
+  getLocalizedThemeText,
+  getLocalizedVariationText,
+  getPerFaceSplitLabel,
+  onLanguageChange,
+  setLanguage,
+  t,
+  toggleLanguage,
+  type Language,
+} from './i18n';
+import { getLocalizedLandmark } from './landmarksEn';
+import {
   SUBDIVISION_METHODS,
-  getSubdivisionEquivalenceInfo,
   type GameMode,
   type GameStateSnapshot,
   type GlobeTheme,
@@ -18,96 +33,7 @@ import {
   type TrayFilter,
 } from './types';
 
-interface MenuFeatureTip {
-  badge: string;
-  title: string;
-  body: string;
-}
-
 const MENU_TIP_INTERVAL_MS = 30_000;
-
-const MENU_FEATURE_TIPS: readonly MenuFeatureTip[] = [
-  {
-    badge: 'テーマ・地球',
-    title: '夜の地球バリエーション',
-    body: '世界各国の都市が放つ黄金の街明かりを手がかりに、夜の地球を組み上げられます。',
-  },
-  {
-    badge: 'テーマ・地球',
-    title: '古地図バリエーション',
-    body: '羊皮紙の風合いと大航海時代の主要航路を描いた特別仕様。航路のつながりが配置のヒントになります。',
-  },
-  {
-    badge: 'テーマ・地球',
-    title: '地形図＆地図帳スタイル',
-    body: '標高と等高線が映える「地形図」や、海流イラスト入りの「地図帳」で異なる手触りを楽しめます。',
-  },
-  {
-    badge: 'テーマ・月面',
-    title: '海と緑の月「テラフォーミング後」',
-    body: 'クレーターが並ぶ標準月面に加え、月海に青い海・中腹に緑の草原・極域に氷冠が広がるテラフォーミング後の月も遊べます。',
-  },
-  {
-    badge: 'テーマ・火星',
-    title: '青い火星「テラフォーム」',
-    body: '赤い渓谷と極冠の標準火星に加え、海と緑が広がるテラフォーム版やMOLA風標高マップも遊べます。',
-  },
-  {
-    badge: 'テーマ・天球',
-    title: '星座図と実視星空の天球パズル',
-    body: '星座線で星々を結ぶ「星座図」と、見かけの等級・星の色（青白〜赤）を忠実に再現した星座線なしの「実視星空」を楽しめます。',
-  },
-  {
-    badge: 'テーマ・どうぶつ',
-    title: 'まんまる動物パズル',
-    body: 'ラバーダック・パンダ・三毛猫の3種類！目や耳、首輪の鈴、しっぽなどの模様を手がかりに球体を組み上げられます。',
-  },
-  {
-    badge: '分割手法',
-    title: '正八面体（24〜864ピース）',
-    body: '8つの面をそれぞれ3つの四角形に分割。入門の24ピースから極限の864ピースまで挑戦できます。',
-  },
-  {
-    badge: '分割手法',
-    title: 'C60フラーレン分割',
-    body: 'サッカーボール状の五角形と六角形をベースにした特殊分割。180・720ピースの歯ごたえある構成です。',
-  },
-  {
-    badge: '分割手法',
-    title: '正二十面体（最大960ピース）',
-    body: '球面に最も均一に近い20面体ベースの分割。60ピースから最大960ピースまで緻密な形状を楽しめます。',
-  },
-  {
-    badge: '分割手法',
-    title: '立方体＆双対多面体の豆知識',
-    body: '6面グリッドを球面へ投影する分割手法。ピース数カードの「i」アイコンから正八面体との双対関係を確認できます。',
-  },
-  {
-    badge: 'ゲームモード',
-    title: 'リラックス vs タイムアタック',
-    body: 'マイペースに楽しめるリラックスモードと、最速クリア記録を競うタイムアタックを自由に選べます。',
-  },
-  {
-    badge: 'アシスト機能',
-    title: 'ヒント表示＆場所ヒント',
-    body: 'ヒントONなら正解エリア付近でピースがふわっと光ります。プレイ中は「場所ヒント」で正解方向へ自動回転します。',
-  },
-  {
-    badge: '操作TIPS',
-    title: '自由回転と極固定モード',
-    body: 'プレイ中のHUDや一時停止メニューから、両極を越えて回せる「自由回転」と北を上に保つ「極固定」を切り替えられます。',
-  },
-  {
-    badge: '表示TIPS',
-    title: '下絵スライダーで難易度調整',
-    body: 'プレイ画面右下のスライダーで、ベース球体のコントラスト・ぼかし・彩度をリアルタイムに調整できます。',
-  },
-  {
-    badge: 'サウンド',
-    title: '多彩なBGMと音量調整',
-    body: 'カフェ・ジャズ・宇宙・自然・ニュース・天気予報など全11曲のBGMと音量を、プレイ中もいつでも切り替えられます。',
-  },
-];
 
 function formatTime(seconds: number): string {
   const clamped = Math.max(0, seconds);
@@ -136,6 +62,11 @@ export class GameUI {
   private titleTipInterval: number | null = null;
   private titleTipInitialTimeout: number | null = null;
 
+  private currentLang: Language = getLanguage();
+  private unsubscribeLang: (() => void) | null = null;
+  private activeInfoGetText: (() => string | null) | null = null;
+  private currentTickerTipIndex = 0;
+
   // DOM elements
   private appEl: HTMLElement;
   private titleOverlay: HTMLElement;
@@ -143,11 +74,17 @@ export class GameUI {
   private pieceTrayEl: HTMLElement;
   private pauseOverlay: HTMLElement;
   private startBtn: HTMLButtonElement;
+  private resumeSavedBtn: HTMLButtonElement;
+  private resumeSavedTitleEl: HTMLElement;
+  private resumeSavedMetaEl: HTMLElement;
   private bestTimePreview: HTMLElement;
   private variationLabelEl: HTMLElement;
   private variationCardsEl: HTMLElement;
   private pieceCountLabelEl: HTMLElement;
   private pieceCardsEl: HTMLElement;
+  private hintModeButtons: NodeListOf<HTMLButtonElement>;
+  private langButtons: NodeListOf<HTMLButtonElement>;
+  private hudLangBtn: HTMLButtonElement;
 
   private hudProgressText: HTMLElement;
   private hudProgressBar: HTMLElement;
@@ -165,10 +102,16 @@ export class GameUI {
   private pauseBgmVolumeWrap: HTMLElement;
   private pauseBgmVolumeSlider: HTMLInputElement;
   private pauseBgmVolumeValue: HTMLElement;
+  private pauseSeBtn: HTMLButtonElement;
+  private pauseFocusBtn: HTMLButtonElement;
   private pauseRotationButtons: NodeListOf<HTMLButtonElement>;
   private pauseRotationDesc: HTMLElement;
   private hudSeBtn: HTMLButtonElement;
   private hudMenuBtn: HTMLButtonElement;
+  private globeAdjustWrap: HTMLElement;
+  private globeSlidersPanel: HTMLElement;
+  private hudAdjustBtn: HTMLButtonElement;
+  private adjustPanelOpen = false;
   private hudContrastSlider: HTMLInputElement;
   private hudContrastValue: HTMLElement;
   private hudBlurSlider: HTMLInputElement;
@@ -188,14 +131,22 @@ export class GameUI {
   private dragGhostEl: HTMLElement;
   private dragGhostImg: HTMLImageElement;
   private infoTooltipEl: HTMLElement;
+  private infoTooltipFigEl: HTMLElement;
+  private infoTooltipImgWrapEl: HTMLElement;
+  private infoTooltipImgEl: HTMLImageElement;
+  private infoTooltipCaptionEl: HTMLElement;
   private infoTooltipTextEl: HTMLElement;
   private activeInfoAnchor: HTMLElement | null = null;
+  private activeInfoSubdivision: SubdivisionMethod | null = null;
   private infoTooltipPinned = false;
   private pieceDropdownMenuEl: HTMLElement;
   private pieceDropdownOpen = false;
   private pieceDropdownAnchor: HTMLButtonElement | null = null;
   private currentDropdownValue: PieceCount | null = null;
   private titleTipStackEl: HTMLElement;
+  private titleTipTickerEl: HTMLElement;
+  private titleTipTickerBadgeEl: HTMLElement;
+  private titleTipTickerTextEl: HTMLElement;
 
   constructor(game: SphericalJigsawGame) {
     this.game = game;
@@ -206,11 +157,17 @@ export class GameUI {
     this.pieceTrayEl = document.getElementById('piece-tray')!;
     this.pauseOverlay = document.getElementById('pause-overlay')!;
     this.startBtn = document.getElementById('btn-start') as HTMLButtonElement;
+    this.resumeSavedBtn = document.getElementById('btn-resume-saved') as HTMLButtonElement;
+    this.resumeSavedTitleEl = document.getElementById('resume-saved-title')!;
+    this.resumeSavedMetaEl = document.getElementById('resume-saved-meta')!;
     this.bestTimePreview = document.getElementById('title-best-time')!;
     this.variationLabelEl = document.getElementById('variation-label')!;
     this.variationCardsEl = document.getElementById('variation-cards')!;
     this.pieceCountLabelEl = document.getElementById('piece-count-label')!;
     this.pieceCardsEl = document.getElementById('piece-cards')!;
+    this.hintModeButtons = document.querySelectorAll<HTMLButtonElement>('[data-hint-mode]');
+    this.langButtons = document.querySelectorAll<HTMLButtonElement>('[data-lang-btn]');
+    this.hudLangBtn = document.getElementById('btn-hud-lang') as HTMLButtonElement;
 
     this.hudProgressText = document.getElementById('hud-progress-text')!;
     this.hudProgressBar = document.getElementById('hud-progress-fill')!;
@@ -228,10 +185,15 @@ export class GameUI {
     this.pauseBgmVolumeWrap = document.getElementById('pause-bgm-volume-wrap')!;
     this.pauseBgmVolumeSlider = document.getElementById('pause-bgm-volume-slider') as HTMLInputElement;
     this.pauseBgmVolumeValue = document.getElementById('pause-bgm-volume-value')!;
+    this.pauseSeBtn = document.getElementById('btn-pause-se') as HTMLButtonElement;
+    this.pauseFocusBtn = document.getElementById('btn-pause-focus') as HTMLButtonElement;
     this.pauseRotationButtons = document.querySelectorAll<HTMLButtonElement>('[data-rotation-mode]');
     this.pauseRotationDesc = document.getElementById('pause-rotation-desc')!;
     this.hudSeBtn = document.getElementById('btn-hud-se') as HTMLButtonElement;
     this.hudMenuBtn = document.getElementById('btn-hud-menu') as HTMLButtonElement;
+    this.globeAdjustWrap = document.getElementById('globe-adjust-wrap')!;
+    this.globeSlidersPanel = document.getElementById('globe-sliders-panel')!;
+    this.hudAdjustBtn = document.getElementById('btn-hud-adjust') as HTMLButtonElement;
     this.hudContrastSlider = document.getElementById('hud-contrast-slider') as HTMLInputElement;
     this.hudContrastValue = document.getElementById('hud-contrast-value')!;
     this.hudBlurSlider = document.getElementById('hud-blur-slider') as HTMLInputElement;
@@ -251,17 +213,37 @@ export class GameUI {
     this.dragGhostEl = document.getElementById('drag-ghost')!;
     this.dragGhostImg = document.getElementById('drag-ghost-img') as HTMLImageElement;
     this.infoTooltipEl = document.getElementById('subdiv-info-tooltip')!;
+    this.infoTooltipFigEl = document.getElementById('subdiv-info-tooltip-fig')!;
+    this.infoTooltipImgWrapEl = document.getElementById('subdiv-info-tooltip-img-wrap')!;
+    this.infoTooltipImgEl = document.getElementById('subdiv-info-tooltip-img') as HTMLImageElement;
+    this.infoTooltipCaptionEl = document.getElementById('subdiv-info-tooltip-caption')!;
     this.infoTooltipTextEl = document.getElementById('subdiv-info-tooltip-text')!;
+    this.infoTooltipImgEl.addEventListener('error', () => {
+      // Graceful fallback if figure fails to load: hide image box while preserving caption & description
+      this.infoTooltipImgWrapEl.classList.add('hidden');
+      if (this.activeInfoAnchor && this.infoTooltipEl.classList.contains('visible')) {
+        this.positionInfoTooltip(this.activeInfoAnchor);
+      }
+    });
+    this.infoTooltipImgEl.addEventListener('load', () => {
+      this.infoTooltipImgWrapEl.classList.remove('hidden');
+      if (this.activeInfoAnchor && this.infoTooltipEl.classList.contains('visible')) {
+        this.positionInfoTooltip(this.activeInfoAnchor);
+      }
+    });
     this.pieceDropdownMenuEl = document.getElementById('piece-dropdown-menu')!;
     this.titleTipStackEl = document.getElementById('title-tip-stack')!;
-
-    this.renderVariationCards('earth', 'standard');
-    this.renderPieceCountCards('octahedron', 96);
+    this.titleTipTickerEl = document.getElementById('title-tip-ticker')!;
+    this.titleTipTickerBadgeEl = document.getElementById('title-tip-ticker-badge')!;
+    this.titleTipTickerTextEl = document.getElementById('title-tip-ticker-text')!;
 
     this.bindControls();
-    this.updateDeviceControlCopy();
-    this.updateAudioButtons();
+    this.applyLanguage(this.currentLang);
     this.bindGameEvents();
+
+    this.unsubscribeLang = onLanguageChange((lang) => {
+      this.applyLanguage(lang);
+    });
 
     // Refresh timer display smoothly at 10Hz during active Time Attack
     this.timerInterval = window.setInterval(() => {
@@ -272,14 +254,236 @@ export class GameUI {
     }, 100);
   }
 
-  private showInfoTooltip(anchor: HTMLElement, text: string, pinned = false): void {
-    this.activeInfoAnchor = anchor;
-    this.infoTooltipPinned = pinned;
-    this.infoTooltipTextEl.textContent = text;
-    this.infoTooltipEl.setAttribute('aria-hidden', 'false');
-    this.infoTooltipEl.classList.toggle('pinned', pinned);
-    this.infoTooltipEl.classList.add('visible');
+  private applyLanguage(lang: Language): void {
+    this.currentLang = lang;
+    applyDocumentLanguage(lang);
+    const s = t(lang);
 
+    // Language toggle buttons (title & pause modal)
+    this.langButtons.forEach((btn) => {
+      const isActive = btn.dataset.langBtn === lang;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+
+    // HUD compact flag toggle
+    this.hudLangBtn.title = s.langToggleTitle;
+    this.hudLangBtn.setAttribute('aria-label', s.langToggleAria);
+    this.hudLangBtn.querySelectorAll<HTMLElement>('[data-lang-flag]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.langFlag === lang);
+    });
+
+    // Title screen static texts
+    const setText = (id: string, text: string) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    setText('title-heading', s.gameTitle);
+    setText('title-subtitle', s.gameSubtitle);
+    setText('label-theme', s.sectionTheme);
+    setText('label-subdivision', s.sectionSubdivision);
+    setText('label-game-mode', s.sectionGameMode);
+    setText('label-hint-mode', s.sectionHint);
+    this.startBtn.textContent =
+      this.startBtn.dataset.gate === 'loading' ? s.startLoading : s.startReady;
+    this.renderResumeSavedButton();
+    this.titleTipStackEl.setAttribute('aria-label', s.titleTipsAria);
+    this.titleTipTickerEl.setAttribute('aria-label', s.titleTipsAria);
+    this.titleTipTickerEl.title = s.tipClickMore;
+    this.renderTitleTipTicker(this.currentTickerTipIndex, false);
+
+    // Theme cards
+    document.querySelectorAll<HTMLButtonElement>('[data-theme]').forEach((btn) => {
+      const theme = btn.dataset.theme as GlobeTheme;
+      const meta = getLocalizedThemeText(theme, lang);
+      const numEl = btn.querySelector('.choice-num');
+      const subEl = btn.querySelector('.choice-sub');
+      if (numEl) numEl.textContent = meta.label;
+      if (subEl) subEl.textContent = meta.subtitle;
+    });
+
+    // Subdivision cards
+    document.querySelectorAll<HTMLButtonElement>('[data-subdivision]').forEach((btn) => {
+      const method = btn.dataset.subdivision as SubdivisionMethod;
+      const meta = SUBDIVISION_TEXTS[lang][method];
+      if (!meta) return;
+      const numEl = btn.querySelector('.choice-num');
+      const subEl = btn.querySelector('.choice-sub');
+      const badgeEl = btn.querySelector('.piece-info-btn');
+      if (numEl) numEl.textContent = meta.label;
+      if (subEl) subEl.textContent = meta.subtitle;
+      if (badgeEl) badgeEl.setAttribute('aria-label', s.infoBadgeAria);
+    });
+
+    // Game mode segmented buttons
+    const relaxBtn = document.querySelector<HTMLButtonElement>('[data-mode="relax"]');
+    const taBtn = document.querySelector<HTMLButtonElement>('[data-mode="timeattack"]');
+    if (relaxBtn) relaxBtn.textContent = s.modeRelax;
+    if (taBtn) taBtn.textContent = s.modeTimeAttack;
+
+    // Hint segmented buttons
+    const hintOnBtn = document.querySelector<HTMLButtonElement>('[data-hint-mode="on"]');
+    const hintOffBtn = document.querySelector<HTMLButtonElement>('[data-hint-mode="off"]');
+    if (hintOnBtn) hintOnBtn.textContent = s.hintOnShort;
+    if (hintOffBtn) hintOffBtn.textContent = s.hintOffShort;
+
+    // HUD static labels & titles
+    setText('hud-progress-label', s.hudProgress);
+    setText('hud-timer-label', s.hudTimer);
+    this.hudRotationBtn.title = s.hudRotationTitle;
+    this.hudLevelNorthBtn.textContent = s.hudLevelNorth;
+    this.hudLevelNorthBtn.title = s.hudLevelNorthTitle;
+    this.hudFocusBtn.textContent = s.hudFocus;
+    this.hudBgmSelect.setAttribute('aria-label', s.hudBgmAria);
+    this.hudBgmSelect.title = s.hudBgmTitle;
+    this.hudBgmVolumeWrap.title = s.hudBgmVolTitle;
+    this.hudBgmVolumeSlider.setAttribute('aria-label', s.hudBgmVolAria);
+    this.hudMenuBtn.textContent = s.hudMenu;
+    this.toastEl.title = s.hudToastCloseTitle;
+
+    // BGM dropdown options (HUD & Pause)
+    const bgmLabels = BGM_TRACK_LABELS[lang];
+    Array.from(this.hudBgmSelect.options).forEach((opt) => {
+      if (opt.value === 'off') {
+        opt.textContent = s.hudBgmOffOption;
+      } else if (isBgmTrackId(opt.value)) {
+        opt.textContent = `${s.hudBgmOptionPrefix}${bgmLabels[opt.value].shortLabel}`;
+      }
+    });
+    Array.from(this.pauseBgmSelect.options).forEach((opt) => {
+      if (opt.value === 'off') {
+        opt.textContent = s.pauseBgmOffOption;
+      } else if (isBgmTrackId(opt.value)) {
+        opt.textContent = bgmLabels[opt.value].label;
+      }
+    });
+
+    // Adjust popover & sliders
+    this.globeSlidersPanel.setAttribute('aria-label', s.hudAdjustDialogAria);
+    setText('label-slider-contrast', s.sliderContrast);
+    setText('label-slider-blur', s.sliderBlur);
+    setText('label-slider-saturation', s.sliderSaturation);
+    this.hudContrastSlider.setAttribute('aria-label', s.sliderContrastAria);
+    this.hudBlurSlider.setAttribute('aria-label', s.sliderBlurAria);
+    this.hudSaturationSlider.setAttribute('aria-label', s.sliderSaturationAria);
+    this.hudAdjustBtn.textContent = s.hudAdjustBtn;
+    this.hudAdjustBtn.title = s.hudAdjustTitle;
+
+    // Tray header
+    this.pieceTrayEl.setAttribute('aria-label', s.trayAria);
+    setText('tray-title-label', s.trayTitle);
+    this.trayZoomBtn.title = s.trayZoomTitle;
+    this.updateTrayZoomUI();
+
+    // Pause modal
+    setText('pause-heading', s.pauseHeading);
+    setText('pause-lang-label', s.pauseLanguageLabel);
+    setText('pause-rotation-label', s.pauseRotationLabel);
+    this.pauseRotationButtons.forEach((btn) => {
+      btn.textContent =
+        btn.dataset.rotationMode === 'orbit' ? s.pauseRotationOrbit : s.pauseRotationFree;
+    });
+    setText('pause-bgm-label', s.pauseBgmLabel);
+    this.pauseBgmSelect.setAttribute('aria-label', s.hudBgmAria);
+    setText('pause-bgm-volume-label', s.pauseBgmVolumeLabel);
+    this.pauseBgmVolumeSlider.setAttribute('aria-label', s.hudBgmVolAria);
+    setText('btn-resume', s.pauseResume);
+    setText('btn-pause-focus', s.pauseFocus);
+    setText('btn-restart', s.pauseRestart);
+    setText('btn-back-title', s.pauseBackTitle);
+
+    // Floating dropdown & info tooltip
+    this.pieceDropdownMenuEl.setAttribute('aria-label', s.pieceDropdownAria);
+    this.infoTooltipEl.title = s.infoTooltipCloseTitle;
+    setText('subdiv-info-tooltip-close', s.infoTooltipCloseText);
+
+    // Force rebuild of dynamic variation & piece cards in new language
+    this.renderedVariationTheme = null;
+    this.activeSubdivision = null;
+
+    // Re-localize any currently stacked title tips in place
+    const tipsList = MENU_FEATURE_TIPS_BY_LANG[lang];
+    Array.from(this.titleTipStackEl.children).forEach((child) => {
+      if (!(child instanceof HTMLElement)) return;
+      const idx = Number(child.dataset.tipIndex);
+      if (!Number.isFinite(idx) || !tipsList[idx]) return;
+      const tip = tipsList[idx];
+      const badgeEl = child.querySelector('.title-tip-badge');
+      const titleEl = child.querySelector('.title-tip-title');
+      const bodyEl = child.querySelector('.title-tip-body');
+      const hintEl = child.querySelector('.title-tip-hint');
+      const pinBtn = child.querySelector<HTMLButtonElement>('.title-tip-pin');
+      if (badgeEl) badgeEl.textContent = tip.badge;
+      if (titleEl) titleEl.textContent = tip.title;
+      if (bodyEl) bodyEl.textContent = tip.body;
+      if (hintEl) hintEl.textContent = s.tipClickMore;
+      if (pinBtn) {
+        const isPinned = child.dataset.pinned === '1';
+        pinBtn.setAttribute('aria-label', s.tipPinAria);
+        pinBtn.title = isPinned ? s.tipUnpinTitle : s.tipPinTitle;
+      }
+    });
+
+    // Re-localize currently visible info tooltip if open
+    if (this.infoTooltipEl.classList.contains('visible') && this.activeInfoGetText) {
+      const updated = this.activeInfoGetText();
+      if (updated) {
+        this.infoTooltipTextEl.textContent = updated;
+      }
+      this.renderInfoTooltipFigure(this.activeInfoSubdivision);
+      if (this.activeInfoAnchor) {
+        this.positionInfoTooltip(this.activeInfoAnchor);
+      }
+    }
+
+    // Re-localize currently visible landmark toast if open
+    if (this.toastEl.classList.contains('is-landmark') && this.toastEl.classList.contains('visible')) {
+      const activeLm = this.game.getActiveLandmark();
+      if (activeLm) {
+        const loc = getLocalizedLandmark(activeLm, lang);
+        this.toastTitleEl.textContent = `📍 ${loc.name}`;
+        this.toastBodyEl.textContent = loc.desc;
+      }
+    }
+
+    this.updateAudioButtons();
+    const snap = this.game.getSnapshot();
+    this.syncState(snap);
+    this.renderTray();
+    if (window.game) {
+      window.game.state = this.game.getSnapshot();
+    }
+  }
+
+  private renderInfoTooltipFigure(method: SubdivisionMethod | null): void {
+    if (!method) {
+      this.infoTooltipFigEl.classList.add('hidden');
+      return;
+    }
+    const fig = getLocalizedSubdivisionDualFigure(method, this.currentLang);
+    this.infoTooltipFigEl.classList.remove('hidden');
+    if (this.infoTooltipImgEl.dataset.figSrc !== fig.imageUrl) {
+      this.infoTooltipImgWrapEl.classList.remove('hidden');
+      this.infoTooltipImgEl.dataset.figSrc = fig.imageUrl;
+      this.infoTooltipImgEl.src = fig.imageUrl;
+    }
+    this.infoTooltipImgEl.alt = fig.alt;
+
+    this.infoTooltipCaptionEl.innerHTML = '';
+    const leftSpan = document.createElement('span');
+    leftSpan.className = 'info-tooltip-caption-left';
+    leftSpan.textContent = fig.leftLabel;
+    const arrowSpan = document.createElement('span');
+    arrowSpan.className = 'info-tooltip-caption-arrow';
+    arrowSpan.setAttribute('aria-hidden', 'true');
+    arrowSpan.textContent = '⇄';
+    const rightSpan = document.createElement('span');
+    rightSpan.className = 'info-tooltip-caption-right';
+    rightSpan.textContent = fig.rightLabel;
+    this.infoTooltipCaptionEl.append(leftSpan, arrowSpan, rightSpan);
+  }
+
+  private positionInfoTooltip(anchor: HTMLElement): void {
     const rect = anchor.getBoundingClientRect();
     const tipRect = this.infoTooltipEl.getBoundingClientRect();
     const pad = 10;
@@ -294,17 +498,43 @@ export class GameUI {
     this.infoTooltipEl.style.top = `${Math.round(top)}px`;
   }
 
+  private showInfoTooltip(
+    anchor: HTMLElement,
+    text: string,
+    pinned = false,
+    getText?: () => string | null,
+    subdivisionMethod: SubdivisionMethod | null = null,
+  ): void {
+    this.activeInfoAnchor = anchor;
+    this.activeInfoGetText = getText ?? null;
+    this.activeInfoSubdivision = subdivisionMethod;
+    this.infoTooltipPinned = pinned;
+    this.renderInfoTooltipFigure(subdivisionMethod);
+    this.infoTooltipTextEl.textContent = text;
+    this.infoTooltipEl.setAttribute('aria-hidden', 'false');
+    this.infoTooltipEl.classList.toggle('pinned', pinned);
+    this.infoTooltipEl.classList.add('visible');
+    this.positionInfoTooltip(anchor);
+  }
+
   private hideInfoTooltip(anchor?: HTMLElement, force = false): void {
     if (!force && this.infoTooltipPinned) return;
     if (anchor && this.activeInfoAnchor && this.activeInfoAnchor !== anchor) return;
     this.activeInfoAnchor = null;
+    this.activeInfoGetText = null;
+    this.activeInfoSubdivision = null;
     this.infoTooltipPinned = false;
     this.infoTooltipEl.classList.remove('visible', 'pinned');
     this.infoTooltipEl.setAttribute('aria-hidden', 'true');
   }
 
-  private togglePinnedInfoTooltip(anchor: HTMLElement, text: string | null): void {
+  private togglePinnedInfoTooltip(
+    anchor: HTMLElement,
+    getText: () => string | null,
+    subdivisionMethod: SubdivisionMethod | null = null,
+  ): void {
     this.closePieceDropdown();
+    const text = getText();
     if (!text) {
       this.hideInfoTooltip(undefined, true);
       return;
@@ -316,13 +546,13 @@ export class GameUI {
     ) {
       this.hideInfoTooltip(undefined, true);
     } else {
-      this.showInfoTooltip(anchor, text, true);
+      this.showInfoTooltip(anchor, text, true, getText, subdivisionMethod);
     }
   }
 
   private positionPieceDropdown(anchor: HTMLButtonElement): void {
     const rect = anchor.getBoundingClientRect();
-    const minWidth = Math.max(Math.round(rect.width), 156);
+    const minWidth = Math.max(Math.round(rect.width), 168);
     this.pieceDropdownMenuEl.style.minWidth = `${minWidth}px`;
 
     const menuRect = this.pieceDropdownMenuEl.getBoundingClientRect();
@@ -375,18 +605,22 @@ export class GameUI {
     }
   }
 
-  private createPieceInfoBadge(anchor: HTMLElement, getText: () => string | null): HTMLSpanElement {
+  private createPieceInfoBadge(
+    anchor: HTMLElement,
+    getText: () => string | null,
+    subdivisionMethod: SubdivisionMethod | null = null,
+  ): HTMLSpanElement {
     const badge = document.createElement('span');
     badge.className = 'piece-info-btn';
     badge.setAttribute('role', 'button');
     badge.setAttribute('tabindex', '0');
-    badge.setAttribute('aria-label', '等価な分割手法の情報');
+    badge.setAttribute('aria-label', t(this.currentLang).infoBadgeAria);
     badge.textContent = 'i';
 
     const showHover = () => {
       if (this.infoTooltipPinned) return;
       const txt = getText();
-      if (txt) this.showInfoTooltip(anchor, txt, false);
+      if (txt) this.showInfoTooltip(anchor, txt, false, getText, subdivisionMethod);
     };
 
     badge.addEventListener('pointerenter', (e) => {
@@ -408,27 +642,29 @@ export class GameUI {
         e.preventDefault();
         e.stopPropagation();
         this.game.sound.playUi();
-        this.togglePinnedInfoTooltip(anchor, getText());
+        this.togglePinnedInfoTooltip(anchor, getText, subdivisionMethod);
       }
     });
     badge.addEventListener('click', (e) => {
       e.stopPropagation();
       e.preventDefault();
       this.game.sound.playUi();
-      this.togglePinnedInfoTooltip(anchor, getText());
+      this.togglePinnedInfoTooltip(anchor, getText, subdivisionMethod);
     });
     return badge;
   }
 
   private renderVariationCards(theme: GlobeTheme, activeVariation: GlobeVariation): void {
-    const themeMeta = GLOBE_THEMES[theme] ?? GLOBE_THEMES.earth;
+    const lang = this.currentLang;
+    const themeMeta = getLocalizedThemeText(theme, lang);
     const variations = GLOBE_VARIATIONS[theme] ?? GLOBE_VARIATIONS.earth;
-    this.variationLabelEl.textContent = `バリエーション（${themeMeta.label}）`;
+    this.variationLabelEl.textContent = t(lang).sectionVariation(themeMeta.label);
 
     if (this.renderedVariationTheme !== theme) {
       this.renderedVariationTheme = theme;
       this.variationCardsEl.innerHTML = '';
       for (const vari of variations) {
+        const variText = getLocalizedVariationText(theme, vari.id, lang);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'variation-btn';
@@ -443,11 +679,11 @@ export class GameUI {
 
         const nameEl = document.createElement('span');
         nameEl.className = 'variation-name';
-        nameEl.textContent = vari.label;
+        nameEl.textContent = variText.label;
 
         const subEl = document.createElement('span');
         subEl.className = 'variation-sub';
-        subEl.textContent = vari.subtitle;
+        subEl.textContent = variText.subtitle;
 
         textWrap.appendChild(nameEl);
         textWrap.appendChild(subEl);
@@ -469,8 +705,11 @@ export class GameUI {
   }
 
   private renderPieceCountCards(method: SubdivisionMethod, activeCount: PieceCount): void {
+    const lang = this.currentLang;
+    const s = t(lang);
     const meta = SUBDIVISION_METHODS[method] ?? SUBDIVISION_METHODS.octahedron;
-    this.pieceCountLabelEl.textContent = `ピース数（${meta.label}・${meta.subtitle}）`;
+    const subText = SUBDIVISION_TEXTS[lang][method] ?? SUBDIVISION_TEXTS[lang].octahedron;
+    this.pieceCountLabelEl.textContent = s.sectionPieceCount(subText.label, subText.subtitle);
 
     const isInDropdown = meta.dropdownOptions.some((o) => o.count === activeCount);
     if (isInDropdown) {
@@ -484,7 +723,6 @@ export class GameUI {
       this.activeSubdivision = method;
       this.closePieceDropdown();
       this.pieceDropdownAnchor = null;
-      this.hideInfoTooltip(undefined, true);
       this.pieceCardsEl.innerHTML = '';
       this.pieceDropdownMenuEl.innerHTML = '';
       const totalCards = meta.quickOptions.length + (meta.dropdownOptions.length > 0 ? 1 : 0);
@@ -498,28 +736,18 @@ export class GameUI {
 
         const numEl = document.createElement('span');
         numEl.className = 'choice-num';
-        numEl.textContent = `${opt.count}ピース`;
+        numEl.textContent = s.pieceCountText(opt.count);
 
         const subEl = document.createElement('span');
         subEl.className = 'choice-sub';
-        subEl.textContent = opt.subLabel;
+        subEl.textContent = getPerFaceSplitLabel(method, opt.count, lang);
 
         btn.appendChild(numEl);
         btn.appendChild(subEl);
 
-        const equivInfo = getSubdivisionEquivalenceInfo(method, opt.count);
-        if (equivInfo) {
-          btn.appendChild(this.createPieceInfoBadge(btn, () => equivInfo));
-        }
-
         btn.addEventListener('click', () => {
           this.closePieceDropdown();
-          const wasActive = btn.classList.contains('active');
           this.game.sound.playUi();
-          if (wasActive && equivInfo) {
-            this.togglePinnedInfoTooltip(btn, equivInfo);
-            return;
-          }
           this.hideInfoTooltip(undefined, true);
           this.game.setConfig({ pieceCount: opt.count });
         });
@@ -565,15 +793,6 @@ export class GameUI {
           this.togglePieceDropdown(cardBtn);
         });
 
-        if (meta.dropdownOptions.some((o) => getSubdivisionEquivalenceInfo(method, o.count) !== null)) {
-          const dropdownBadge = this.createPieceInfoBadge(cardBtn, () => {
-            const val = this.currentDropdownValue ?? meta.dropdownOptions[0]?.count;
-            return val !== undefined ? getSubdivisionEquivalenceInfo(method, val) : null;
-          });
-          dropdownBadge.dataset.dropdownInfoBadge = '1';
-          cardBtn.appendChild(dropdownBadge);
-        }
-
         this.pieceDropdownAnchor = cardBtn;
         this.pieceCardsEl.appendChild(cardBtn);
 
@@ -587,11 +806,11 @@ export class GameUI {
 
           const optNum = document.createElement('span');
           optNum.className = 'piece-dropdown-option-num';
-          optNum.textContent = `${opt.count}ピース`;
+          optNum.textContent = s.pieceCountText(opt.count);
 
           const optSub = document.createElement('span');
           optSub.className = 'piece-dropdown-option-sub';
-          optSub.textContent = opt.subLabel;
+          optSub.textContent = getPerFaceSplitLabel(method, opt.count, lang);
 
           optBtn.appendChild(optNum);
           optBtn.appendChild(optSub);
@@ -620,17 +839,8 @@ export class GameUI {
     const subEl = this.pieceCardsEl.querySelector<HTMLElement>('#high-pieces-sub');
     if (dropdownCard && numEl && subEl) {
       dropdownCard.classList.toggle('active', isInDropdown);
-      numEl.textContent = `${dropdownValue}ピース`;
-      const matched =
-        meta.dropdownOptions.find((o) => o.count === dropdownValue) ?? meta.dropdownOptions[0];
-      if (matched) {
-        subEl.textContent = matched.subLabel;
-      }
-      const dropdownBadge = dropdownCard.querySelector<HTMLElement>('[data-dropdown-info-badge]');
-      if (dropdownBadge) {
-        const hasInfo = getSubdivisionEquivalenceInfo(method, dropdownValue) !== null;
-        dropdownBadge.classList.toggle('hidden', !hasInfo);
-      }
+      numEl.textContent = s.pieceCountText(dropdownValue);
+      subEl.textContent = getPerFaceSplitLabel(method, dropdownValue, lang);
 
       this.pieceDropdownMenuEl
         .querySelectorAll<HTMLButtonElement>('[data-piece-dropdown-option]')
@@ -650,10 +860,11 @@ export class GameUI {
   }
 
   private updateTrayZoomUI(): void {
+    const s = t(this.currentLang);
     this.trayGrid.classList.toggle('is-zoomed', this.trayZoomed);
     this.trayZoomBtn.classList.toggle('active', this.trayZoomed);
     this.trayZoomBtn.setAttribute('aria-pressed', this.trayZoomed ? 'true' : 'false');
-    this.trayZoomBtn.textContent = this.trayZoomed ? '🔍 拡大中' : '🔍 拡大';
+    this.trayZoomBtn.textContent = this.trayZoomed ? s.trayZoomed : s.trayZoom;
   }
 
   private applyDragVisual(drag: DragVisualState): void {
@@ -673,14 +884,31 @@ export class GameUI {
     this.dragGhostEl.classList.remove('is-touch-drag');
   }
 
-  private updateDeviceControlCopy(): void {
-    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
-    this.hudControlHint.textContent = isCoarse
-      ? 'ドラッグで回転 ・ ピースを球体へドラッグして配置'
-      : 'ドラッグ/矢印キーで回転 ・ ホイールで拡大縮小 ・ ピースを球体へドラッグ';
+  private openAdjustPanel(): void {
+    this.adjustPanelOpen = true;
+    this.globeSlidersPanel.classList.remove('hidden');
+    this.hudAdjustBtn.classList.add('active');
+    this.hudAdjustBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  private closeAdjustPanel(): void {
+    if (!this.adjustPanelOpen && this.globeSlidersPanel.classList.contains('hidden')) return;
+    this.adjustPanelOpen = false;
+    this.globeSlidersPanel.classList.add('hidden');
+    this.hudAdjustBtn.classList.remove('active');
+    this.hudAdjustBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  private toggleAdjustPanel(): void {
+    if (this.adjustPanelOpen) {
+      this.closeAdjustPanel();
+    } else {
+      this.openAdjustPanel();
+    }
   }
 
   private updateAudioButtons(): void {
+    const s = t(this.currentLang);
     const selection = this.game.sound.getBgmSelection();
     const bgmOn = selection !== 'off';
     const seOn = this.game.sound.isSeEnabled();
@@ -706,9 +934,13 @@ export class GameUI {
     this.pauseBgmVolumeValue.textContent = `${volPct}%`;
     this.pauseBgmVolumeWrap.classList.toggle('muted', !bgmOn);
 
-    this.hudSeBtn.textContent = seOn ? 'SE ON' : 'SE OFF';
+    this.hudSeBtn.textContent = seOn ? s.hudSeOn : s.hudSeOff;
     this.hudSeBtn.classList.toggle('active', seOn);
     this.hudSeBtn.classList.toggle('muted', !seOn);
+
+    this.pauseSeBtn.textContent = seOn ? s.pauseSeOn : s.pauseSeOff;
+    this.pauseSeBtn.classList.toggle('active', seOn);
+    this.pauseSeBtn.classList.toggle('muted', !seOn);
   }
 
   private handleBgmVolumeInput(rawValue: string, persist: boolean): void {
@@ -726,10 +958,31 @@ export class GameUI {
     const meta = this.game.sound.setBgmSelection(selection);
     this.game.sound.playUi();
     this.updateAudioButtons();
-    this.showToast(meta ? `♪ BGM：${meta.label}` : 'BGMをオフにしました');
+    const s = t(this.currentLang);
+    if (meta) {
+      const label = BGM_TRACK_LABELS[this.currentLang][meta.id]?.label ?? meta.label;
+      this.showToast(s.toastBgmSelected(label));
+    } else {
+      this.showToast(s.toastBgmOff);
+    }
   }
 
   private bindControls(): void {
+    // Language toggle buttons (title screen & pause modal)
+    this.langButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextLang: Language = btn.dataset.langBtn === 'en' ? 'en' : 'ja';
+        this.game.sound.playUi();
+        setLanguage(nextLang);
+      });
+    });
+
+    // HUD compact flag toggle button
+    this.hudLangBtn.addEventListener('click', () => {
+      this.game.sound.playUi();
+      toggleLanguage();
+    });
+
     // Theme selector cards
     document.querySelectorAll<HTMLButtonElement>('[data-theme]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -741,14 +994,24 @@ export class GameUI {
 
     // Subdivision method selector cards
     document.querySelectorAll<HTMLButtonElement>('[data-subdivision]').forEach((btn) => {
+      const subdivisionMethod = btn.dataset.subdivision as SubdivisionMethod;
+      const getDualInfo = () => getLocalizedSubdivisionDualInfo(subdivisionMethod, this.currentLang);
+      if (getDualInfo()) {
+        btn.appendChild(this.createPieceInfoBadge(btn, getDualInfo, subdivisionMethod));
+      }
       btn.addEventListener('click', () => {
-        const subdivisionMethod = btn.dataset.subdivision as SubdivisionMethod;
+        const wasActive = btn.classList.contains('active');
         this.game.sound.playUi();
+        if (wasActive && getDualInfo()) {
+          this.togglePinnedInfoTooltip(btn, getDualInfo, subdivisionMethod);
+          return;
+        }
+        this.hideInfoTooltip(undefined, true);
         this.game.setConfig({ subdivisionMethod });
       });
     });
 
-    // Game mode selector pills
+    // Game mode segmented toggle
     document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const mode = btn.dataset.mode as GameMode;
@@ -757,10 +1020,13 @@ export class GameUI {
       });
     });
 
-    // Title hint toggle
-    const titleHintBtn = document.getElementById('btn-title-hint');
-    titleHintBtn?.addEventListener('click', () => {
-      this.game.toggleHint();
+    // Title hint segmented toggle (ON / OFF)
+    this.hintModeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextEnabled = btn.dataset.hintMode === 'on';
+        this.game.sound.playUi();
+        this.game.setConfig({ hintEnabled: nextEnabled });
+      });
     });
 
     // Start CTA
@@ -769,14 +1035,16 @@ export class GameUI {
       this.game.startGame();
     });
 
+    this.resumeSavedBtn.addEventListener('click', () => {
+      if (this.resumeSavedBtn.dataset.gate === 'loading') return;
+      this.game.resumeSavedGame();
+    });
+
     // HUD buttons
     this.hudRotationBtn.addEventListener('click', () => {
       const next = this.game.toggleRotationMode();
-      this.showToast(
-        next === 'free'
-          ? '回転モード：自由回転（極を越えて全方位に回転）'
-          : '回転モード：極固定（常に北が上）',
-      );
+      const s = t(this.currentLang);
+      this.showToast(next === 'free' ? s.toastRotationFree : s.toastRotationOrbit);
     });
 
     this.hudLevelNorthBtn.addEventListener('click', () => {
@@ -793,7 +1061,8 @@ export class GameUI {
 
     this.hudHintBtn.addEventListener('click', () => {
       const enabled = this.game.toggleHint();
-      this.showToast(enabled ? 'ヒント表示をオンにしました' : 'ヒント表示をオフにしました');
+      const s = t(this.currentLang);
+      this.showToast(enabled ? s.toastHintOn : s.toastHintOff);
     });
 
     this.hudFocusBtn.addEventListener('click', () => {
@@ -826,12 +1095,38 @@ export class GameUI {
       const seOn = this.game.sound.toggleSe();
       if (seOn) this.game.sound.playUi();
       this.updateAudioButtons();
-      this.showToast(seOn ? 'SEをオンにしました' : 'SEをオフにしました');
+      const s = t(this.currentLang);
+      this.showToast(seOn ? s.toastSeOn : s.toastSeOff);
+    });
+
+    this.pauseSeBtn.addEventListener('click', () => {
+      const seOn = this.game.sound.toggleSe();
+      if (seOn) this.game.sound.playUi();
+      this.updateAudioButtons();
+      const s = t(this.currentLang);
+      this.showToast(seOn ? s.toastSeOn : s.toastSeOff);
+    });
+
+    this.pauseFocusBtn.addEventListener('click', () => {
+      this.game.sound.playUi();
+      this.game.resume();
+      this.game.focusHintForSelected();
     });
 
     this.hudMenuBtn.addEventListener('click', () => {
+      this.closeAdjustPanel();
       this.game.sound.playUi();
       this.game.pause();
+    });
+
+    // Collapsible bottom-right globe adjustment slider popover
+    this.globeAdjustWrap.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    this.hudAdjustBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.game.sound.playUi();
+      this.toggleAdjustPanel();
     });
 
     // Real-time base globe contrast slider
@@ -927,6 +1222,15 @@ export class GameUI {
       e.stopPropagation();
     });
 
+    // Close adjust slider popover immediately when interacting outside it
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.adjustPanelOpen) return;
+      const target = e.target as Node | null;
+      if (!target || !this.globeAdjustWrap.contains(target)) {
+        this.closeAdjustPanel();
+      }
+    });
+
     // Close pinned info tooltip and piece dropdown when tapping/clicking elsewhere
     document.addEventListener('click', (e) => {
       const target = e.target as Node | null;
@@ -958,6 +1262,18 @@ export class GameUI {
       { passive: true },
     );
 
+    // Tap top marquee ticker to advance to next tip immediately
+    this.titleTipTickerEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    this.titleTipTickerEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!this.titleTipsActive) return;
+      this.game.sound.playUi();
+      this.appendTitleTip();
+      this.resetTitleTipInterval();
+    });
+
     window.addEventListener('resize', () => {
       if (this.pieceDropdownOpen) {
         this.closePieceDropdown();
@@ -966,13 +1282,19 @@ export class GameUI {
         this.hideInfoTooltip(undefined, true);
       }
       if (this.titleTipsActive) {
+        this.updateTitleTipLayoutMode();
         this.pruneOverflowingTitleTips();
       }
     });
 
-    // Keyboard Escape to close dropdown, tooltip, or toggle pause
+    // Keyboard Escape to close dropdown, tooltip, adjust popover, or toggle pause
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        if (this.adjustPanelOpen) {
+          this.closeAdjustPanel();
+          this.hudAdjustBtn.focus();
+          return;
+        }
         if (this.pieceDropdownOpen) {
           this.closePieceDropdown();
           this.pieceDropdownAnchor?.focus();
@@ -993,8 +1315,15 @@ export class GameUI {
     this.game.on('ready', () => {
       this.startBtn.dataset.gate = 'ready';
       this.startBtn.disabled = false;
-      this.startBtn.textContent = 'パズルをはじめる';
+      this.startBtn.textContent = t(this.currentLang).startReady;
+      this.resumeSavedBtn.dataset.gate = 'ready';
+      this.resumeSavedBtn.disabled = false;
+      this.renderResumeSavedButton();
       this.updateAudioButtons();
+    });
+
+    this.game.on('savedProgressChanged', () => {
+      this.renderResumeSavedButton();
     });
 
     this.game.on('stateChange', (snap) => {
@@ -1021,15 +1350,38 @@ export class GameUI {
     });
   }
 
+  private renderResumeSavedButton(): void {
+    const saved = this.game.getSavedProgress();
+    if (!saved) {
+      this.resumeSavedBtn.classList.add('hidden');
+      return;
+    }
+    const lang = this.currentLang;
+    const s = t(lang);
+    const themeText = getLocalizedThemeText(saved.config.theme, lang);
+    const variText = getLocalizedVariationText(saved.config.theme, saved.config.variation, lang);
+    this.resumeSavedTitleEl.textContent = s.resumeSavedTitle;
+    this.resumeSavedMetaEl.textContent = s.resumeSavedMeta(
+      themeText.label,
+      variText.label,
+      saved.placedPieceIds.length,
+      saved.config.pieceCount,
+      formatTime(saved.elapsedSeconds),
+    );
+    this.resumeSavedBtn.classList.remove('hidden');
+  }
+
   private syncThemeLabels(theme: GlobeTheme, variation: GlobeVariation): void {
-    const style = getResolvedGlobeStyle(theme, variation);
+    const filterLabels = getLocalizedFilterLabels(theme, variation, this.currentLang);
     this.filterButtons.forEach((btn) => {
       const f = (btn.dataset.filter as TrayFilter) || 'all';
-      btn.textContent = style.filterLabels[f];
+      btn.textContent = filterLabels[f];
     });
   }
 
   private syncState(snap: GameStateSnapshot): void {
+    const lang = this.currentLang;
+    const s = t(lang);
     const isPlayingLayout = snap.uiScreen === 'playing' || snap.uiScreen === 'paused';
     const layoutChanged = this.appEl.classList.contains('is-playing') !== isPlayingLayout;
     this.appEl.classList.toggle('is-playing', isPlayingLayout);
@@ -1049,8 +1401,11 @@ export class GameUI {
     }
 
     if (!isPlayingLayout) {
+      this.closeAdjustPanel();
       this.hideDragGhost();
       this.dismissToast();
+    } else if (snap.uiScreen === 'paused') {
+      this.closeAdjustPanel();
     }
 
     if (layoutChanged) {
@@ -1067,7 +1422,7 @@ export class GameUI {
       this.renderTray();
     }
 
-    const style = getResolvedGlobeStyle(snap.theme, snap.variation);
+    const themeText = getLocalizedThemeText(snap.theme, lang);
 
     // Sync title setup selections
     document.querySelectorAll<HTMLButtonElement>('[data-theme]').forEach((btn) => {
@@ -1083,17 +1438,23 @@ export class GameUI {
     this.renderPieceCountCards(snap.subdivisionMethod, snap.pieceCount);
 
     document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.mode === snap.mode);
+      const isActive = btn.dataset.mode === snap.mode;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
 
-    const titleHintBtn = document.getElementById('btn-title-hint');
-    if (titleHintBtn) {
-      titleHintBtn.classList.toggle('active', snap.hintEnabled);
-      titleHintBtn.textContent = snap.hintEnabled ? 'ヒント表示：ON' : 'ヒント表示：OFF';
-    }
+    this.hintModeButtons.forEach((btn) => {
+      const isActive = (btn.dataset.hintMode === 'on') === snap.hintEnabled;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
 
     if (snap.bestTimeSeconds !== null) {
-      this.bestTimePreview.textContent = `${style.themeLabel} ${snap.pieceCount}ピース 最速記録：${formatTime(snap.bestTimeSeconds)}`;
+      this.bestTimePreview.textContent = s.bestTimePreview(
+        themeText.label,
+        snap.pieceCount,
+        formatTime(snap.bestTimeSeconds),
+      );
       this.bestTimePreview.classList.remove('hidden');
     } else {
       this.bestTimePreview.classList.add('hidden');
@@ -1110,32 +1471,33 @@ export class GameUI {
     }
 
     this.hudRotationBtn.textContent =
-      snap.rotationMode === 'free' ? '回転：自由' : '回転：極固定';
+      snap.rotationMode === 'free' ? s.hudRotationFree : s.hudRotationOrbit;
     this.hudRotationBtn.classList.toggle('active', snap.rotationMode === 'free');
     this.hudLevelNorthBtn.classList.toggle('hidden', snap.rotationMode !== 'free');
 
     this.pauseRotationButtons.forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.rotationMode === snap.rotationMode);
+      const isActive = btn.dataset.rotationMode === snap.rotationMode;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
     this.pauseRotationDesc.textContent =
-      snap.rotationMode === 'free'
-        ? '両極を越えて全方向へ自由に回転（Shift/右ドラッグ・Q/E・二本指ひねりで傾き調整）'
-        : '北極を上にした安定操作（北極・南極付近で上下回転が止まります）';
+      snap.rotationMode === 'free' ? s.pauseRotationDescFree : s.pauseRotationDescOrbit;
 
     const isCoarse = window.matchMedia('(pointer: coarse)').matches;
     if (snap.rotationMode === 'free') {
       this.hudControlHint.textContent = isCoarse
-        ? '1本指で自由回転 ・ 2本指で拡大/ひねり ・ ピースを球体へドラッグ'
-        : 'ドラッグ/矢印キーで自由回転 ・ 右/Shift+ドラッグ・Q/Eで傾き ・ ホイールで拡大縮小';
+        ? s.controlHintFreeCoarse
+        : s.controlHintFreeFine;
     } else {
       this.hudControlHint.textContent = isCoarse
-        ? 'ドラッグで回転（北が上） ・ ピースを球体へドラッグして配置'
-        : 'ドラッグ/矢印キーで回転（北が上） ・ ホイールで拡大縮小 ・ ピースを球体へドラッグ';
+        ? s.controlHintOrbitCoarse
+        : s.controlHintOrbitFine;
     }
 
     this.hudHintBtn.classList.toggle('active', snap.hintEnabled);
-    this.hudHintBtn.textContent = snap.hintEnabled ? 'ヒント ON' : 'ヒント OFF';
+    this.hudHintBtn.textContent = snap.hintEnabled ? s.hudHintOn : s.hudHintOff;
     this.hudFocusBtn.classList.toggle('hidden', !snap.hintEnabled || snap.completed);
+    this.pauseFocusBtn.classList.toggle('hidden', !snap.hintEnabled || snap.completed);
 
     const contrastPct = Math.round(Math.max(0, Math.min(1, snap.baseContrast)) * 100);
     if (this.hudContrastSlider.value !== String(contrastPct)) {
@@ -1244,11 +1606,13 @@ export class GameUI {
   }
 
   private renderTray(): void {
+    const lang = this.currentLang;
+    const s = t(lang);
     const prevScrollTop = this.trayGrid.scrollTop;
     const remaining = this.allPieces.filter((p) => !p.placed);
     const snap = this.game.getSnapshot();
     const isComplete = remaining.length === 0 && this.allPieces.length > 0;
-    this.trayCountEl.textContent = isComplete ? '完成！' : `残り ${remaining.length}`;
+    this.trayCountEl.textContent = isComplete ? s.trayComplete : s.trayRemaining(remaining.length);
     this.trayCountEl.classList.toggle('is-complete', isComplete);
 
     const filtered =
@@ -1258,8 +1622,10 @@ export class GameUI {
 
     this.trayGrid.innerHTML = '';
 
-    const style = getResolvedGlobeStyle(snap.theme, snap.variation);
-    const subMeta = SUBDIVISION_METHODS[snap.subdivisionMethod] ?? SUBDIVISION_METHODS.octahedron;
+    const themeText = getLocalizedThemeText(snap.theme, lang);
+    const variText = getLocalizedVariationText(snap.theme, snap.variation, lang);
+    const badgeLabels = getLocalizedBadgeLabels(snap.theme, snap.variation, lang);
+    const subText = SUBDIVISION_TEXTS[lang][snap.subdivisionMethod] ?? SUBDIVISION_TEXTS[lang].octahedron;
 
     if (isComplete) {
       const card = document.createElement('div');
@@ -1267,13 +1633,13 @@ export class GameUI {
 
       const heading = document.createElement('h3');
       heading.className = 'victory-title';
-      heading.textContent = `${style.themeLabel}が完成しました！`;
+      heading.textContent = s.completeHeading(themeText.label);
       card.appendChild(heading);
 
       if (snap.isNewBest) {
         const bestBadge = document.createElement('span');
         bestBadge.className = 'new-best-badge';
-        bestBadge.textContent = '自己ベスト更新！';
+        bestBadge.textContent = s.completeNewBest;
         card.appendChild(bestBadge);
       }
 
@@ -1281,16 +1647,18 @@ export class GameUI {
       stats.className = 'stats-list';
       const themeDisplay =
         snap.variation === 'standard'
-          ? style.themeLabel
-          : `${style.themeLabel}（${style.variationLabel}）`;
+          ? themeText.label
+          : lang === 'en'
+            ? `${themeText.label} (${variText.label})`
+            : `${themeText.label}（${variText.label}）`;
       const rows: Array<[string, string]> = [
-        ['テーマ', themeDisplay],
-        ['分割手法', subMeta.label],
-        ['ピース数', `${snap.pieceCount}ピース`],
-        ['モード', snap.mode === 'timeattack' ? 'タイムアタック' : 'リラックス'],
+        [s.completeStatTheme, themeDisplay],
+        [s.completeStatSubdivision, subText.label],
+        [s.completeStatPieces, s.pieceCountText(snap.pieceCount)],
+        [s.completeStatMode, snap.mode === 'timeattack' ? s.modeTimeAttack : s.modeRelax],
       ];
       if (snap.mode === 'timeattack') {
-        rows.push(['クリアタイム', formatTime(snap.elapsedSeconds)]);
+        rows.push([s.completeStatTime, formatTime(snap.elapsedSeconds)]);
       }
       for (const [label, value] of rows) {
         const row = document.createElement('div');
@@ -1311,7 +1679,7 @@ export class GameUI {
       const playAgainBtn = document.createElement('button');
       playAgainBtn.type = 'button';
       playAgainBtn.className = 'cta-btn';
-      playAgainBtn.textContent = 'もう一度あそぶ';
+      playAgainBtn.textContent = s.completePlayAgain;
       playAgainBtn.addEventListener('click', () => {
         this.game.restartGame();
       });
@@ -1319,7 +1687,7 @@ export class GameUI {
       const titleBtn = document.createElement('button');
       titleBtn.type = 'button';
       titleBtn.className = 'pill-btn';
-      titleBtn.textContent = '設定をかえる';
+      titleBtn.textContent = s.completeChangeSettings;
       titleBtn.addEventListener('click', () => {
         this.game.returnToTitle();
       });
@@ -1335,7 +1703,7 @@ export class GameUI {
     if (filtered.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'tray-empty';
-      empty.textContent = '該当ピースなし';
+      empty.textContent = s.trayEmpty;
       this.trayGrid.appendChild(empty);
       return;
     }
@@ -1349,7 +1717,7 @@ export class GameUI {
       card.className = 'piece-card';
       if (piece.id === selectedId) card.classList.add('selected');
       card.dataset.pieceId = String(piece.id);
-      card.setAttribute('aria-label', `ピース ${piece.id + 1}`);
+      card.setAttribute('aria-label', s.trayPieceAria(piece.id + 1));
 
       const img = document.createElement('img');
       img.src = piece.thumbnailUrl;
@@ -1358,7 +1726,7 @@ export class GameUI {
 
       const badge = document.createElement('span');
       badge.className = `piece-badge badge-${piece.category}`;
-      badge.textContent = style.badgeLabels[piece.category];
+      badge.textContent = badgeLabels[piece.category];
 
       card.appendChild(img);
       card.appendChild(badge);
@@ -1407,9 +1775,10 @@ export class GameUI {
     this.game.clearLandmarkMarker();
   }
 
-  private pickNextTitleTip(): MenuFeatureTip {
+  private pickNextTitleTipIndex(): number {
+    const tipCount = MENU_FEATURE_TIPS_BY_LANG[this.currentLang].length;
     if (this.titleTipBag.length === 0) {
-      this.titleTipBag = MENU_FEATURE_TIPS.map((_, idx) => idx);
+      this.titleTipBag = Array.from({ length: tipCount }, (_, idx) => idx);
       for (let i = this.titleTipBag.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [this.titleTipBag[i], this.titleTipBag[j]] = [this.titleTipBag[j], this.titleTipBag[i]];
@@ -1424,12 +1793,17 @@ export class GameUI {
     }
     const nextIdx = this.titleTipBag.shift() ?? 0;
     this.lastTitleTipIndex = nextIdx;
-    return MENU_FEATURE_TIPS[nextIdx];
+    return nextIdx;
   }
 
-  private createTitleTipElement(tip: MenuFeatureTip): HTMLElement {
+  private createTitleTipElement(tipIndex: number): HTMLElement {
+    const s = t(this.currentLang);
+    const tipsList = MENU_FEATURE_TIPS_BY_LANG[this.currentLang];
+    const tip = tipsList[tipIndex] ?? tipsList[0];
+
     const aside = document.createElement('aside');
     aside.className = 'title-tip-toast';
+    aside.dataset.tipIndex = String(tipIndex);
     aside.setAttribute('role', 'status');
 
     const header = document.createElement('div');
@@ -1442,9 +1816,9 @@ export class GameUI {
     const pinBtn = document.createElement('button');
     pinBtn.type = 'button';
     pinBtn.className = 'title-tip-pin';
-    pinBtn.setAttribute('aria-label', 'ヒントをピン止め');
+    pinBtn.setAttribute('aria-label', s.tipPinAria);
     pinBtn.setAttribute('aria-pressed', 'false');
-    pinBtn.title = 'ピン止め';
+    pinBtn.title = s.tipPinTitle;
     pinBtn.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
 
@@ -1463,7 +1837,7 @@ export class GameUI {
     footer.className = 'title-tip-footer';
     const hint = document.createElement('span');
     hint.className = 'title-tip-hint';
-    hint.textContent = 'クリックでヒントを追加';
+    hint.textContent = s.tipClickMore;
     footer.appendChild(hint);
 
     aside.appendChild(header);
@@ -1493,7 +1867,8 @@ export class GameUI {
       aside.classList.toggle('is-pinned', nextPinned);
       pinBtn.classList.toggle('pinned', nextPinned);
       pinBtn.setAttribute('aria-pressed', nextPinned ? 'true' : 'false');
-      pinBtn.title = nextPinned ? 'ピン止めを解除' : 'ピン止め';
+      const cur = t(this.currentLang);
+      pinBtn.title = nextPinned ? cur.tipUnpinTitle : cur.tipPinTitle;
       this.game.sound.playUi();
     });
 
@@ -1532,10 +1907,37 @@ export class GameUI {
     }
   }
 
+  private renderTitleTipTicker(tipIndex: number, restartAnimation: boolean): void {
+    const tipsList = MENU_FEATURE_TIPS_BY_LANG[this.currentLang];
+    const tip = tipsList[tipIndex] ?? tipsList[0];
+    this.currentTickerTipIndex = tipIndex;
+    this.titleTipTickerBadgeEl.textContent = tip.badge;
+    this.titleTipTickerTextEl.innerHTML = '';
+    const strong = document.createElement('strong');
+    strong.textContent = tip.title;
+    this.titleTipTickerTextEl.appendChild(strong);
+    this.titleTipTickerTextEl.appendChild(document.createTextNode(tip.body));
+    if (restartAnimation) {
+      this.titleTipTickerTextEl.style.animation = 'none';
+      void this.titleTipTickerTextEl.offsetWidth;
+      this.titleTipTickerTextEl.style.animation = '';
+    }
+  }
+
+  private updateTitleTipLayoutMode(): void {
+    const panel = this.titleOverlay.querySelector<HTMLElement>('.title-panel');
+    if (!panel) return;
+    const menuWidth = panel.getBoundingClientRect().width;
+    const viewportWidth = window.innerWidth;
+    const useTicker = menuWidth > 0 && menuWidth >= viewportWidth * 0.5;
+    this.titleOverlay.classList.toggle('is-ticker-tips', useTicker);
+  }
+
   private appendTitleTip(): void {
     if (!this.titleTipsActive) return;
-    const tip = this.pickNextTitleTip();
-    const el = this.createTitleTipElement(tip);
+    const tipIndex = this.pickNextTitleTipIndex();
+    this.renderTitleTipTicker(tipIndex, true);
+    const el = this.createTitleTipElement(tipIndex);
     this.titleTipStackEl.appendChild(el);
     // Force reflow so the horizontal slide-in transition always plays from off-screen right
     void el.offsetWidth;
@@ -1556,6 +1958,7 @@ export class GameUI {
   }
 
   private startTitleTips(): void {
+    this.updateTitleTipLayoutMode();
     if (this.titleTipsActive) return;
     this.titleTipsActive = true;
     this.titleTipStackEl.innerHTML = '';
@@ -1585,6 +1988,10 @@ export class GameUI {
   dispose(): void {
     if (this.timerInterval !== null) clearInterval(this.timerInterval);
     if (this.toastTimeout !== null) clearTimeout(this.toastTimeout);
+    if (this.unsubscribeLang) {
+      this.unsubscribeLang();
+      this.unsubscribeLang = null;
+    }
     this.stopTitleTips();
   }
 }

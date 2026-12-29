@@ -82,7 +82,7 @@
 
     #app.is-playing #globe-stage {
       flex: 0 0 auto;
-      width: min(100dvh, calc(100vw - 220px));
+      width: min(100dvh, calc(100vw - min(340px, 36vw)));
       height: 100dvh;
     }
 
@@ -123,7 +123,7 @@
       width: min(416px, calc(100vw - 36px));
       max-height: calc(100dvh - 28px);
       overflow-y: auto;
-      padding: 16px 18px 16px;
+      padding: 13px 16px 13px;
       border-radius: 20px;
       background: var(--bg-panel);
       border: 1px solid var(--border-soft);
@@ -132,14 +132,21 @@
       box-shadow: 0 18px 48px rgba(7, 13, 24, 0.52);
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 7px;
+    }
+
+    .title-header-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
     }
 
     .title-header h1 {
       margin: 0;
-      font-size: clamp(22px, 2.8vw, 27px);
+      font-size: clamp(20px, 2.6vw, 25px);
       line-height: 1.18;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
       background: linear-gradient(120deg, #e8f8ff 0%, #9ee8d8 52%, #ffe39e 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
@@ -151,6 +158,177 @@
       font-size: 12px;
       color: var(--text-sub);
       line-height: 1.38;
+    }
+
+    /* Compact Flag Language Toggle (Title Screen) */
+    .lang-toggle {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: stretch;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-soft);
+      background: rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+    }
+
+    .lang-opt {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      padding: 4px 8px;
+      min-width: 34px;
+      min-height: 30px;
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.42;
+      filter: grayscale(0.55);
+      transition: background 0.14s ease, opacity 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .lang-opt:hover {
+      background: rgba(122, 214, 240, 0.14);
+      opacity: 0.85;
+      filter: grayscale(0.15);
+    }
+
+    .lang-opt.active {
+      background: rgba(125, 227, 181, 0.28);
+      box-shadow: inset 0 0 0 1.5px var(--accent-mint);
+      opacity: 1;
+      filter: none;
+    }
+
+    .lang-divider {
+      width: 1px;
+      background: var(--border-soft);
+      align-self: stretch;
+    }
+
+    .flag-icon {
+      display: block;
+      width: 22px;
+      height: 15px;
+      border-radius: 2.5px;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24), 0 1px 2px rgba(0, 0, 0, 0.32);
+      flex-shrink: 0;
+    }
+
+    .hud-lang-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 7px 9px;
+      font-size: 13px;
+      letter-spacing: 0;
+    }
+
+    .hud-lang-btn .lang-flag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      opacity: 0.36;
+      filter: grayscale(0.6);
+      transition: opacity 0.14s ease, transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .hud-lang-btn .flag-icon {
+      width: 18px;
+      height: 12px;
+      border-radius: 2px;
+    }
+
+    .hud-lang-btn .lang-flag.active {
+      opacity: 1;
+      filter: none;
+      transform: scale(1.08);
+    }
+
+    .hud-lang-btn .lang-slash {
+      color: var(--text-sub);
+      opacity: 0.5;
+      font-size: 11px;
+    }
+
+    /* Connected Segmented-Control Toggle (Game Mode, Hints, Pause Language) */
+    .segmented-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-radius: 11px;
+      border: 1.5px solid var(--border-soft);
+      background: rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      padding: 7px 10px;
+      min-height: 38px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .seg-btn:first-child {
+      border-right: 1px solid var(--border-soft);
+    }
+
+    .seg-btn:hover:not(.active) {
+      background: rgba(122, 214, 240, 0.11);
+      color: var(--text-main);
+    }
+
+    .seg-btn.active {
+      background: rgba(122, 214, 240, 0.24);
+      color: #ffffff;
+      box-shadow: inset 0 0 0 1px rgba(122, 214, 240, 0.42);
+    }
+
+    .seg-btn.active[data-hint-mode="on"] {
+      background: rgba(125, 227, 181, 0.24);
+      color: #ffffff;
+      box-shadow: inset 0 0 0 1px rgba(125, 227, 181, 0.48);
+    }
+
+    .seg-btn[data-lang-btn] {
+      font-size: 18px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.48;
+      filter: grayscale(0.5);
+      transition: background 0.14s ease, opacity 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .seg-btn[data-lang-btn] .flag-icon {
+      width: 26px;
+      height: 17px;
+      border-radius: 3px;
+    }
+
+    .seg-btn[data-lang-btn]:hover:not(.active) {
+      opacity: 0.85;
+      filter: grayscale(0.15);
+    }
+
+    .seg-btn[data-lang-btn].active {
+      background: rgba(125, 227, 181, 0.28);
+      box-shadow: inset 0 0 0 1.5px var(--accent-mint);
+      opacity: 1;
+      filter: none;
     }
 
     .setup-section {
@@ -227,9 +405,10 @@
       position: fixed;
       top: 0;
       left: 0;
-      max-width: min(280px, calc(100vw - 24px));
-      padding: 9px 12px;
-      border-radius: 11px;
+      width: min(296px, calc(100vw - 24px));
+      max-width: min(296px, calc(100vw - 24px));
+      padding: 10px 12px;
+      border-radius: 12px;
       background: rgba(13, 22, 36, 0.96);
       border: 1px solid rgba(122, 214, 240, 0.48);
       box-shadow: 0 10px 28px rgba(4, 10, 20, 0.62);
@@ -252,6 +431,58 @@
 
     .info-tooltip.visible:hover {
       border-color: rgba(125, 227, 181, 0.72);
+    }
+
+    .info-tooltip-figure {
+      margin: 0 0 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .info-tooltip-img-wrap {
+      width: 100%;
+      aspect-ratio: 560 / 220;
+      max-height: 112px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #111d30;
+      border: 1px solid rgba(122, 214, 240, 0.24);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .info-tooltip-img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .info-tooltip-caption {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: 0.02em;
+      text-align: center;
+    }
+
+    .info-tooltip-caption-left {
+      color: var(--accent-sky);
+    }
+
+    .info-tooltip-caption-arrow {
+      color: var(--text-sub);
+      opacity: 0.85;
+    }
+
+    .info-tooltip-caption-right {
+      color: var(--accent-gold);
     }
 
     .info-tooltip-close {
@@ -366,6 +597,54 @@
     .cta-btn:disabled {
       opacity: 0.65;
       cursor: wait;
+    }
+
+    .resume-saved-btn {
+      appearance: none;
+      width: 100%;
+      border: 1.5px solid rgba(255, 224, 130, 0.58);
+      border-radius: 12px;
+      padding: 6px 12px;
+      min-height: 44px;
+      background: linear-gradient(135deg, rgba(255, 214, 102, 0.22) 0%, rgba(122, 214, 240, 0.2) 100%);
+      color: #fff8e2;
+      box-shadow: 0 6px 20px rgba(255, 200, 90, 0.16);
+      cursor: pointer;
+      font-family: var(--font-ui);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease;
+    }
+
+    .resume-saved-btn:hover:not(:disabled) {
+      filter: brightness(1.1);
+      border-color: rgba(255, 228, 145, 0.85);
+    }
+
+    .resume-saved-btn:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    .resume-saved-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .resume-saved-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #ffe8a3;
+    }
+
+    .resume-saved-meta {
+      font-size: 11px;
+      font-weight: 500;
+      color: rgba(235, 246, 255, 0.88);
+      letter-spacing: 0.01em;
     }
 
     /* Title Screen Feature / Tips Toast Stack (Top-Right of Globe Area) */
@@ -518,6 +797,93 @@
       font-size: 10px;
       color: var(--text-sub);
       opacity: 0.78;
+    }
+
+    /* Mobile / Narrow Viewport Top Status-Bar Marquee Ticker */
+    .title-tip-ticker {
+      display: none;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 16;
+      pointer-events: auto;
+      cursor: pointer;
+      align-items: center;
+      gap: 8px;
+      height: calc(32px + env(safe-area-inset-top));
+      padding: env(safe-area-inset-top) 12px 0 max(52px, env(safe-area-inset-left));
+      background: rgba(12, 20, 34, 0.88);
+      border-bottom: 1px solid rgba(132, 232, 236, 0.28);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 4px 16px rgba(4, 10, 20, 0.42);
+      overflow: hidden;
+    }
+
+    .title-tip-ticker-badge {
+      flex: 0 0 auto;
+      padding: 1px 7px;
+      border-radius: 99px;
+      background: rgba(122, 214, 240, 0.18);
+      border: 1px solid rgba(122, 214, 240, 0.42);
+      color: var(--accent-sky);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .title-tip-ticker-viewport {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      mask-image: linear-gradient(90deg, transparent 0%, #000 4%, #000 96%, transparent 100%);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 4%, #000 96%, transparent 100%);
+    }
+
+    .title-tip-ticker-text {
+      display: inline-block;
+      padding-left: 14px;
+      white-space: nowrap;
+      font-size: 12px;
+      line-height: 1.3;
+      color: var(--text-main);
+      animation: title-ticker-marquee 26s linear infinite;
+      will-change: transform;
+    }
+
+    .title-tip-ticker-text strong {
+      color: var(--accent-gold);
+      font-weight: 700;
+      margin-right: 8px;
+    }
+
+    @keyframes title-ticker-marquee {
+      0% {
+        transform: translateX(0);
+      }
+      100% {
+        transform: translateX(-100%);
+      }
+    }
+
+    #title-overlay.is-ticker-tips .title-tip-stack {
+      display: none !important;
+    }
+
+    #title-overlay.is-ticker-tips .title-tip-ticker {
+      display: flex;
+    }
+
+    #title-overlay.is-ticker-tips {
+      padding-top: calc(max(12px, env(safe-area-inset-top)) + 34px);
+    }
+
+    #title-overlay.is-ticker-tips .title-panel {
+      max-height: calc(100dvh - 50px - env(safe-area-inset-top));
     }
 
     /* ================= GAMEPLAY HUD (Scoped to #globe-stage) ================= */
@@ -826,7 +1192,7 @@
       position: absolute;
       left: max(12px, env(safe-area-inset-left));
       bottom: calc(max(12px, env(safe-area-inset-bottom)) + 48px);
-      max-width: min(460px, calc(100% - 268px));
+      max-width: min(460px, calc(100% - 116px));
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -849,7 +1215,7 @@
     }
 
     .hud-toast.is-landmark {
-      min-width: min(310px, calc(100% - 268px));
+      min-width: min(310px, calc(100% - 116px));
       border-color: rgba(255, 217, 125, 0.42);
       border-left-color: var(--accent-gold);
     }
@@ -905,15 +1271,39 @@
       overflow-wrap: break-word;
     }
 
-    .globe-sliders {
+    .globe-adjust-wrap {
+      position: relative;
       pointer-events: auto;
       margin-left: auto;
       flex-shrink: 0;
-      padding: 7px 12px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      align-items: flex-end;
+    }
+
+    .globe-adjust-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 7px 12px;
+      min-height: 40px;
+      font-size: 12.5px;
+    }
+
+    .globe-sliders {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      z-index: 20;
+      pointer-events: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
       cursor: default;
+      background: var(--bg-panel-strong);
+      border-color: rgba(132, 232, 236, 0.36);
+      box-shadow: 0 12px 30px rgba(4, 10, 20, 0.58);
     }
 
     .slider-row {
@@ -1057,11 +1447,13 @@
     }
 
     .variation-name {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       line-height: 1.15;
       color: var(--text-main);
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .variation-sub {
@@ -1069,25 +1461,37 @@
       line-height: 1.15;
       color: var(--text-sub);
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .subdivision-cards {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 5px;
     }
 
     .subdivision-cards .choice-card {
       min-height: 40px;
-      padding: 4px 6px;
+      padding: 4px 4px;
     }
 
     .subdivision-cards .choice-num {
-      font-size: 13px;
+      font-size: 12px;
+      white-space: nowrap;
     }
 
     .subdivision-cards .choice-sub {
-      font-size: 10.5px;
+      font-size: 9.5px;
+      white-space: nowrap;
+    }
+
+    .subdivision-cards .piece-info-btn {
+      width: 15px;
+      height: 15px;
+      font-size: 9px;
+      top: 2px;
+      right: 2px;
     }
 
     .piece-cards.cols-2 {
@@ -1236,33 +1640,45 @@
     }
 
     .tray-header {
-      padding: 10px 14px;
+      padding: 8px 10px;
       border-bottom: 1px solid rgba(174, 218, 245, 0.14);
       display: flex;
       flex-direction: row;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px 12px;
+      gap: 6px;
       flex-shrink: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .tray-header::-webkit-scrollbar {
+      display: none;
     }
 
     .tray-title-row {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 14px;
+      gap: 6px;
+      font-size: 13px;
       font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .tray-title-label {
+      white-space: nowrap;
     }
 
     .tray-remaining {
       font-family: var(--font-mono);
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--accent-sky);
       background: rgba(122, 214, 240, 0.12);
       border: 1px solid rgba(122, 214, 240, 0.28);
       border-radius: 8px;
-      padding: 2px 8px;
+      padding: 2px 7px;
+      white-space: nowrap;
     }
 
     .tray-zoom-btn {
@@ -1271,7 +1687,7 @@
       background: rgba(255, 255, 255, 0.06);
       color: var(--text-main);
       border-radius: 8px;
-      padding: 4px 10px;
+      padding: 4px 8px;
       min-height: 32px;
       font-size: 11.5px;
       font-weight: 700;
@@ -1294,10 +1710,11 @@
     }
 
     .tray-filters {
-      display: grid;
-      grid-template-columns: 1.4fr 1fr 1fr 1fr;
-      gap: 5px;
-      min-width: 210px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 0 1 auto;
+      min-width: 0;
     }
 
     .filter-pill {
@@ -1306,7 +1723,7 @@
       background: rgba(255, 255, 255, 0.05);
       color: var(--text-sub);
       border-radius: 8px;
-      padding: 5px 8px;
+      padding: 4px 8px;
       min-height: 32px;
       font-size: 11.5px;
       font-weight: 700;
@@ -1523,14 +1940,16 @@
     .modal-card {
       pointer-events: auto;
       width: min(360px, calc(100vw - 32px));
-      padding: 24px;
+      max-height: calc(100dvh - 24px);
+      overflow-y: auto;
+      padding: 20px 22px;
       border-radius: 22px;
       background: var(--bg-panel-strong);
       border: 1px solid var(--border-soft);
       box-shadow: 0 18px 48px rgba(6, 12, 22, 0.56);
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       text-align: center;
     }
 
@@ -1586,45 +2005,88 @@
     .modal-actions {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
+    }
+
+    .pause-se-btn {
+      margin-top: 6px;
+      width: 100%;
+    }
+
+    .pause-se-btn.muted {
+      color: var(--text-sub);
+      opacity: 0.8;
+    }
+
+    /* Hide redundant "ピース" word when tray width is modest (tablet landscape / narrow desktop) */
+    @media (max-width: 1180px) {
+      .tray-title-label {
+        display: none;
+      }
     }
 
     /* ================= RESPONSIVE: COMPACT LANDSCAPE / MOBILE LANDSCAPE ================= */
     @media (max-width: 959px) and (orientation: landscape) {
+      #hud-overlay {
+        padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      }
+      .hud-secondary {
+        display: none !important;
+      }
       .hud-top {
         /* Keep clear of top-left host menu on mobile */
         padding-left: 44px;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 5px;
+      }
+      .hud-stats {
+        flex-wrap: nowrap;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .hud-actions {
+        flex-wrap: nowrap;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .progress-label-title,
+      .timer-label {
+        display: none;
       }
       .hud-btn {
-        padding: 5px 8px;
+        padding: 4px 7px;
         min-height: 36px;
-        font-size: 11.5px;
-      }
-      .hud-select {
-        padding: 5px 22px 5px 8px;
-        min-height: 36px;
-        font-size: 11.5px;
-        background-position: right 6px center;
+        font-size: 11px;
+        border-radius: 10px;
       }
       .hud-card {
-        padding: 5px 9px;
+        padding: 4px 7px;
+        border-radius: 10px;
       }
       .progress-col {
-        min-width: 78px;
+        min-width: 52px;
+        gap: 3px;
+      }
+      .progress-num {
+        font-size: 11.5px;
+      }
+      .timer-value {
+        font-size: 12px;
       }
       .hud-bottom-left {
         display: none;
       }
       .hud-toast {
-        left: max(10px, env(safe-area-inset-left));
-        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 68px);
-        max-width: min(350px, calc(100% - 20px));
-        padding: 11px 30px 11px 14px;
+        left: max(8px, env(safe-area-inset-left));
+        bottom: calc(max(8px, env(safe-area-inset-bottom)) + 44px);
+        max-width: min(350px, calc(100% - 16px));
+        padding: 10px 28px 10px 13px;
         gap: 4px;
         border-radius: 14px;
       }
       .hud-toast.is-landmark {
-        min-width: min(240px, calc(100% - 20px));
+        min-width: min(240px, calc(100% - 16px));
       }
       .hud-toast-close {
         top: 8px;
@@ -1638,9 +2100,14 @@
         font-size: 13.5px;
         line-height: 1.48;
       }
+      .globe-adjust-btn {
+        min-height: 36px;
+        padding: 4px 9px;
+        font-size: 11.5px;
+      }
       .globe-sliders {
-        padding: 5px 9px;
-        gap: 4px;
+        padding: 7px 10px;
+        gap: 5px;
       }
       .contrast-label {
         font-size: 10.5px;
@@ -1742,18 +2209,21 @@
       .piece-dropdown-option-sub {
         font-size: 9.5px;
       }
-      .pill-btn {
+      .pill-btn,
+      .seg-btn {
         min-height: 32px;
         padding: 4px 8px;
         font-size: 11.5px;
-      }
-      #btn-title-hint {
-        margin-top: auto;
       }
       .best-time-tag {
         grid-column: 1 / -1;
         padding: 3px 8px;
         font-size: 11px;
+      }
+      .resume-saved-btn {
+        grid-column: 1 / -1;
+        min-height: 36px;
+        padding: 4px 10px;
       }
       .cta-btn {
         grid-column: 1 / -1;
@@ -1792,11 +2262,21 @@
         margin: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 4px;
       }
       .tray-header {
-        padding: 7px 10px;
-        gap: 6px;
+        padding: 6px 8px;
+        gap: 5px;
       }
-      .tray-filters {
-        min-width: 175px;
+      .tray-title-label {
+        display: none;
+      }
+      .tray-remaining {
+        font-size: 11px;
+        padding: 2px 6px;
+      }
+      .tray-zoom-btn,
+      .filter-pill {
+        padding: 3px 6px;
+        min-height: 30px;
+        font-size: 11px;
       }
       .tray-grid {
         padding: 7px 8px 10px;
@@ -1809,7 +2289,7 @@
       }
     }
 
-    /* ================= RESPONSIVE: PORTRAIT PHONE ================= */
+    /* ================= RESPONSIVE: PORTRAIT PHONE & TABLET ================= */
     @media (orientation: portrait), (max-width: 679px) and (orientation: portrait) {
       #app.is-playing {
         flex-direction: column;
@@ -1818,6 +2298,10 @@
       #app.is-playing #globe-stage {
         width: 100vw;
         height: min(100vw, 54dvh);
+      }
+
+      #hud-overlay {
+        padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
       }
 
       #title-overlay {
@@ -1852,32 +2336,66 @@
         line-height: 1.42;
       }
 
+      .hud-secondary {
+        display: none !important;
+      }
+
       .hud-top {
         padding-left: 44px;
-        flex-wrap: wrap;
-      }
-
-      .hud-btn {
-        padding: 5px 8px;
-        min-height: 36px;
-        font-size: 11.5px;
-      }
-
-      .hud-select {
-        padding: 5px 22px 5px 8px;
-        min-height: 36px;
-        font-size: 11.5px;
-        background-position: right 6px center;
-      }
-
-      .hud-bgm-volume {
-        min-height: 36px;
-        padding: 4px 7px;
+        flex-wrap: nowrap;
+        align-items: center;
         gap: 4px;
       }
 
-      .hud-bgm-volume-slider {
-        width: 52px;
+      .hud-stats {
+        flex-wrap: nowrap;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+
+      .hud-actions {
+        flex-wrap: nowrap;
+        gap: 3px;
+        flex-shrink: 0;
+      }
+
+      .progress-label-title,
+      .timer-label {
+        display: none;
+      }
+
+      .hud-card {
+        padding: 4px 7px;
+        border-radius: 10px;
+      }
+
+      .progress-col {
+        min-width: 48px;
+        gap: 3px;
+      }
+
+      .progress-num {
+        font-size: 11.5px;
+      }
+
+      .timer-value {
+        font-size: 11.5px;
+      }
+
+      .hud-btn {
+        padding: 4px 7px;
+        min-height: 36px;
+        font-size: 11px;
+        border-radius: 10px;
+      }
+
+      .hud-lang-btn {
+        padding: 4px 6px;
+        gap: 2px;
+      }
+
+      .hud-lang-btn .lang-flag {
+        font-size: 13px;
       }
 
       .hud-bottom-left {
@@ -1885,16 +2403,16 @@
       }
 
       .hud-toast {
-        left: max(10px, env(safe-area-inset-left));
-        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 68px);
-        max-width: min(350px, calc(100% - 20px));
-        padding: 11px 30px 11px 14px;
+        left: max(8px, env(safe-area-inset-left));
+        bottom: calc(max(8px, env(safe-area-inset-bottom)) + 48px);
+        max-width: min(350px, calc(100% - 16px));
+        padding: 10px 28px 10px 13px;
         gap: 4px;
         border-radius: 14px;
       }
 
       .hud-toast.is-landmark {
-        min-width: min(240px, calc(100% - 20px));
+        min-width: min(240px, calc(100% - 16px));
       }
 
       .hud-toast-close {
@@ -1912,9 +2430,15 @@
         line-height: 1.48;
       }
 
+      .globe-adjust-btn {
+        min-height: 38px;
+        padding: 5px 10px;
+        font-size: 11.5px;
+      }
+
       .globe-sliders {
-        padding: 5px 9px;
-        gap: 4px;
+        padding: 8px 10px;
+        gap: 5px;
       }
 
       .contrast-label {
@@ -1923,7 +2447,7 @@
       }
 
       .contrast-slider {
-        width: 80px;
+        width: 82px;
       }
 
       .piece-tray {
@@ -1932,16 +2456,41 @@
         min-height: 0;
         width: auto;
         height: auto;
-        margin: 0 max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+        margin: 0 max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
       }
 
       .tray-header {
-        padding: 8px 10px;
-        gap: 6px;
+        padding: 6px 8px;
+        gap: 5px;
+      }
+
+      .tray-title-row {
+        gap: 5px;
+      }
+
+      .tray-title-label {
+        display: none;
+      }
+
+      .tray-remaining {
+        font-size: 11px;
+        padding: 2px 6px;
+      }
+
+      .tray-zoom-btn {
+        padding: 3px 7px;
+        min-height: 30px;
+        font-size: 11px;
       }
 
       .tray-filters {
-        min-width: 185px;
+        gap: 3px;
+      }
+
+      .filter-pill {
+        padding: 3px 6px;
+        min-height: 30px;
+        font-size: 11px;
       }
 
       .tray-grid {
@@ -1969,7 +2518,7 @@
             <div class="hud-card">
               <div class="progress-col">
                 <div class="progress-label">
-                  <span>進捗</span>
+                  <span id="hud-progress-label" class="progress-label-title">進捗</span>
                   <span id="hud-progress-text" class="progress-num">0 / 96</span>
                 </div>
                 <div class="progress-track">
@@ -1979,19 +2528,19 @@
             </div>
 
             <div id="hud-timer-wrap" class="hud-card hidden">
-              <span style="font-size:12px;color:var(--text-sub);">タイム</span>
+              <span id="hud-timer-label" class="timer-label" style="font-size:12px;color:var(--text-sub);">タイム</span>
               <span id="hud-timer-text" class="timer-value">00:00.0</span>
             </div>
           </div>
 
           <div class="hud-actions">
-            <button type="button" id="btn-hud-rotation" class="hud-btn active" title="球体の回転操作を切り替え">回転：自由</button>
+            <button type="button" id="btn-hud-rotation" class="hud-btn hud-secondary active" title="球体の回転操作を切り替え">回転：自由</button>
             <button type="button" id="btn-hud-level-north" class="hud-btn" title="北を上に戻す">北を上へ</button>
-            <button type="button" id="btn-hud-focus" class="hud-btn">場所ヒント</button>
+            <button type="button" id="btn-hud-focus" class="hud-btn hud-secondary">場所ヒント</button>
             <button type="button" id="btn-hud-hint" class="hud-btn active">ヒント ON</button>
-            <select id="select-hud-bgm" class="hud-select active" aria-label="BGM選択" title="BGMを選択">
-              <option value="off">BGM：OFF</option>
-              <option value="cafe" selected>BGM：カフェ</option>
+            <select id="select-hud-bgm" class="hud-select hud-secondary muted" aria-label="BGM選択" title="BGMを選択">
+              <option value="off" selected>BGM：OFF</option>
+              <option value="cafe">BGM：カフェ</option>
               <option value="jazz">BGM：ジャズ</option>
               <option value="cosmos">BGM：宇宙</option>
               <option value="cosmos2">BGM：宇宙2</option>
@@ -2003,12 +2552,15 @@
               <option value="news">BGM：ニュース</option>
               <option value="weather">BGM：天気予報</option>
             </select>
-            <label id="hud-bgm-volume-wrap" class="hud-bgm-volume" for="hud-bgm-volume-slider" title="BGM音量を調整">
+            <label id="hud-bgm-volume-wrap" class="hud-bgm-volume hud-secondary muted" for="hud-bgm-volume-slider" title="BGM音量を調整">
               <span class="hud-bgm-volume-icon" aria-hidden="true">♪</span>
               <input type="range" id="hud-bgm-volume-slider" class="contrast-slider hud-bgm-volume-slider" min="0" max="100" step="1" value="70" aria-label="BGM音量">
               <span id="hud-bgm-volume-value" class="contrast-value hud-bgm-volume-value">70%</span>
             </label>
-            <button type="button" id="btn-hud-se" class="hud-btn active">SE ON</button>
+            <button type="button" id="btn-hud-se" class="hud-btn hud-secondary active">SE ON</button>
+            <button type="button" id="btn-hud-lang" class="hud-btn hud-lang-btn" title="言語を切り替え (日本語 / English)" aria-label="言語を切り替え">
+              <span class="lang-flag active" data-lang-flag="ja"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ffffff" /><circle cx="15" cy="10" r="6" fill="#bc002d" /></svg></span><span class="lang-slash">/</span><span class="lang-flag" data-lang-flag="en"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169" /><path d="M0,0 L30,20 M30,0 L0,20" stroke="#ffffff" stroke-width="4" /><polygon points="0,0 15,10 12.6,10 0,1.6" fill="#c8102e" /><polygon points="30,20 15,10 17.4,10 30,18.4" fill="#c8102e" /><polygon points="30,0 15,10 15,8.4 27.6,0" fill="#c8102e" /><polygon points="0,20 15,10 15,11.6 2.4,20" fill="#c8102e" /><path d="M15,0 V20 M0,10 H30" stroke="#ffffff" stroke-width="6.4" /><path d="M15,0 V20 M0,10 H30" stroke="#c8102e" stroke-width="3.8" /></svg></span>
+            </button>
             <button type="button" id="btn-hud-menu" class="hud-btn">メニュー</button>
           </div>
         </div>
@@ -2024,22 +2576,25 @@
             <div id="hud-control-hint" class="control-hint">ドラッグで回転 ・ ホイールで拡大縮小 ・ ピースを地球へドラッグ</div>
           </div>
 
-          <div class="hud-card globe-sliders">
-            <label class="slider-row" for="hud-contrast-slider">
-              <span class="contrast-label">コントラスト</span>
-              <input type="range" id="hud-contrast-slider" class="contrast-slider" min="0" max="100" step="1" value="50" aria-label="ベース球体のコントラスト">
-              <span id="hud-contrast-value" class="contrast-value">50%</span>
-            </label>
-            <label class="slider-row" for="hud-blur-slider">
-              <span class="contrast-label">ぼかし</span>
-              <input type="range" id="hud-blur-slider" class="contrast-slider" min="0" max="100" step="1" value="50" aria-label="ベース球体のぼかし強度">
-              <span id="hud-blur-value" class="contrast-value">50%</span>
-            </label>
-            <label class="slider-row" for="hud-saturation-slider">
-              <span class="contrast-label">彩度</span>
-              <input type="range" id="hud-saturation-slider" class="contrast-slider" min="0" max="100" step="1" value="100" aria-label="ベース球体の彩度">
-              <span id="hud-saturation-value" class="contrast-value">100%</span>
-            </label>
+          <div id="globe-adjust-wrap" class="globe-adjust-wrap">
+            <div id="globe-sliders-panel" class="hud-card globe-sliders hidden" role="dialog" aria-label="下絵の見た目調整">
+              <label class="slider-row" for="hud-contrast-slider">
+                <span id="label-slider-contrast" class="contrast-label">コントラスト</span>
+                <input type="range" id="hud-contrast-slider" class="contrast-slider" min="0" max="100" step="1" value="50" aria-label="ベース球体のコントラスト">
+                <span id="hud-contrast-value" class="contrast-value">50%</span>
+              </label>
+              <label class="slider-row" for="hud-blur-slider">
+                <span id="label-slider-blur" class="contrast-label">ぼかし</span>
+                <input type="range" id="hud-blur-slider" class="contrast-slider" min="0" max="100" step="1" value="50" aria-label="ベース球体のぼかし強度">
+                <span id="hud-blur-value" class="contrast-value">50%</span>
+              </label>
+              <label class="slider-row" for="hud-saturation-slider">
+                <span id="label-slider-saturation" class="contrast-label">彩度</span>
+                <input type="range" id="hud-saturation-slider" class="contrast-slider" min="0" max="100" step="1" value="100" aria-label="ベース球体の彩度">
+                <span id="hud-saturation-value" class="contrast-value">100%</span>
+              </label>
+            </div>
+            <button type="button" id="btn-hud-adjust" class="hud-btn globe-adjust-btn" aria-expanded="false" aria-controls="globe-sliders-panel" title="ベース球体のコントラスト・ぼかし・彩度を調整">⚙ 調整</button>
           </div>
         </div>
       </div>
@@ -2049,7 +2604,7 @@
     <aside id="piece-tray" class="piece-tray hidden" aria-label="ピーストレイ">
       <div class="tray-header">
         <div class="tray-title-row">
-          <span>ピース</span>
+          <span id="tray-title-label" class="tray-title-label">ピース</span>
           <span id="tray-remaining" class="tray-remaining">残り 96</span>
           <button type="button" id="btn-tray-zoom" class="tray-zoom-btn" aria-pressed="false" title="タイルの拡大表示を切り替え">🔍 拡大</button>
         </div>
@@ -2072,12 +2627,19 @@
     <div id="title-overlay" class="overlay">
       <div class="title-panel">
         <div class="title-header">
-          <h1>球面ジグソー・アース</h1>
-          <p>球面を四辺形に分割した立体ジグソーパズル。曲線ピースを球体へはめ込みましょう。</p>
+          <div class="title-header-top">
+            <h1 id="title-heading">球面ジグソー・アース</h1>
+            <div class="lang-toggle" role="group" aria-label="言語を切り替え" title="言語を切り替え (日本語 / English)">
+              <button type="button" class="lang-opt active" data-lang-btn="ja" aria-pressed="true" aria-label="日本語"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ffffff" /><circle cx="15" cy="10" r="6" fill="#bc002d" /></svg></button>
+              <span class="lang-divider" aria-hidden="true"></span>
+              <button type="button" class="lang-opt" data-lang-btn="en" aria-pressed="false" aria-label="English"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169" /><path d="M0,0 L30,20 M30,0 L0,20" stroke="#ffffff" stroke-width="4" /><polygon points="0,0 15,10 12.6,10 0,1.6" fill="#c8102e" /><polygon points="30,20 15,10 17.4,10 30,18.4" fill="#c8102e" /><polygon points="30,0 15,10 15,8.4 27.6,0" fill="#c8102e" /><polygon points="0,20 15,10 15,11.6 2.4,20" fill="#c8102e" /><path d="M15,0 V20 M0,10 H30" stroke="#ffffff" stroke-width="6.4" /><path d="M15,0 V20 M0,10 H30" stroke="#c8102e" stroke-width="3.8" /></svg></button>
+            </div>
+          </div>
+          <p id="title-subtitle">球面を四辺形に分割した立体ジグソーパズル。曲線ピースを球体へはめ込みましょう。</p>
         </div>
 
         <div class="setup-section">
-          <div class="setup-label">テーマ（天体・どうぶつ）</div>
+          <div id="label-theme" class="setup-label">テーマ（天体・どうぶつ）</div>
           <div class="theme-cards">
             <button type="button" class="choice-card active" data-theme="earth">
               <span class="choice-num">地球</span>
@@ -2108,23 +2670,31 @@
         </div>
 
         <div class="setup-section">
-          <div class="setup-label">分割手法</div>
+          <div id="label-subdivision" class="setup-label">分割手法</div>
           <div class="subdivision-cards">
             <button type="button" class="choice-card active" data-subdivision="octahedron">
               <span class="choice-num">正八面体</span>
               <span class="choice-sub">8面×3四角形</span>
             </button>
-            <button type="button" class="choice-card" data-subdivision="fullerene">
-              <span class="choice-num">C60フラーレン</span>
-              <span class="choice-sub">五角+六角分割</span>
+            <button type="button" class="choice-card" data-subdivision="cube">
+              <span class="choice-num">立方体</span>
+              <span class="choice-sub">6面グリッド</span>
+            </button>
+            <button type="button" class="choice-card" data-subdivision="tetrahedron">
+              <span class="choice-num">正四面体</span>
+              <span class="choice-sub">4面×3四角形</span>
+            </button>
+            <button type="button" class="choice-card" data-subdivision="triacontahedron">
+              <span class="choice-num">菱形三十面体</span>
+              <span class="choice-sub">30面の黄金菱形</span>
             </button>
             <button type="button" class="choice-card" data-subdivision="icosahedron">
               <span class="choice-num">正二十面体</span>
               <span class="choice-sub">20面×3四角形</span>
             </button>
-            <button type="button" class="choice-card" data-subdivision="cube">
-              <span class="choice-num">立方体</span>
-              <span class="choice-sub">6面グリッド</span>
+            <button type="button" class="choice-card" data-subdivision="fullerene">
+              <span class="choice-num">C60フラーレン</span>
+              <span class="choice-sub">五角+六角分割</span>
             </button>
           </div>
         </div>
@@ -2135,47 +2705,71 @@
         </div>
 
         <div class="setup-section">
-          <div class="setup-label">ゲームモード</div>
-          <div class="mode-row">
-            <button type="button" class="pill-btn active" data-mode="relax">リラックス</button>
-            <button type="button" class="pill-btn" data-mode="timeattack">タイムアタック</button>
+          <div id="label-game-mode" class="setup-label">ゲームモード</div>
+          <div class="segmented-toggle" role="group">
+            <button type="button" class="seg-btn active" data-mode="relax" aria-pressed="true">リラックス</button>
+            <button type="button" class="seg-btn" data-mode="timeattack" aria-pressed="false">タイムアタック</button>
           </div>
         </div>
 
         <div class="setup-section">
-          <button type="button" id="btn-title-hint" class="pill-btn active">ヒント表示：ON</button>
+          <div id="label-hint-mode" class="setup-label">ヒント表示</div>
+          <div class="segmented-toggle" role="group">
+            <button type="button" class="seg-btn active" data-hint-mode="on" aria-pressed="true">ON</button>
+            <button type="button" class="seg-btn" data-hint-mode="off" aria-pressed="false">OFF</button>
+          </div>
         </div>
 
         <div id="title-best-time" class="best-time-tag hidden"></div>
+
+        <button type="button" id="btn-resume-saved" class="resume-saved-btn hidden" data-gate="loading" disabled>
+          <span id="resume-saved-title" class="resume-saved-title">つづきから再開</span>
+          <span id="resume-saved-meta" class="resume-saved-meta"></span>
+        </button>
 
         <button type="button" id="btn-start" class="cta-btn" data-gate="loading" disabled>
           球体を準備中...
         </button>
       </div>
 
-      <!-- Top-right Feature / Tips Toast Stack on Title Screen -->
+      <!-- Top-right Feature / Tips Toast Stack on Title Screen (Wide Viewports) -->
       <div id="title-tip-stack" class="title-tip-stack" role="region" aria-live="polite" aria-label="メニュー機能・ヒント紹介"></div>
+
+      <!-- Top Single-Line Marquee Ticker on Compact Viewports (menuWidth >= 50% viewportWidth) -->
+      <div id="title-tip-ticker" class="title-tip-ticker" role="status" aria-live="polite" aria-label="メニュー機能・ヒント紹介" title="タップで次のヒント">
+        <span id="title-tip-ticker-badge" class="title-tip-ticker-badge"></span>
+        <div class="title-tip-ticker-viewport">
+          <div id="title-tip-ticker-text" class="title-tip-ticker-text"></div>
+        </div>
+      </div>
     </div>
 
     <!-- Pause / Menu Modal -->
     <div id="pause-overlay" class="overlay modal-backdrop hidden">
       <div class="modal-card">
-        <h2>一時停止</h2>
+        <h2 id="pause-heading">一時停止</h2>
         <div class="setup-section" style="text-align:left;">
-          <span class="setup-label">回転操作モード</span>
-          <div class="mode-row">
-            <button type="button" class="pill-btn active" data-rotation-mode="free">自由回転</button>
-            <button type="button" class="pill-btn" data-rotation-mode="orbit">極固定（北が上）</button>
+          <span id="pause-lang-label" class="setup-label">言語 / Language</span>
+          <div class="segmented-toggle" role="group" aria-label="言語を切り替え">
+            <button type="button" class="seg-btn active" data-lang-btn="ja" aria-pressed="true" aria-label="日本語" title="日本語"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ffffff" /><circle cx="15" cy="10" r="6" fill="#bc002d" /></svg></button>
+            <button type="button" class="seg-btn" data-lang-btn="en" aria-pressed="false" aria-label="English" title="English"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169" /><path d="M0,0 L30,20 M30,0 L0,20" stroke="#ffffff" stroke-width="4" /><polygon points="0,0 15,10 12.6,10 0,1.6" fill="#c8102e" /><polygon points="30,20 15,10 17.4,10 30,18.4" fill="#c8102e" /><polygon points="30,0 15,10 15,8.4 27.6,0" fill="#c8102e" /><polygon points="0,20 15,10 15,11.6 2.4,20" fill="#c8102e" /><path d="M15,0 V20 M0,10 H30" stroke="#ffffff" stroke-width="6.4" /><path d="M15,0 V20 M0,10 H30" stroke="#c8102e" stroke-width="3.8" /></svg></button>
+          </div>
+        </div>
+        <div class="setup-section" style="text-align:left;">
+          <span id="pause-rotation-label" class="setup-label">回転操作モード</span>
+          <div class="segmented-toggle" role="group">
+            <button type="button" class="seg-btn active" data-rotation-mode="free" aria-pressed="true">自由回転</button>
+            <button type="button" class="seg-btn" data-rotation-mode="orbit" aria-pressed="false">極固定（北が上）</button>
           </div>
           <div id="pause-rotation-desc" style="font-size:11.5px;color:var(--text-sub);line-height:1.45;margin-top:2px;">
             両極を越えて全方向へ自由に回転（Shift/右ドラッグ・二本指ひねりで傾き調整）
           </div>
         </div>
         <div class="setup-section" style="text-align:left;">
-          <label class="setup-label" for="select-pause-bgm">BGM</label>
-          <select id="select-pause-bgm" class="modal-select active" aria-label="BGM選択">
-            <option value="off">OFF（消音）</option>
-            <option value="cafe" selected>カフェ・ボサノバ</option>
+          <label id="pause-bgm-label" class="setup-label" for="select-pause-bgm">BGM</label>
+          <select id="select-pause-bgm" class="modal-select muted" aria-label="BGM選択">
+            <option value="off" selected>OFF（消音）</option>
+            <option value="cafe">カフェ・ボサノバ</option>
             <option value="jazz">メロウ・ジャズ</option>
             <option value="cosmos">星降るアンビエント</option>
             <option value="cosmos2">宇宙2・静寂オービット</option>
@@ -2187,14 +2781,16 @@
             <option value="news">ニュース・フュージョン</option>
             <option value="weather">天気予報・ライトフュージョン</option>
           </select>
-          <label id="pause-bgm-volume-wrap" class="slider-row pause-volume-row" for="pause-bgm-volume-slider">
-            <span class="contrast-label">BGM音量</span>
+          <label id="pause-bgm-volume-wrap" class="slider-row pause-volume-row muted" for="pause-bgm-volume-slider">
+            <span id="pause-bgm-volume-label" class="contrast-label">BGM音量</span>
             <input type="range" id="pause-bgm-volume-slider" class="contrast-slider pause-volume-slider" min="0" max="100" step="1" value="70" aria-label="BGM音量">
             <span id="pause-bgm-volume-value" class="contrast-value">70%</span>
           </label>
+          <button type="button" id="btn-pause-se" class="pill-btn pause-se-btn active">効果音（SE）：ON</button>
         </div>
         <div class="modal-actions">
           <button type="button" id="btn-resume" class="cta-btn">パズルをつづける</button>
+          <button type="button" id="btn-pause-focus" class="pill-btn">場所ヒント（正解方向へ回転）</button>
           <button type="button" id="btn-restart" class="pill-btn">最初からやり直す</button>
           <button type="button" id="btn-back-title" class="pill-btn">タイトルへ戻る</button>
         </div>
@@ -2204,8 +2800,14 @@
     <div id="piece-dropdown-menu" class="piece-dropdown-menu" role="listbox" aria-label="上級ピース数を選択" aria-hidden="true"></div>
     <!-- Floating tooltip for geometrically equivalent subdivisions -->
     <div id="subdiv-info-tooltip" class="info-tooltip" role="tooltip" aria-hidden="true" title="タップで閉じる">
+      <figure id="subdiv-info-tooltip-fig" class="info-tooltip-figure hidden">
+        <div id="subdiv-info-tooltip-img-wrap" class="info-tooltip-img-wrap">
+          <img id="subdiv-info-tooltip-img" class="info-tooltip-img" width="560" height="220" alt="" decoding="async" draggable="false">
+        </div>
+        <figcaption id="subdiv-info-tooltip-caption" class="info-tooltip-caption"></figcaption>
+      </figure>
       <div id="subdiv-info-tooltip-text"></div>
-      <div class="info-tooltip-close" aria-hidden="true">タップで閉じる ×</div>
+      <div id="subdiv-info-tooltip-close" class="info-tooltip-close" aria-hidden="true">タップで閉じる ×</div>
     </div>
   </div>
 

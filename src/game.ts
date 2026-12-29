@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import EventEmitter from 'eventemitter3';
-import { loadState, saveState } from '@pillowfort/web-kit/platform';
+import {
+  deleteState,
+  loadState,
+  registerAutoSave,
+  saveState,
+} from '@pillowfort/web-kit/platform';
 import {
   EquirectCubemapBaker,
   GLOBE_THEMES,
@@ -12,7 +17,9 @@ import {
   type EarthTextures,
 } from './earthMap';
 import { buildSphericalJigsaw, type GeneratedPiece } from './sphericalJigsaw';
-import { findNewlyCoveredLandmark } from './landmarks';
+import { findNewlyCoveredLandmark, type GlobeLandmark } from './landmarks';
+import { getLocalizedLandmark } from './landmarksEn';
+import { getLanguage, setLanguage, t } from './i18n';
 import { SoundSystem } from './audio';
 import { warmupShaders } from './shaderWarmup';
 import {
@@ -31,10 +38,12 @@ import {
   type PieceCount,
   type PieceInfo,
   type RotationMode,
+  type SavedPuzzleProgress,
   type SubdivisionMethod,
 } from './types';
 
 const STORAGE_KEY = 'spherical_jigsaw_earth_records_v1';
+const PROGRESS_STORAGE_KEY = 'spherical_jigsaw_earth_progress_v1';
 
 const DEFAULT_CONFIG: GameConfig = {
   pieceCount: 96,
@@ -83,6 +92,92 @@ function hydrateBestTimes(raw: unknown): BestTimes {
   return out;
 }
 
+function hydrateSavedProgress(raw: unknown): SavedPuzzleProgress | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const rawCfg = obj.config;
+  if (!rawCfg || typeof rawCfg !== 'object') return null;
+  const cfg = rawCfg as Record<string, unknown>;
+
+  if (!isValidTheme(cfg.theme)) return null;
+  if (!isValidSubdivisionMethod(cfg.subdivisionMethod)) return null;
+  if (
+    typeof cfg.pieceCount !== 'number' ||
+    !isValidPieceCountForMethod(cfg.subdivisionMethod, cfg.pieceCount)
+  ) {
+    return null;
+  }
+  const pieceCount = cfg.pieceCount as PieceCount;
+  const variation = normalizeVariation(cfg.theme, cfg.variation);
+  const mode: GameMode = cfg.mode === 'timeattack' ? 'timeattack' : 'relax';
+  const hintEnabled = typeof cfg.hintEnabled === 'boolean' ? cfg.hintEnabled : true;
+
+  const seed = typeof obj.seed === 'number' && Number.isFinite(obj.seed) ? (obj.seed >>> 0) : 0;
+  if (seed === 0) return null;
+
+  const rawPlaced = Array.isArray(obj.placedPieceIds) ? obj.placedPieceIds : [];
+  const placedSet = new Set<number>();
+  for (const id of rawPlaced) {
+    if (typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < pieceCount) {
+      placedSet.add(id);
+    }
+  }
+  // Ignore already-completed puzzles
+  if (placedSet.size >= pieceCount) return null;
+
+  const rawOrder = Array.isArray(obj.pieceOrder) ? obj.pieceOrder : [];
+  const orderSet = new Set<number>();
+  const pieceOrder: number[] = [];
+  for (const id of rawOrder) {
+    if (
+      typeof id === 'number' &&
+      Number.isInteger(id) &&
+      id >= 0 &&
+      id < pieceCount &&
+      !orderSet.has(id)
+    ) {
+      orderSet.add(id);
+      pieceOrder.push(id);
+    }
+  }
+  for (let id = 0; id < pieceCount; id++) {
+    if (!orderSet.has(id)) pieceOrder.push(id);
+  }
+
+  const elapsedSeconds =
+    typeof obj.elapsedSeconds === 'number' && Number.isFinite(obj.elapsedSeconds) && obj.elapsedSeconds >= 0
+      ? obj.elapsedSeconds
+      : 0;
+  const shownLandmarks = Array.isArray(obj.shownLandmarks)
+    ? obj.shownLandmarks.filter((s): s is string => typeof s === 'string' && s.length > 0)
+    : [];
+  const streak =
+    typeof obj.streak === 'number' && Number.isInteger(obj.streak) && obj.streak >= 0
+      ? obj.streak
+      : 0;
+  const savedAt =
+    typeof obj.savedAt === 'number' && Number.isFinite(obj.savedAt) ? obj.savedAt : Date.now();
+
+  return {
+    schemaVersion: 1,
+    savedAt,
+    config: {
+      pieceCount,
+      subdivisionMethod: cfg.subdivisionMethod,
+      mode,
+      theme: cfg.theme,
+      variation,
+      hintEnabled,
+    },
+    seed,
+    placedPieceIds: [...placedSet],
+    pieceOrder,
+    elapsedSeconds,
+    shownLandmarks,
+    streak,
+  };
+}
+
 interface PieceRuntime {
   data: GeneratedPiece;
   mesh: THREE.Mesh;
@@ -123,6 +218,14 @@ const LANDMARK_ARROW_BOB_AMP = 0.022;
 const FREE_AUTO_LEVEL_FULL_RETURN_SEC = 30;
 const FREE_AUTO_LEVEL_TOP_SPEED = Math.PI / FREE_AUTO_LEVEL_FULL_RETURN_SEC;
 const FREE_AUTO_LEVEL_RAMP_SEC = 3.0;
+// Smooth camera focus (landmark centering & hint focus):
+// C1 cosine-ramped trapezoidal velocity profile with strict upper bounds on
+// angular velocity (rad/s) and angular acceleration (rad/s^2), so typical
+// rotations complete in ~1.0s and even ~180-deg swings remain calm and smooth.
+const CAMERA_FOCUS_MAX_SPEED = 2.8; // rad/s (~160 deg/s)
+const CAMERA_FOCUS_MAX_ACCEL = 7.2; // rad/s^2 (~412 deg/s^2)
+const CAMERA_FOCUS_FULL_RAMP_SEC =
+  (Math.PI * CAMERA_FOCUS_MAX_SPEED) / (2 * CAMERA_FOCUS_MAX_ACCEL);
 
 export interface DragVisualState {
   active: boolean;
@@ -147,6 +250,7 @@ export interface GameEvents {
   dismissLandmarkToast: () => void;
   ready: () => void;
   recordsLoaded: (records: PersistedRecords) => void;
+  savedProgressChanged: (progress: SavedPuzzleProgress | null) => void;
 }
 
 export class SphericalJigsawGame extends EventEmitter<GameEvents> {
@@ -181,7 +285,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   private readonly coreHintOffLowColor = new THREE.Color(0x6f849c);
   private readonly coreHintOffHighColor = new THREE.Color(0xdbe4ee);
   private gridLineMaterial: THREE.LineBasicMaterial;
-  private previewLineMaterial: THREE.LineBasicMaterial;
+  private previewLineMaterial: THREE.MeshBasicMaterial;
   private slotGlowMaterial: THREE.ShaderMaterial;
   private atmoMaterial: THREE.ShaderMaterial;
 
@@ -200,7 +304,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   private atmosphereMesh: THREE.Mesh;
   private piecesGroup: THREE.Group;
   private gridLines: THREE.LineSegments | null = null;
-  private previewLines: THREE.LineSegments | null = null;
+  private previewLines: THREE.Mesh | null = null;
   private slotGlowMesh: THREE.Mesh | null = null;
 
   // Floating 3D red arrow marker for completed landmarks (attached to globeGroup)
@@ -209,6 +313,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   private landmarkMarkerDir = new THREE.Vector3(0, 1, 0);
   private landmarkMarkerAge = 0;
   private activeLandmarkName: string | null = null;
+  private activeLandmarkObj: GlobeLandmark | null = null;
 
   // Pooled sparkle burst InstancedMesh
   private sparklePool: SparkleParticle[] = [];
@@ -218,6 +323,8 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   // Puzzle state
   private config: GameConfig = { ...DEFAULT_CONFIG };
   private records: PersistedRecords = structuredClone(DEFAULT_RECORDS);
+  private savedProgress: SavedPuzzleProgress | null = null;
+  private unsubscribeAutoSave: (() => void) | null = null;
   private uiScreen: GameScreen = 'title';
   private pieces: PieceRuntime[] = [];
   private pieceOrder: number[] = [];
@@ -246,7 +353,16 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   private dragHasHitGlobe = false;
   private dragNearTarget = false;
   private hintPulseTimer = 0;
-  private cameraLerpTarget: THREE.Vector3 | null = null;
+  private cameraFocusActive = false;
+  private cameraFocusStartDir = new THREE.Vector3(0, 0, 1);
+  private cameraFocusTargetDir = new THREE.Vector3(0, 0, 1);
+  private cameraFocusAxis = new THREE.Vector3(0, 1, 0);
+  private cameraFocusStartUp = new THREE.Vector3(0, 1, 0);
+  private cameraFocusTotalAngle = 0;
+  private cameraFocusElapsed = 0;
+  private cameraFocusPeakSpeed = CAMERA_FOCUS_MAX_SPEED;
+  private cameraFocusRampDur = CAMERA_FOCUS_FULL_RAMP_SEC;
+  private cameraFocusCruiseDur = 0;
   private upLerpTarget: THREE.Vector3 | null = null;
 
   // Free rotation (quaternion trackball) state
@@ -518,11 +634,14 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       opacity: 0.34,
     });
 
-    this.previewLineMaterial = new THREE.LineBasicMaterial({
-      color: 0xdff4ff,
+    this.previewLineMaterial = new THREE.MeshBasicMaterial({
+      color: 0xeaf7ff,
       transparent: true,
-      opacity: 0.56,
+      opacity: 0.72,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     });
 
     this.slotGlowMaterial = new THREE.ShaderMaterial({
@@ -684,7 +803,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     // Bound event listeners
     this.onResizeBound = () => this.handleResize();
     this.onControlsStartBound = () => {
-      this.cameraLerpTarget = null;
+      this.cancelCameraFocus();
       this.upLerpTarget = null;
     };
     this.onPointerMoveBound = (e) => this.handlePointerMove(e);
@@ -717,6 +836,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     };
     this.onVisibilityChangeBound = () => {
       if (document.hidden) {
+        this.saveCurrentProgress();
         this.pressedKeys.clear();
         this.freePointers.clear();
         this.freeAngVel.set(0, 0, 0);
@@ -945,15 +1065,14 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.sideMaterial.color.setHex(style.sideColor);
     this.gridLineMaterial.color.setHex(style.gridColor);
     this.previewLineMaterial.color
-      .setHex(0xe8f6ff)
-      .lerp(new THREE.Color(style.gridColor), 0.35);
+      .setHex(0xf2faff)
+      .lerp(new THREE.Color(style.gridColor), 0.25);
     this.atmoMaterial.uniforms.uColor.value.set(style.atmosphereColor);
 
     // Style base sphere reference lines for each theme & variation
     const isLightStyle =
       textures.theme === 'animal' ||
       textures.variation === 'antique' ||
-      textures.variation === 'antique2' ||
       textures.variation === 'retro';
     if (textures.theme === 'moon') {
       // Moon: emphasize terminator meridian (0° / 180° great circle) as primary reference, red equator
@@ -1112,18 +1231,93 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       }
       this.emit('recordsLoaded', this.records);
     });
+
+    // Hydrate any in-progress puzzle saved from a previous session
+    void loadState<SavedPuzzleProgress | null>(PROGRESS_STORAGE_KEY, null).then((loaded) => {
+      if (this.disposed) return;
+      const hydrated = hydrateSavedProgress(loaded);
+      if (hydrated && !this.savedProgress) {
+        this.savedProgress = hydrated;
+        this.emit('savedProgressChanged', this.savedProgress);
+        this.emitState();
+      }
+    });
+
+    // Periodic & page-unload auto-save for active puzzles
+    this.unsubscribeAutoSave = registerAutoSave(
+      () => {
+        const snap = this.buildSavedProgressSnapshot();
+        if (!snap) return null;
+        this.savedProgress = snap;
+        return snap;
+      },
+      { intervalMs: 10000, key: PROGRESS_STORAGE_KEY },
+    );
+  }
+
+  getSavedProgress(): SavedPuzzleProgress | null {
+    return this.savedProgress;
+  }
+
+  private buildSavedProgressSnapshot(): SavedPuzzleProgress | null {
+    if (
+      (this.uiScreen !== 'playing' && this.uiScreen !== 'paused') ||
+      this.completed ||
+      this.pieces.length === 0 ||
+      this.currentPuzzleSeed === null ||
+      this.placedCount >= this.pieces.length
+    ) {
+      return null;
+    }
+    const placedPieceIds: number[] = [];
+    for (const p of this.pieces) {
+      if (p.placed) placedPieceIds.push(p.data.id);
+    }
+    if (placedPieceIds.length >= this.pieces.length) return null;
+
+    return {
+      schemaVersion: 1,
+      savedAt: Date.now(),
+      config: toPersistedConfig(this.config),
+      seed: this.currentPuzzleSeed,
+      placedPieceIds,
+      pieceOrder: [...this.pieceOrder],
+      elapsedSeconds: Math.round(this.elapsedSeconds * 10) / 10,
+      shownLandmarks: [...this.shownLandmarks],
+      streak: this.streak,
+    };
+  }
+
+  private saveCurrentProgress(): void {
+    const snap = this.buildSavedProgressSnapshot();
+    if (!snap) return;
+    this.savedProgress = snap;
+    void saveState(PROGRESS_STORAGE_KEY, snap);
+    this.emit('savedProgressChanged', this.savedProgress);
+  }
+
+  private clearSavedProgress(): void {
+    if (this.savedProgress !== null) {
+      this.savedProgress = null;
+      this.emit('savedProgressChanged', null);
+    }
+    void deleteState(PROGRESS_STORAGE_KEY);
   }
 
   private async switchThemeAndRebuild(
     theme: GlobeTheme,
     variation: GlobeVariation,
     assembledPreview: boolean,
+    restoredProgress?: SavedPuzzleProgress,
   ): Promise<void> {
     const seq = ++this.themeLoadSeq;
     const loaded = await this.ensureThemeTextures(theme, variation);
     if (this.disposed || seq !== this.themeLoadSeq) return;
     this.applyThemeVisuals(loaded.textures, loaded.cubemaps, false);
-    this.buildPuzzle(this.config.pieceCount, assembledPreview);
+    this.buildPuzzle(this.config.pieceCount, assembledPreview, restoredProgress);
+    if (!assembledPreview && !this.completed) {
+      this.saveCurrentProgress();
+    }
     this.emitState();
   }
 
@@ -1185,11 +1379,21 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     return seed;
   }
 
-  private buildPuzzle(pieceCount: PieceCount, assembledPreview: boolean): void {
+  private buildPuzzle(
+    pieceCount: PieceCount,
+    assembledPreview: boolean,
+    restoredProgress?: SavedPuzzleProgress,
+  ): void {
     if (!this.earthTextures) return;
     this.clearPuzzleMeshes();
 
-    const seed = this.generateDistinctSeed(assembledPreview);
+    const seed = restoredProgress
+      ? restoredProgress.seed
+      : this.generateDistinctSeed(assembledPreview);
+    if (restoredProgress) {
+      this.lastGameSeed = seed;
+      this.currentPuzzleSeed = seed;
+    }
     const built = buildSphericalJigsaw(
       pieceCount,
       this.earthTextures.sampler,
@@ -1207,8 +1411,8 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     // Temporary surface jigsaw boundary lines for the menu screen preview
     if (built.previewLineGeometry) {
       this.previewLineMaterial.opacity =
-        pieceCount <= 100 ? 0.62 : pieceCount <= 250 ? 0.54 : pieceCount <= 600 ? 0.46 : 0.40;
-      this.previewLines = new THREE.LineSegments(
+        pieceCount <= 100 ? 0.74 : pieceCount <= 250 ? 0.66 : pieceCount <= 600 ? 0.58 : 0.50;
+      this.previewLines = new THREE.Mesh(
         built.previewLineGeometry,
         this.previewLineMaterial,
       );
@@ -1217,17 +1421,22 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       this.globeGroup.add(this.previewLines);
     }
 
+    const restoredPlacedSet = restoredProgress ? new Set(restoredProgress.placedPieceIds) : null;
+
     // Build piece meshes
+    let restoredPlacedCount = 0;
     for (const data of built.pieces) {
+      const isPlaced = assembledPreview || Boolean(restoredPlacedSet?.has(data.id));
+      if (isPlaced) restoredPlacedCount++;
       const mesh = new THREE.Mesh(data.geometry, [this.earthMaterial, this.sideMaterial]);
-      mesh.visible = assembledPreview;
+      mesh.visible = isPlaced;
       mesh.userData.pieceId = data.id;
       this.piecesGroup.add(mesh);
 
       this.pieces.push({
         data,
         mesh,
-        placed: assembledPreview,
+        placed: isPlaced,
         snapping: false,
         snapProgress: 0,
         snapStartQuat: new THREE.Quaternion(),
@@ -1236,16 +1445,20 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       });
     }
 
-    // Create shuffled order for the tray
-    this.pieceOrder = this.pieces.map((p) => p.data.id);
-    for (let i = this.pieceOrder.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = this.pieceOrder[i];
-      this.pieceOrder[i] = this.pieceOrder[j];
-      this.pieceOrder[j] = tmp;
+    // Create shuffled order for the tray (or restore saved tray order)
+    if (restoredProgress && restoredProgress.pieceOrder.length === this.pieces.length) {
+      this.pieceOrder = [...restoredProgress.pieceOrder];
+    } else {
+      this.pieceOrder = this.pieces.map((p) => p.data.id);
+      for (let i = this.pieceOrder.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = this.pieceOrder[i];
+        this.pieceOrder[i] = this.pieceOrder[j];
+        this.pieceOrder[j] = tmp;
+      }
     }
 
-    this.placedCount = assembledPreview ? this.pieces.length : 0;
+    this.placedCount = assembledPreview ? this.pieces.length : restoredPlacedCount;
     this.completed = false;
     this.selectedPieceId = null;
     this.draggingPieceId = null;
@@ -1255,10 +1468,15 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.dragElapsed = 0;
     this.dragHasHitGlobe = false;
     this.dragNearTarget = false;
-    this.elapsedSeconds = 0;
-    this.streak = 0;
+    this.elapsedSeconds = restoredProgress ? restoredProgress.elapsedSeconds : 0;
+    this.streak = restoredProgress ? restoredProgress.streak : 0;
     this.isNewBest = false;
     this.shownLandmarks.clear();
+    if (restoredProgress) {
+      for (const lm of restoredProgress.shownLandmarks) {
+        this.shownLandmarks.add(lm);
+      }
+    }
     this.clearLandmarkMarker();
 
     this.updateCoreAppearance();
@@ -1304,11 +1522,90 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     }
   }
 
+  private cancelCameraFocus(): void {
+    this.cameraFocusActive = false;
+    this.cameraFocusElapsed = 0;
+    this.cameraFocusTotalAngle = 0;
+  }
+
+  /**
+   * Starts a smooth great-circle camera rotation toward `worldTargetDir` with strict upper
+   * bounds on angular velocity (`CAMERA_FOCUS_MAX_SPEED`) and angular acceleration
+   * (`CAMERA_FOCUS_MAX_ACCEL`) using a C1 cosine-ramped trapezoidal profile.
+   */
+  private startCameraFocus(worldTargetDir: THREE.Vector3): void {
+    const tgtDir = worldTargetDir.clone().normalize();
+    const curDir = this.camera.position.clone().normalize();
+    const angle = curDir.angleTo(tgtDir);
+
+    this.freeAngVel.set(0, 0, 0);
+    this.upLerpTarget = null;
+    this.resetFreeAutoLevel(0.35);
+
+    if (angle < 0.002) {
+      const currentDist = this.camera.position.length();
+      this.camera.position.copy(tgtDir.multiplyScalar(currentDist));
+      if (this.config.rotationMode === 'free') {
+        this.camera.up.addScaledVector(tgtDir, -this.camera.up.dot(tgtDir)).normalize();
+      }
+      this.camera.lookAt(0, 0, 0);
+      this.cancelCameraFocus();
+      return;
+    }
+
+    const rotAxis = new THREE.Vector3().crossVectors(curDir, tgtDir);
+    if (rotAxis.lengthSq() < 1e-8) {
+      // Nearly antipodal (~180 deg): prefer rotating around current camera up to avoid an upside-down flip
+      rotAxis.copy(this.camera.up);
+      rotAxis.addScaledVector(curDir, -rotAxis.dot(curDir));
+      if (rotAxis.lengthSq() < 1e-8) {
+        rotAxis.set(-curDir.z, 0, curDir.x);
+        if (rotAxis.lengthSq() < 1e-8) rotAxis.set(1, 0, 0);
+      }
+    }
+    rotAxis.normalize();
+
+    const critAngle = CAMERA_FOCUS_MAX_SPEED * CAMERA_FOCUS_FULL_RAMP_SEC;
+    let rampDur: number;
+    let cruiseDur: number;
+    let peakSpeed: number;
+
+    if (angle >= critAngle) {
+      // Trapezoidal profile: ramps saturate max acceleration, cruise saturates max angular velocity
+      rampDur = CAMERA_FOCUS_FULL_RAMP_SEC;
+      cruiseDur = angle / CAMERA_FOCUS_MAX_SPEED - rampDur;
+      peakSpeed = CAMERA_FOCUS_MAX_SPEED;
+    } else {
+      // Short/medium angle: cosine bell curve saturating max angular acceleration without exceeding max speed
+      rampDur = Math.sqrt((Math.PI * angle) / (2 * CAMERA_FOCUS_MAX_ACCEL));
+      cruiseDur = 0;
+      peakSpeed = rampDur > 1e-6 ? angle / rampDur : CAMERA_FOCUS_MAX_SPEED;
+    }
+
+    this.cameraFocusStartDir.copy(curDir);
+    this.cameraFocusTargetDir.copy(tgtDir);
+    this.cameraFocusAxis.copy(rotAxis);
+    this.cameraFocusStartUp
+      .copy(this.camera.up)
+      .addScaledVector(curDir, -this.camera.up.dot(curDir));
+    if (this.cameraFocusStartUp.lengthSq() < 1e-6) {
+      this.cameraFocusStartUp.set(0, 1, 0);
+    } else {
+      this.cameraFocusStartUp.normalize();
+    }
+    this.cameraFocusTotalAngle = angle;
+    this.cameraFocusElapsed = 0;
+    this.cameraFocusPeakSpeed = peakSpeed;
+    this.cameraFocusRampDur = rampDur;
+    this.cameraFocusCruiseDur = cruiseDur;
+    this.cameraFocusActive = true;
+  }
+
   /**
    * Evaluates cumulative angle traversed at elapsed time `t` along a C1 cosine-ramped
    * trapezoidal velocity profile (zero velocity and acceleration at both endpoints).
    */
-  private evalAutoLevelAngle(
+  private evalCosineTrapezoidAngle(
     t: number,
     peakSpeed: number,
     rampDur: number,
@@ -1405,6 +1702,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.freeAngVel.set(0, 0, 0);
     this.freeRollDragging = false;
     this.freePrevPinchDist = 0;
+    this.cancelCameraFocus();
     this.upLerpTarget = null;
     this.resetFreeAutoLevel();
 
@@ -1540,6 +1838,9 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     void saveState(STORAGE_KEY, this.records);
     this.updateCoreAppearance();
     this.sound.playUi();
+    if (this.uiScreen === 'playing' && !this.completed) {
+      this.saveCurrentProgress();
+    }
     this.emitState();
     return this.config.hintEnabled;
   }
@@ -1580,6 +1881,9 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       void saveState(STORAGE_KEY, this.records);
     }
 
+    // Starting a new game replaces any previous in-progress puzzle
+    this.clearSavedProgress();
+
     this.sound.unlockAndStartBgm();
     this.sound.playUi();
 
@@ -1594,6 +1898,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       this.earthTextures.variation === this.config.variation
     ) {
       this.buildPuzzle(this.config.pieceCount, false);
+      this.saveCurrentProgress();
       this.emitState();
       this.resetCameraFraming();
     } else {
@@ -1603,11 +1908,51 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     }
   }
 
+  resumeSavedGame(): boolean {
+    const saved = this.savedProgress;
+    if (!saved) return false;
+
+    this.config = {
+      ...this.config,
+      ...saved.config,
+    };
+    this.records.lastConfig = toPersistedConfig(this.config);
+    void saveState(STORAGE_KEY, this.records);
+
+    this.sound.unlockAndStartBgm();
+    this.sound.playUi();
+
+    this.uiScreen = 'playing';
+    const meta = GLOBE_THEMES[this.config.theme] ?? GLOBE_THEMES.earth;
+    this.globeGroup.rotation.set(0, meta.startRotationY, 0);
+    this.syncControlsEnabled();
+
+    if (
+      this.earthTextures &&
+      this.earthTextures.theme === this.config.theme &&
+      this.earthTextures.variation === this.config.variation
+    ) {
+      this.buildPuzzle(this.config.pieceCount, false, saved);
+      this.saveCurrentProgress();
+      this.emitState();
+      this.resetCameraFraming();
+    } else {
+      this.emitState();
+      this.resetCameraFraming();
+      void this.switchThemeAndRebuild(this.config.theme, this.config.variation, false, saved);
+    }
+    return true;
+  }
+
   restartGame(): void {
     this.startGame();
   }
 
   returnToTitle(): void {
+    // Persist active progress before returning to the title screen so the player can resume later
+    if ((this.uiScreen === 'playing' || this.uiScreen === 'paused') && !this.completed) {
+      this.saveCurrentProgress();
+    }
     this.sound.playUi();
     this.uiScreen = 'title';
     this.cancelDrag();
@@ -1621,6 +1966,9 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     if (this.uiScreen !== 'playing') return;
     this.cancelDrag();
     this.uiScreen = 'paused';
+    if (!this.completed) {
+      this.saveCurrentProgress();
+    }
     this.freePointers.clear();
     this.freeAngVel.set(0, 0, 0);
     this.resetFreeAutoLevel();
@@ -1645,7 +1993,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     if (this.controls.enabled) {
       this.controls.update();
     }
-    this.cameraLerpTarget = null;
+    this.cancelCameraFocus();
     this.upLerpTarget = null;
     this.freeAngVel.set(0, 0, 0);
     this.resetFreeAutoLevel();
@@ -1664,20 +2012,24 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     if (!p || p.placed) return;
 
     const worldDir = p.data.centerDir.clone().applyQuaternion(this.globeGroup.quaternion).normalize();
-    const dist = this.camera.position.length();
-    this.cameraLerpTarget = worldDir.multiplyScalar(dist);
+    this.startCameraFocus(worldDir);
     this.hintPulseTimer = 2.6;
     this.attachSlotGlow(p);
     this.sound.playHint();
-    this.emit('toast', 'ピースの正解エリアが光っています');
+    this.emit('toast', t().toastFocusHighlight);
+  }
+
+  getActiveLandmark(): GlobeLandmark | null {
+    return this.activeLandmarkObj;
   }
 
   /**
    * Show the floating red 3D arrow at the landmark's local spherical coordinate and
    * smoothly center the camera on it without locking user orbit controls.
    */
-  private showLandmarkMarker(localDir: THREE.Vector3, landmarkName: string): void {
-    this.activeLandmarkName = landmarkName;
+  private showLandmarkMarker(localDir: THREE.Vector3, landmark: GlobeLandmark): void {
+    this.activeLandmarkName = landmark.name;
+    this.activeLandmarkObj = landmark;
     this.landmarkMarkerDir.copy(localDir).normalize();
     this.landmarkMarkerGroup.position.copy(this.landmarkMarkerDir);
     if (this.landmarkMarkerDir.y < -0.9999) {
@@ -1694,13 +2046,13 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       .clone()
       .applyQuaternion(this.globeGroup.quaternion)
       .normalize();
-    const dist = this.camera.position.length();
-    this.cameraLerpTarget = worldDir.multiplyScalar(dist);
+    this.startCameraFocus(worldDir);
   }
 
   clearLandmarkMarker(): void {
     this.landmarkMarkerGroup.visible = false;
     this.activeLandmarkName = null;
+    this.activeLandmarkObj = null;
     this.syncHandleState();
   }
 
@@ -1744,7 +2096,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.freePointers.clear();
     this.freeAngVel.set(0, 0, 0);
     this.syncControlsEnabled();
-    this.cameraLerpTarget = null;
+    this.cancelCameraFocus();
     this.upLerpTarget = null;
 
     this.attachSlotGlow(p);
@@ -1773,7 +2125,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   private handleCanvasPointerDown(e: PointerEvent): void {
     this.sound.unlockAndStartBgm();
     if (this.uiScreen !== 'playing') return;
-    this.cameraLerpTarget = null;
+    this.cancelCameraFocus();
     this.upLerpTarget = null;
 
     if (this.config.rotationMode !== 'free' || this.draggingPieceId !== null) return;
@@ -2126,6 +2478,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     if (this.placedCount >= this.pieces.length && !this.completed) {
       this.onPuzzleCompleted();
     } else {
+      this.saveCurrentProgress();
       this.emitState();
     }
   }
@@ -2148,11 +2501,12 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     );
     if (landmark) {
       this.shownLandmarks.add(landmark.name);
-      this.showLandmarkMarker(landmark.dir, landmark.name);
+      this.showLandmarkMarker(landmark.dir, landmark);
       this.sound.playLandmark();
+      const loc = getLocalizedLandmark(landmark, getLanguage());
       this.emit('toast', {
-        title: `📍 ${landmark.name}`,
-        body: landmark.desc,
+        title: `📍 ${loc.name}`,
+        body: loc.desc,
         kind: 'landmark',
       });
       return true;
@@ -2206,6 +2560,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
 
   private onPuzzleCompleted(): void {
     this.completed = true;
+    this.clearSavedProgress();
     this.cancelDrag();
     this.syncControlsEnabled();
     this.updateCoreAppearance();
@@ -2296,7 +2651,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
           (this.pressedKeys.has('KeyE') ? 1 : 0) - (this.pressedKeys.has('KeyQ') ? 1 : 0);
 
         if (yawInput !== 0 || pitchInput !== 0 || (rollInput !== 0 && this.config.rotationMode === 'free')) {
-          this.cameraLerpTarget = null;
+          this.cancelCameraFocus();
           this.upLerpTarget = null;
           this.resetFreeAutoLevel(0.45);
           const keySpeed = 1.65;
@@ -2367,7 +2722,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
         // Uses a C1 cosine S-curve ease-in-out velocity profile with top speed = π / 30 rad/s.
         if (this.freePointers.size > 0 || this.draggingPieceId !== null) {
           this.resetFreeAutoLevel(0.35);
-        } else if (this.cameraLerpTarget) {
+        } else if (this.cameraFocusActive) {
           this.resetFreeAutoLevel(0.35);
         } else if (this.freeAutoLevelDelay > 0) {
           this.freeAutoLevelDelay = Math.max(0, this.freeAutoLevelDelay - dt);
@@ -2436,7 +2791,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
                 this.camera.lookAt(0, 0, 0);
                 this.resetFreeAutoLevel();
               } else {
-                const traversed = this.evalAutoLevelAngle(
+                const traversed = this.evalCosineTrapezoidAngle(
                   this.freeAutoLevelElapsed,
                   this.freeAutoLevelPeakSpeed,
                   this.freeAutoLevelRampDur,
@@ -2478,35 +2833,44 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
         }
       }
 
-      // Smooth camera focus toward hinted region or newly completed landmark (great-circle rotation)
-      if (this.cameraLerpTarget) {
+      // Smooth camera focus toward hinted region or newly completed landmark (great-circle rotation
+      // with bounded angular velocity & acceleration and smooth ease-in/ease-out endpoints)
+      if (this.cameraFocusActive) {
+        this.cameraFocusElapsed += dt;
         const currentDist = this.camera.position.length();
-        const curDir = this.camera.position.clone().normalize();
-        const tgtDir = this.cameraLerpTarget.clone().normalize();
-        const angle = curDir.angleTo(tgtDir);
-        if (angle < 0.015) {
-          this.camera.position.copy(tgtDir.multiplyScalar(currentDist));
+        const totalDur = 2 * this.cameraFocusRampDur + this.cameraFocusCruiseDur;
+
+        if (this.cameraFocusElapsed >= totalDur) {
+          const finalDir = this.cameraFocusTargetDir;
+          this.camera.position.copy(finalDir).multiplyScalar(currentDist);
           if (this.config.rotationMode === 'free') {
-            this.camera.up.addScaledVector(tgtDir, -this.camera.up.dot(tgtDir)).normalize();
-            this.camera.lookAt(0, 0, 0);
+            this.camera.up
+              .copy(this.cameraFocusStartUp)
+              .applyAxisAngle(this.cameraFocusAxis, this.cameraFocusTotalAngle);
+            this.camera.up.addScaledVector(finalDir, -this.camera.up.dot(finalDir)).normalize();
           }
-          this.cameraLerpTarget = null;
+          this.camera.lookAt(0, 0, 0);
+          this.cancelCameraFocus();
         } else {
-          const stepT = 1 - Math.exp(-dt * 5.5);
-          const rotAxis = new THREE.Vector3().crossVectors(curDir, tgtDir);
-          if (rotAxis.lengthSq() < 1e-8) {
-            rotAxis.set(-curDir.z, 0, curDir.x);
-            if (rotAxis.lengthSq() < 1e-8) rotAxis.set(1, 0, 0);
-          }
-          rotAxis.normalize();
-          const deltaAngle = angle * stepT;
-          curDir.applyAxisAngle(rotAxis, deltaAngle).normalize();
-          this.camera.position.copy(curDir.multiplyScalar(currentDist));
+          const traversed = this.evalCosineTrapezoidAngle(
+            this.cameraFocusElapsed,
+            this.cameraFocusPeakSpeed,
+            this.cameraFocusRampDur,
+            this.cameraFocusCruiseDur,
+            this.cameraFocusTotalAngle,
+          );
+          const dir = this.cameraFocusStartDir
+            .clone()
+            .applyAxisAngle(this.cameraFocusAxis, traversed)
+            .normalize();
+          this.camera.position.copy(dir).multiplyScalar(currentDist);
           if (this.config.rotationMode === 'free') {
-            this.camera.up.applyAxisAngle(rotAxis, deltaAngle);
-            this.camera.up.addScaledVector(curDir, -this.camera.up.dot(curDir)).normalize();
-            this.camera.lookAt(0, 0, 0);
+            this.camera.up
+              .copy(this.cameraFocusStartUp)
+              .applyAxisAngle(this.cameraFocusAxis, traversed);
+            this.camera.up.addScaledVector(dir, -this.camera.up.dot(dir)).normalize();
           }
+          this.camera.lookAt(0, 0, 0);
         }
       }
     }
@@ -2646,6 +3010,8 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       landmarkMarkerVisible: this.landmarkMarkerGroup.visible,
       puzzleSeed: this.currentPuzzleSeed,
       previewLinesVisible: Boolean(this.previewLines?.visible),
+      hasSavedProgress: this.savedProgress !== null,
+      language: getLanguage(),
       player: {
         x: Math.round(this.camera.position.x * 100) / 100,
         y: Math.round(this.camera.position.y * 100) / 100,
@@ -2686,11 +3052,16 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       pause: () => this.pause(),
       resume: () => this.resume(),
       startGame: (cfg) => this.startGame(cfg),
+      resumeSavedGame: () => this.resumeSavedGame(),
       setConfig: (cfg) => this.setConfig(cfg),
       setBaseContrast: (contrast) => this.setBaseContrast(contrast, true),
       setBaseBlur: (blur) => this.setBaseBlur(blur, true),
       setBaseSaturation: (saturation) => this.setBaseSaturation(saturation, true),
       setRotationMode: (mode) => this.setRotationMode(mode),
+      setLanguage: (lang) => {
+        setLanguage(lang);
+        this.syncHandleState();
+      },
       levelNorth: () => this.levelNorth(),
       snapPiece: (id) => this.snapPiece(id),
       completeAllForTest: () => this.completeAllForTest(),
@@ -2699,6 +3070,10 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
 
   dispose(): void {
     this.disposed = true;
+    if (this.unsubscribeAutoSave) {
+      this.unsubscribeAutoSave();
+      this.unsubscribeAutoSave = null;
+    }
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();

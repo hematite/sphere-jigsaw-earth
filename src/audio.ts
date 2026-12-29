@@ -118,13 +118,13 @@ export class SoundSystem {
   private loadedTracks = new Set<BgmTrackId>();
   private currentTrack: BgmTrackId;
   private playingTrack: BgmTrackId | null = null;
-  private bgmEnabled = true;
+  private bgmEnabled = false;
   private bgmVolume = DEFAULT_BGM_VOLUME_NORM;
   private seEnabled = true;
 
   constructor() {
     const legacyMuted = readStoredBool(LEGACY_MUTE_STORAGE_KEY, false);
-    this.bgmEnabled = readStoredBool(BGM_STORAGE_KEY, !legacyMuted);
+    this.bgmEnabled = readStoredBool(BGM_STORAGE_KEY, false);
     this.bgmVolume = readStoredVolume(BGM_VOLUME_STORAGE_KEY, DEFAULT_BGM_VOLUME_NORM);
     this.seEnabled = readStoredBool(SE_STORAGE_KEY, !legacyMuted);
     this.currentTrack = readStoredTrack();

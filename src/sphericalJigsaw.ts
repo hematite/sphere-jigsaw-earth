@@ -535,12 +535,105 @@ function buildFullereneBaseQuads(): Quad4[] {
   return baseQuads;
 }
 
+function buildTetrahedronBaseQuads(): Quad4[] {
+  // Regular Tetrahedron: 4 equilateral triangle faces -> 3 quads each = 12 base quads
+  const verts = [
+    new THREE.Vector3(1, 1, 1).normalize(),
+    new THREE.Vector3(1, -1, -1).normalize(),
+    new THREE.Vector3(-1, 1, -1).normalize(),
+    new THREE.Vector3(-1, -1, 1).normalize(),
+  ];
+  const rawFaces: [number, number, number][] = [
+    [0, 1, 2],
+    [0, 3, 1],
+    [0, 2, 3],
+    [1, 3, 2],
+  ];
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const cr = new THREE.Vector3();
+  const baseQuads: Quad4[] = [];
+
+  for (const [ia, ib, ic] of rawFaces) {
+    e1.subVectors(verts[ib], verts[ia]);
+    e2.subVectors(verts[ic], verts[ia]);
+    cr.crossVectors(e1, e2);
+    const [a, b, cIdx] = cr.dot(verts[ia]) >= 0 ? [ia, ib, ic] : [ia, ic, ib];
+    const v0 = verts[a];
+    const v1 = verts[b];
+    const v2 = verts[cIdx];
+    const c = new THREE.Vector3().add(v0).add(v1).add(v2).normalize();
+    const m01 = new THREE.Vector3().add(v0).add(v1).normalize();
+    const m12 = new THREE.Vector3().add(v1).add(v2).normalize();
+    const m20 = new THREE.Vector3().add(v2).add(v0).normalize();
+    baseQuads.push([v0.clone(), m01, c, m20]);
+    baseQuads.push([v1.clone(), m12, c, m01]);
+    baseQuads.push([v2.clone(), m20, c, m12]);
+  }
+  return baseQuads;
+}
+
+function buildTriacontahedronBaseQuads(): Quad4[] {
+  // Rhombic Triacontahedron: 30 golden rhombic faces formed around the 30 edges
+  // of the regular icosahedron (vertices = 12 icosa vertices + 20 face centers).
+  const { verts, faces } = getIcosahedronGeometry();
+  const faceCenters = faces.map(([a, b, c]) =>
+    new THREE.Vector3().add(verts[a]).add(verts[b]).add(verts[c]).normalize(),
+  );
+
+  // Map each undirected icosahedron edge (lo_hi) to its two adjacent face indices
+  const edgeToFaces = new Map<string, { a: number; b: number; faces: number[] }>();
+  for (let fIdx = 0; fIdx < faces.length; fIdx++) {
+    const tri = faces[fIdx];
+    for (let e = 0; e < 3; e++) {
+      const u = tri[e];
+      const v = tri[(e + 1) % 3];
+      const lo = Math.min(u, v);
+      const hi = Math.max(u, v);
+      const key = `${lo}_${hi}`;
+      let rec = edgeToFaces.get(key);
+      if (!rec) {
+        rec = { a: lo, b: hi, faces: [] };
+        edgeToFaces.set(key, rec);
+      }
+      rec.faces.push(fIdx);
+    }
+  }
+
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const cr = new THREE.Vector3();
+  const baseQuads: Quad4[] = [];
+
+  for (const rec of edgeToFaces.values()) {
+    if (rec.faces.length !== 2) continue;
+    const va = verts[rec.a];
+    const vb = verts[rec.b];
+    const c0 = faceCenters[rec.faces[0]];
+    const c1 = faceCenters[rec.faces[1]];
+
+    // Ensure outward CCW winding for [va, c0, vb, c1]
+    e1.subVectors(c0, va);
+    e2.subVectors(c1, va);
+    cr.crossVectors(e1, e2);
+    if (cr.dot(va) >= 0) {
+      baseQuads.push([va.clone(), c0.clone(), vb.clone(), c1.clone()]);
+    } else {
+      baseQuads.push([va.clone(), c1.clone(), vb.clone(), c0.clone()]);
+    }
+  }
+
+  return baseQuads;
+}
+
 /**
  * Build a complete spherical jigsaw puzzle for any supported subdivision method:
- *  - octahedron:  24 base quads × (N×N) -> 24, 96, 216, 384, 600, 864
- *  - cube:         6 base quads × (N×N) -> 24, 96, 216, 384, 600, 864
- *  - icosahedron: 60 base quads × (N×N) -> 60, 240, 540, 960
- *  - fullerene:  180 base quads × (N×N) -> 180, 720
+ *  - octahedron:      24 base quads × (N×N) -> 24, 96, 216, 384, 600, 864
+ *  - cube:             6 base quads × (N×N) -> 24, 96, 216, 384, 600, 864
+ *  - tetrahedron:     12 base quads × (N×N) -> 12, 48, 108, 192, 300, 432
+ *  - triacontahedron: 30 base quads × (N×N) -> 30, 120, 270, 480, 750
+ *  - icosahedron:     60 base quads × (N×N) -> 60, 240, 540, 960
+ *  - fullerene:      180 base quads × (N×N) -> 180, 720
  */
 export function buildSphericalJigsaw(
   pieceCount: PieceCount,
@@ -553,11 +646,15 @@ export function buildSphericalJigsaw(
   const baseQuads =
     method === 'cube'
       ? buildCubeBaseQuads()
-      : method === 'icosahedron'
-        ? buildIcosahedronBaseQuads()
-        : method === 'fullerene'
-          ? buildFullereneBaseQuads()
-          : buildOctahedronBaseQuads();
+      : method === 'tetrahedron'
+        ? buildTetrahedronBaseQuads()
+        : method === 'triacontahedron'
+          ? buildTriacontahedronBaseQuads()
+          : method === 'icosahedron'
+            ? buildIcosahedronBaseQuads()
+            : method === 'fullerene'
+              ? buildFullereneBaseQuads()
+              : buildOctahedronBaseQuads();
 
   const subdivisions = Math.max(1, Math.round(Math.sqrt(pieceCount / baseQuads.length)));
   const edgeSegments =
@@ -702,7 +799,14 @@ export function buildSphericalJigsaw(
   // Step 5 & 6: Build canonical curved edges so adjacent pieces interlock seamlessly
   const edgeCache = new Map<string, THREE.Vector3[]>();
   const gridLinePositions: number[] = [];
-  const previewLinePositions: number[] = [];
+  const previewRibbonPositions: number[] = [];
+  const previewRibbonIndices: number[] = [];
+  const previewRibbonHalfWidth =
+    pieceCount <= 100 ? 0.0026 : pieceCount <= 250 ? 0.0022 : pieceCount <= 600 ? 0.0018 : 0.0015;
+  const tmpPrevTanA = new THREE.Vector3();
+  const tmpPrevTanB = new THREE.Vector3();
+  const tmpPrevTan = new THREE.Vector3();
+  const tmpPrevBinorm = new THREE.Vector3();
   const edgeTabScale = method === 'fullerene' ? 0.68 : 1.0;
 
   const getEdgePoints = (fromId: number, toId: number): THREE.Vector3[] => {
@@ -739,25 +843,58 @@ export function buildSphericalJigsaw(
       }
 
       if (includePreviewLines) {
-        const edgeRadii = new Float32Array(pts.length);
-        for (let s = 0; s < pts.length; s++) {
+        const nPts = pts.length;
+        const edgeRadii = new Float32Array(nPts);
+        for (let s = 0; s < nPts; s++) {
           const p = pts[s];
           const sample = earthSampler.sampleAtDir(p.x, p.y, p.z);
           edgeRadii[s] = OUTER_RADIUS + (sample.isLand ? 0.005 : 0) + PREVIEW_LINE_CLEARANCE;
         }
-        for (let s = 0; s < pts.length - 1; s++) {
-          const a = pts[s];
-          const b = pts[s + 1];
-          const ra = edgeRadii[s];
-          const rb = edgeRadii[s + 1];
-          previewLinePositions.push(
-            a.x * ra,
-            a.y * ra,
-            a.z * ra,
-            b.x * rb,
-            b.y * rb,
-            b.z * rb,
-          );
+        const baseVertIdx = previewRibbonPositions.length / 3;
+        const capExtend = previewRibbonHalfWidth * 0.5;
+        for (let s = 0; s < nPts; s++) {
+          const p = pts[s];
+          if (s === 0) {
+            tmpPrevTan.subVectors(pts[1], pts[0]);
+          } else if (s === nPts - 1) {
+            tmpPrevTan.subVectors(pts[nPts - 1], pts[nPts - 2]);
+          } else {
+            tmpPrevTanA.subVectors(pts[s], pts[s - 1]).normalize();
+            tmpPrevTanB.subVectors(pts[s + 1], pts[s]).normalize();
+            tmpPrevTan.addVectors(tmpPrevTanA, tmpPrevTanB);
+            if (tmpPrevTan.lengthSq() < 1e-10) {
+              tmpPrevTan.subVectors(pts[s + 1], pts[s - 1]);
+            }
+          }
+          // Project tangent onto sphere tangent plane and normalize
+          tmpPrevTan.addScaledVector(p, -tmpPrevTan.dot(p));
+          if (tmpPrevTan.lengthSq() < 1e-12) {
+            tmpPrevTan.set(0, 1, 0);
+          } else {
+            tmpPrevTan.normalize();
+          }
+          // Outward CCW binormal B = N x T
+          tmpPrevBinorm.crossVectors(p, tmpPrevTan).normalize();
+
+          const r = edgeRadii[s];
+          const ext = s === 0 ? -capExtend : s === nPts - 1 ? capExtend : 0;
+          const cx = p.x * r + tmpPrevTan.x * ext;
+          const cy = p.y * r + tmpPrevTan.y * ext;
+          const cz = p.z * r + tmpPrevTan.z * ext;
+          const ox = tmpPrevBinorm.x * previewRibbonHalfWidth;
+          const oy = tmpPrevBinorm.y * previewRibbonHalfWidth;
+          const oz = tmpPrevBinorm.z * previewRibbonHalfWidth;
+
+          // Right vertex (-B), then Left vertex (+B)
+          previewRibbonPositions.push(cx - ox, cy - oy, cz - oz);
+          previewRibbonPositions.push(cx + ox, cy + oy, cz + oz);
+        }
+        for (let s = 0; s < nPts - 1; s++) {
+          const r0 = baseVertIdx + s * 2;
+          const l0 = r0 + 1;
+          const r1 = r0 + 2;
+          const l1 = r0 + 3;
+          previewRibbonIndices.push(r0, r1, l1, r0, l1, l0);
         }
       }
     }
@@ -990,8 +1127,9 @@ export function buildSphericalJigsaw(
     previewLineGeometry = new THREE.BufferGeometry();
     previewLineGeometry.setAttribute(
       'position',
-      new THREE.Float32BufferAttribute(previewLinePositions, 3),
+      new THREE.Float32BufferAttribute(previewRibbonPositions, 3),
     );
+    previewLineGeometry.setIndex(previewRibbonIndices);
     previewLineGeometry.computeBoundingSphere();
   }
 

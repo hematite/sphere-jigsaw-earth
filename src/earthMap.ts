@@ -158,22 +158,12 @@ export const GLOBE_VARIATIONS: Record<GlobeTheme, GlobeVariationMeta[]> = {
     {
       id: 'antique',
       label: '古地図',
-      subtitle: '大航海・主要航路',
-      textureUrl: 'assets/textures/earth_antique2.png',
-      swatch: ['#d9c59c', '#8e2c24'],
+      subtitle: '歴史探検航路',
+      textureUrl: 'assets/textures/earth_antique_voyages.png',
+      swatch: ['#dfd2b8', '#241d15'],
       atmosphereColor: '#e2c998',
       sideColor: 0xdccaa6,
       gridColor: 0xb89668,
-    },
-    {
-      id: 'topo',
-      label: '地形図',
-      subtitle: '標高・等高線',
-      textureUrl: 'assets/textures/earth_topo.png',
-      swatch: ['#2288b8', '#c8b858'],
-      atmosphereColor: '#7ad4e8',
-      sideColor: 0xefeadd,
-      gridColor: 0x8ecce8,
     },
     {
       id: 'atlas',
@@ -184,6 +174,16 @@ export const GLOBE_VARIATIONS: Record<GlobeTheme, GlobeVariationMeta[]> = {
       atmosphereColor: '#7de2f5',
       sideColor: 0xf4f2eb,
       gridColor: 0xa4e2f8,
+    },
+    {
+      id: 'thermohaline',
+      label: '熱塩循環',
+      subtitle: '表層・深層海流',
+      textureUrl: 'assets/textures/earth_thermohaline.png',
+      swatch: ['#f0544f', '#1c8ae8'],
+      atmosphereColor: '#5cb8ff',
+      sideColor: 0x1f2d44,
+      gridColor: 0x7ac4f5,
     },
   ],
   moon: [
@@ -196,13 +196,13 @@ export const GLOBE_VARIATIONS: Record<GlobeTheme, GlobeVariationMeta[]> = {
     },
     {
       id: 'terraformed',
-      label: 'テラフォーミング後',
-      subtitle: '海と緑の月',
+      label: 'テラフォーム',
+      subtitle: '地球地図風',
       textureUrl: 'assets/textures/moon_terraformed.png',
-      swatch: ['#1e6db2', '#52ad60'],
-      atmosphereColor: '#7ecdf2',
-      sideColor: 0xe6ece8,
-      gridColor: 0x8cd2f0,
+      swatch: ['#1f7db4', '#589e46'],
+      atmosphereColor: '#8cd7ff',
+      sideColor: 0xf0f2ec,
+      gridColor: 0x99d8f5,
       filterLabels: { all: 'すべて', land: '陸', ocean: '海', polar: '極冠' },
       badgeLabels: { land: '陸', ocean: '海', polar: '極' },
     },
@@ -298,7 +298,14 @@ export function isValidVariation(theme: GlobeTheme, v: unknown): v is GlobeVaria
 }
 
 export function normalizeVariation(theme: GlobeTheme, v: unknown): GlobeVariation {
-  const migrated = theme === 'earth' && v === 'antique2' ? 'antique' : v;
+  let migrated = v;
+  if (theme === 'earth' && v === 'topo') {
+    migrated = 'standard';
+  } else if (theme === 'earth' && v === 'antique2') {
+    migrated = 'antique';
+  } else if (theme === 'moon' && (v === 'terraformed2' || v === 'terraformed3')) {
+    migrated = 'terraformed';
+  }
   if (isValidVariation(theme, migrated)) return migrated;
   return GLOBE_VARIATIONS[theme]?.[0]?.id ?? 'standard';
 }
@@ -360,7 +367,10 @@ function classifyThemePixel(
     if (variation === 'terraformed') {
       const isIceCap = absLat > 62 && lum > 195 && Math.abs(r - b) < 32;
       const isPolar = absLat > 68 || isIceCap;
-      const isOcean = !isIceCap && b > r + 14 && b > g - 12;
+      const isOcean =
+        !isIceCap &&
+        b > r + 14 &&
+        (b > g - 12 || (g > r + 18 && b > r + 28));
       if (isOcean) return { isLand: false, isPolar, elevation: 0 };
       const elev = isIceCap ? 0.34 : Math.min(0.75, 0.22 + (r / 255) * 0.42);
       return { isLand: true, isPolar, elevation: elev };
@@ -425,6 +435,20 @@ function classifyThemePixel(
   }
 
   // Earth variations
+  if (variation === 'thermohaline') {
+    const isPolar = absLat > 66;
+    const maxC = r > g ? (r > b ? r : b) : g > b ? g : b;
+    const minC = r < g ? (r < b ? r : b) : g < b ? g : b;
+    const sat = maxC - minC;
+    // Sleek neutral-slate gray continents: low saturation, mid-tone luminance, subtle cool tint
+    const isGrayLand = sat < 34 && lum >= 95 && lum <= 202 && b >= r && b - r <= 30;
+    return {
+      isLand: isGrayLand,
+      isPolar,
+      elevation: isGrayLand ? 0.28 : 0,
+    };
+  }
+
   if (variation === 'night') {
     const isPolar = absLat > 66;
     // Ocean is deep navy (low r, b noticeably higher than r); land is warmer charcoal or bright golden city lights
@@ -435,7 +459,7 @@ function classifyThemePixel(
     return { isLand, isPolar, elevation: elev };
   }
 
-  if (variation === 'antique' || variation === 'antique2') {
+  if (variation === 'antique') {
     const isPolar = absLat > 66;
     // Ocean parchment is lighter & higher blue/green than sepia-tinted continents
     const isOcean = lum > 179 && b > 134 && r - b < 68;
@@ -619,8 +643,8 @@ function buildBlurredCoreTextures(
   const highData = highImgData.data;
 
   const isNightEarth = theme === 'earth' && variation === 'night';
-  const isAntiqueStyle =
-    variation === 'antique' || variation === 'antique2' || variation === 'retro';
+  const isThermohaline = theme === 'earth' && variation === 'thermohaline';
+  const isAntiqueStyle = variation === 'antique' || variation === 'retro';
 
   for (let p = 0; p < coreW * coreH; p++) {
     const i = p * 4;
@@ -637,6 +661,15 @@ function buildBlurredCoreTextures(
       src[i] = Math.round(r * 0.56 + 10);
       src[i + 1] = Math.round(g * 0.56 + 14);
       src[i + 2] = Math.round(b * 0.62 + 22);
+      src[i + 3] = 255;
+    } else if (isThermohaline) {
+      // Softly dim abyssal sea and conveyor belt currents so placed pieces pop clearly
+      const desatR = r * 0.78 + lum * 0.22;
+      const desatG = g * 0.78 + lum * 0.22;
+      const desatB = b * 0.78 + lum * 0.22;
+      src[i] = Math.round(desatR * 0.62 + 12);
+      src[i + 1] = Math.round(desatG * 0.62 + 18);
+      src[i + 2] = Math.round(desatB * 0.66 + 28);
       src[i + 3] = 255;
     } else if (isAntiqueStyle) {
       // Warm muted parchment tone for antique/retro styles
@@ -667,7 +700,7 @@ function buildBlurredCoreTextures(
     }
 
     // High-contrast base
-    const satBoost = theme === 'celestial' || isNightEarth ? 1.24 : 1.14;
+    const satBoost = theme === 'celestial' || isNightEarth || isThermohaline ? 1.24 : 1.14;
     const satR = lum + (r - lum) * satBoost;
     const satG = lum + (g - lum) * satBoost;
     const satB = lum + (b - lum) * satBoost;
@@ -681,6 +714,13 @@ function buildBlurredCoreTextures(
       outR = satR * (0.95 + 0.35 * land) + 8 * land;
       outG = satG * (0.95 + 0.30 * land) + 9 * land;
       outB = satB * (0.95 + 0.20 * land) + 12 * land;
+    } else if (isThermohaline) {
+      // Keep neutral slate continents crisp while boosting warm/cold ocean currents
+      const oceanSc = 1.04;
+      const landSc = 0.96;
+      outR = satR * oceanSc * (1 - land) + (r * landSc + 6) * land;
+      outG = satG * oceanSc * (1 - land) + (g * landSc + 7) * land;
+      outB = satB * oceanSc * (1 - land) + (b * landSc + 9) * land;
     } else if (isAntiqueStyle) {
       const sc = 0.94 + 0.12 * (1 - land);
       outR = satR * sc + (1 - land) * 10 - land * 8;
@@ -957,8 +997,15 @@ export class EquirectCubemapBaker {
 
     const prevToneMapping = renderer.toneMapping;
     const prevTarget = renderer.getRenderTarget();
+    const prevAutoClear = renderer.autoClear;
+    const prevScissorTest = renderer.getScissorTest();
+
+    sourceTexture.needsUpdate = true;
+    renderer.initTexture(sourceTexture);
 
     renderer.toneMapping = THREE.NoToneMapping;
+    renderer.autoClear = true;
+    renderer.setScissorTest(false);
     this.bakeMat.uniforms.tEquirect.value = sourceTexture;
     this.bakeMat.uniforms.uFaceSize.value = faceSize;
 
@@ -966,8 +1013,11 @@ export class EquirectCubemapBaker {
     cubeCam.update(renderer, this.bakeScene);
 
     renderer.toneMapping = prevToneMapping;
+    renderer.autoClear = prevAutoClear;
+    renderer.setScissorTest(prevScissorTest);
     renderer.setRenderTarget(prevTarget);
     this.bakeMat.uniforms.tEquirect.value = null;
+    renderer.initTexture(rt.texture);
 
     return rt;
   }
