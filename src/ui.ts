@@ -1,0 +1,1590 @@
+import type { DragVisualState, SphericalJigsawGame, ToastPayload } from './game';
+import {
+  GLOBE_THEMES,
+  GLOBE_VARIATIONS,
+  getResolvedGlobeStyle,
+} from './earthMap';
+import { isBgmTrackId, type BgmSelection } from './audio';
+import {
+  SUBDIVISION_METHODS,
+  getSubdivisionEquivalenceInfo,
+  type GameMode,
+  type GameStateSnapshot,
+  type GlobeTheme,
+  type GlobeVariation,
+  type PieceCount,
+  type PieceInfo,
+  type SubdivisionMethod,
+  type TrayFilter,
+} from './types';
+
+interface MenuFeatureTip {
+  badge: string;
+  title: string;
+  body: string;
+}
+
+const MENU_TIP_INTERVAL_MS = 30_000;
+
+const MENU_FEATURE_TIPS: readonly MenuFeatureTip[] = [
+  {
+    badge: 'テーマ・地球',
+    title: '夜の地球バリエーション',
+    body: '世界各国の都市が放つ黄金の街明かりを手がかりに、夜の地球を組み上げられます。',
+  },
+  {
+    badge: 'テーマ・地球',
+    title: '古地図バリエーション',
+    body: '羊皮紙の風合いと大航海時代の主要航路を描いた特別仕様。航路のつながりが配置のヒントになります。',
+  },
+  {
+    badge: 'テーマ・地球',
+    title: '地形図＆地図帳スタイル',
+    body: '標高と等高線が映える「地形図」や、海流イラスト入りの「地図帳」で異なる手触りを楽しめます。',
+  },
+  {
+    badge: 'テーマ・月面',
+    title: '海と緑の月「テラフォーミング後」',
+    body: 'クレーターが並ぶ標準月面に加え、月海に青い海・中腹に緑の草原・極域に氷冠が広がるテラフォーミング後の月も遊べます。',
+  },
+  {
+    badge: 'テーマ・火星',
+    title: '青い火星「テラフォーム」',
+    body: '赤い渓谷と極冠の標準火星に加え、海と緑が広がるテラフォーム版やMOLA風標高マップも遊べます。',
+  },
+  {
+    badge: 'テーマ・天球',
+    title: '星座図と実視星空の天球パズル',
+    body: '星座線で星々を結ぶ「星座図」と、見かけの等級・星の色（青白〜赤）を忠実に再現した星座線なしの「実視星空」を楽しめます。',
+  },
+  {
+    badge: 'テーマ・どうぶつ',
+    title: 'まんまる動物パズル',
+    body: 'ラバーダック・パンダ・三毛猫の3種類！目や耳、首輪の鈴、しっぽなどの模様を手がかりに球体を組み上げられます。',
+  },
+  {
+    badge: '分割手法',
+    title: '正八面体（24〜864ピース）',
+    body: '8つの面をそれぞれ3つの四角形に分割。入門の24ピースから極限の864ピースまで挑戦できます。',
+  },
+  {
+    badge: '分割手法',
+    title: 'C60フラーレン分割',
+    body: 'サッカーボール状の五角形と六角形をベースにした特殊分割。180・720ピースの歯ごたえある構成です。',
+  },
+  {
+    badge: '分割手法',
+    title: '正二十面体（最大960ピース）',
+    body: '球面に最も均一に近い20面体ベースの分割。60ピースから最大960ピースまで緻密な形状を楽しめます。',
+  },
+  {
+    badge: '分割手法',
+    title: '立方体＆双対多面体の豆知識',
+    body: '6面グリッドを球面へ投影する分割手法。ピース数カードの「i」アイコンから正八面体との双対関係を確認できます。',
+  },
+  {
+    badge: 'ゲームモード',
+    title: 'リラックス vs タイムアタック',
+    body: 'マイペースに楽しめるリラックスモードと、最速クリア記録を競うタイムアタックを自由に選べます。',
+  },
+  {
+    badge: 'アシスト機能',
+    title: 'ヒント表示＆場所ヒント',
+    body: 'ヒントONなら正解エリア付近でピースがふわっと光ります。プレイ中は「場所ヒント」で正解方向へ自動回転します。',
+  },
+  {
+    badge: '操作TIPS',
+    title: '自由回転と極固定モード',
+    body: 'プレイ中のHUDや一時停止メニューから、両極を越えて回せる「自由回転」と北を上に保つ「極固定」を切り替えられます。',
+  },
+  {
+    badge: '表示TIPS',
+    title: '下絵スライダーで難易度調整',
+    body: 'プレイ画面右下のスライダーで、ベース球体のコントラスト・ぼかし・彩度をリアルタイムに調整できます。',
+  },
+  {
+    badge: 'サウンド',
+    title: '多彩なBGMと音量調整',
+    body: 'カフェ・ジャズ・宇宙・自然・ニュース・天気予報など全11曲のBGMと音量を、プレイ中もいつでも切り替えられます。',
+  },
+];
+
+function formatTime(seconds: number): string {
+  const clamped = Math.max(0, seconds);
+  const mins = Math.floor(clamped / 60);
+  const secs = Math.floor(clamped % 60);
+  const tenths = Math.floor((clamped * 10) % 10);
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+}
+
+export class GameUI {
+  private game: SphericalJigsawGame;
+  private allPieces: PieceInfo[] = [];
+  private activeFilter: TrayFilter = 'all';
+  private activeTheme: GlobeTheme = 'earth';
+  private activeVariation: GlobeVariation = 'standard';
+  private activeSubdivision: SubdivisionMethod | null = null;
+  private renderedVariationTheme: GlobeTheme | null = null;
+  private lastDropdownPieceCount = new Map<SubdivisionMethod, PieceCount>();
+  private trayZoomed = false;
+  private wasCompleted = false;
+  private toastTimeout: number | null = null;
+  private timerInterval: number | null = null;
+  private titleTipsActive = false;
+  private titleTipBag: number[] = [];
+  private lastTitleTipIndex = -1;
+  private titleTipInterval: number | null = null;
+  private titleTipInitialTimeout: number | null = null;
+
+  // DOM elements
+  private appEl: HTMLElement;
+  private titleOverlay: HTMLElement;
+  private hudOverlay: HTMLElement;
+  private pieceTrayEl: HTMLElement;
+  private pauseOverlay: HTMLElement;
+  private startBtn: HTMLButtonElement;
+  private bestTimePreview: HTMLElement;
+  private variationLabelEl: HTMLElement;
+  private variationCardsEl: HTMLElement;
+  private pieceCountLabelEl: HTMLElement;
+  private pieceCardsEl: HTMLElement;
+
+  private hudProgressText: HTMLElement;
+  private hudProgressBar: HTMLElement;
+  private hudTimerWrap: HTMLElement;
+  private hudTimerText: HTMLElement;
+  private hudHintBtn: HTMLButtonElement;
+  private hudFocusBtn: HTMLButtonElement;
+  private hudRotationBtn: HTMLButtonElement;
+  private hudLevelNorthBtn: HTMLButtonElement;
+  private hudBgmSelect: HTMLSelectElement;
+  private hudBgmVolumeWrap: HTMLElement;
+  private hudBgmVolumeSlider: HTMLInputElement;
+  private hudBgmVolumeValue: HTMLElement;
+  private pauseBgmSelect: HTMLSelectElement;
+  private pauseBgmVolumeWrap: HTMLElement;
+  private pauseBgmVolumeSlider: HTMLInputElement;
+  private pauseBgmVolumeValue: HTMLElement;
+  private pauseRotationButtons: NodeListOf<HTMLButtonElement>;
+  private pauseRotationDesc: HTMLElement;
+  private hudSeBtn: HTMLButtonElement;
+  private hudMenuBtn: HTMLButtonElement;
+  private hudContrastSlider: HTMLInputElement;
+  private hudContrastValue: HTMLElement;
+  private hudBlurSlider: HTMLInputElement;
+  private hudBlurValue: HTMLElement;
+  private hudSaturationSlider: HTMLInputElement;
+  private hudSaturationValue: HTMLElement;
+  private hudControlHint: HTMLElement;
+  private toastEl: HTMLElement;
+  private toastTitleEl: HTMLElement;
+  private toastBodyEl: HTMLElement;
+
+  private trayGrid: HTMLElement;
+  private trayCountEl: HTMLElement;
+  private trayZoomBtn: HTMLButtonElement;
+  private filterButtons: NodeListOf<HTMLButtonElement>;
+
+  private dragGhostEl: HTMLElement;
+  private dragGhostImg: HTMLImageElement;
+  private infoTooltipEl: HTMLElement;
+  private infoTooltipTextEl: HTMLElement;
+  private activeInfoAnchor: HTMLElement | null = null;
+  private infoTooltipPinned = false;
+  private pieceDropdownMenuEl: HTMLElement;
+  private pieceDropdownOpen = false;
+  private pieceDropdownAnchor: HTMLButtonElement | null = null;
+  private currentDropdownValue: PieceCount | null = null;
+  private titleTipStackEl: HTMLElement;
+
+  constructor(game: SphericalJigsawGame) {
+    this.game = game;
+
+    this.appEl = document.getElementById('app')!;
+    this.titleOverlay = document.getElementById('title-overlay')!;
+    this.hudOverlay = document.getElementById('hud-overlay')!;
+    this.pieceTrayEl = document.getElementById('piece-tray')!;
+    this.pauseOverlay = document.getElementById('pause-overlay')!;
+    this.startBtn = document.getElementById('btn-start') as HTMLButtonElement;
+    this.bestTimePreview = document.getElementById('title-best-time')!;
+    this.variationLabelEl = document.getElementById('variation-label')!;
+    this.variationCardsEl = document.getElementById('variation-cards')!;
+    this.pieceCountLabelEl = document.getElementById('piece-count-label')!;
+    this.pieceCardsEl = document.getElementById('piece-cards')!;
+
+    this.hudProgressText = document.getElementById('hud-progress-text')!;
+    this.hudProgressBar = document.getElementById('hud-progress-fill')!;
+    this.hudTimerWrap = document.getElementById('hud-timer-wrap')!;
+    this.hudTimerText = document.getElementById('hud-timer-text')!;
+    this.hudHintBtn = document.getElementById('btn-hud-hint') as HTMLButtonElement;
+    this.hudFocusBtn = document.getElementById('btn-hud-focus') as HTMLButtonElement;
+    this.hudRotationBtn = document.getElementById('btn-hud-rotation') as HTMLButtonElement;
+    this.hudLevelNorthBtn = document.getElementById('btn-hud-level-north') as HTMLButtonElement;
+    this.hudBgmSelect = document.getElementById('select-hud-bgm') as HTMLSelectElement;
+    this.hudBgmVolumeWrap = document.getElementById('hud-bgm-volume-wrap')!;
+    this.hudBgmVolumeSlider = document.getElementById('hud-bgm-volume-slider') as HTMLInputElement;
+    this.hudBgmVolumeValue = document.getElementById('hud-bgm-volume-value')!;
+    this.pauseBgmSelect = document.getElementById('select-pause-bgm') as HTMLSelectElement;
+    this.pauseBgmVolumeWrap = document.getElementById('pause-bgm-volume-wrap')!;
+    this.pauseBgmVolumeSlider = document.getElementById('pause-bgm-volume-slider') as HTMLInputElement;
+    this.pauseBgmVolumeValue = document.getElementById('pause-bgm-volume-value')!;
+    this.pauseRotationButtons = document.querySelectorAll<HTMLButtonElement>('[data-rotation-mode]');
+    this.pauseRotationDesc = document.getElementById('pause-rotation-desc')!;
+    this.hudSeBtn = document.getElementById('btn-hud-se') as HTMLButtonElement;
+    this.hudMenuBtn = document.getElementById('btn-hud-menu') as HTMLButtonElement;
+    this.hudContrastSlider = document.getElementById('hud-contrast-slider') as HTMLInputElement;
+    this.hudContrastValue = document.getElementById('hud-contrast-value')!;
+    this.hudBlurSlider = document.getElementById('hud-blur-slider') as HTMLInputElement;
+    this.hudBlurValue = document.getElementById('hud-blur-value')!;
+    this.hudSaturationSlider = document.getElementById('hud-saturation-slider') as HTMLInputElement;
+    this.hudSaturationValue = document.getElementById('hud-saturation-value')!;
+    this.hudControlHint = document.getElementById('hud-control-hint')!;
+    this.toastEl = document.getElementById('hud-toast')!;
+    this.toastTitleEl = document.getElementById('hud-toast-title')!;
+    this.toastBodyEl = document.getElementById('hud-toast-body')!;
+
+    this.trayGrid = document.getElementById('tray-grid')!;
+    this.trayCountEl = document.getElementById('tray-remaining')!;
+    this.trayZoomBtn = document.getElementById('btn-tray-zoom') as HTMLButtonElement;
+    this.filterButtons = document.querySelectorAll<HTMLButtonElement>('[data-filter]');
+
+    this.dragGhostEl = document.getElementById('drag-ghost')!;
+    this.dragGhostImg = document.getElementById('drag-ghost-img') as HTMLImageElement;
+    this.infoTooltipEl = document.getElementById('subdiv-info-tooltip')!;
+    this.infoTooltipTextEl = document.getElementById('subdiv-info-tooltip-text')!;
+    this.pieceDropdownMenuEl = document.getElementById('piece-dropdown-menu')!;
+    this.titleTipStackEl = document.getElementById('title-tip-stack')!;
+
+    this.renderVariationCards('earth', 'standard');
+    this.renderPieceCountCards('octahedron', 96);
+
+    this.bindControls();
+    this.updateDeviceControlCopy();
+    this.updateAudioButtons();
+    this.bindGameEvents();
+
+    // Refresh timer display smoothly at 10Hz during active Time Attack
+    this.timerInterval = window.setInterval(() => {
+      const snap = this.game.getSnapshot();
+      if (snap.uiScreen === 'playing' && snap.mode === 'timeattack' && !snap.completed) {
+        this.hudTimerText.textContent = formatTime(snap.elapsedSeconds);
+      }
+    }, 100);
+  }
+
+  private showInfoTooltip(anchor: HTMLElement, text: string, pinned = false): void {
+    this.activeInfoAnchor = anchor;
+    this.infoTooltipPinned = pinned;
+    this.infoTooltipTextEl.textContent = text;
+    this.infoTooltipEl.setAttribute('aria-hidden', 'false');
+    this.infoTooltipEl.classList.toggle('pinned', pinned);
+    this.infoTooltipEl.classList.add('visible');
+
+    const rect = anchor.getBoundingClientRect();
+    const tipRect = this.infoTooltipEl.getBoundingClientRect();
+    const pad = 10;
+    let left = rect.left + rect.width * 0.5 - tipRect.width * 0.5;
+    left = Math.max(pad, Math.min(window.innerWidth - tipRect.width - pad, left));
+    let top = rect.top - tipRect.height - 8;
+    if (top < pad) {
+      top = rect.bottom + 8;
+    }
+    top = Math.max(pad, Math.min(window.innerHeight - tipRect.height - pad, top));
+    this.infoTooltipEl.style.left = `${Math.round(left)}px`;
+    this.infoTooltipEl.style.top = `${Math.round(top)}px`;
+  }
+
+  private hideInfoTooltip(anchor?: HTMLElement, force = false): void {
+    if (!force && this.infoTooltipPinned) return;
+    if (anchor && this.activeInfoAnchor && this.activeInfoAnchor !== anchor) return;
+    this.activeInfoAnchor = null;
+    this.infoTooltipPinned = false;
+    this.infoTooltipEl.classList.remove('visible', 'pinned');
+    this.infoTooltipEl.setAttribute('aria-hidden', 'true');
+  }
+
+  private togglePinnedInfoTooltip(anchor: HTMLElement, text: string | null): void {
+    this.closePieceDropdown();
+    if (!text) {
+      this.hideInfoTooltip(undefined, true);
+      return;
+    }
+    if (
+      this.infoTooltipPinned &&
+      this.activeInfoAnchor === anchor &&
+      this.infoTooltipEl.classList.contains('visible')
+    ) {
+      this.hideInfoTooltip(undefined, true);
+    } else {
+      this.showInfoTooltip(anchor, text, true);
+    }
+  }
+
+  private positionPieceDropdown(anchor: HTMLButtonElement): void {
+    const rect = anchor.getBoundingClientRect();
+    const minWidth = Math.max(Math.round(rect.width), 156);
+    this.pieceDropdownMenuEl.style.minWidth = `${minWidth}px`;
+
+    const menuRect = this.pieceDropdownMenuEl.getBoundingClientRect();
+    const pad = 10;
+    const menuWidth = Math.max(menuRect.width, minWidth);
+    const menuHeight = menuRect.height;
+
+    let left = rect.right - menuWidth;
+    left = Math.max(pad, Math.min(window.innerWidth - menuWidth - pad, left));
+
+    let top = rect.bottom + 6;
+    if (top + menuHeight > window.innerHeight - pad && rect.top - 6 - menuHeight >= pad) {
+      top = rect.top - menuHeight - 6;
+    }
+    top = Math.max(pad, Math.min(window.innerHeight - menuHeight - pad, top));
+
+    this.pieceDropdownMenuEl.style.left = `${Math.round(left)}px`;
+    this.pieceDropdownMenuEl.style.top = `${Math.round(top)}px`;
+  }
+
+  private openPieceDropdown(anchor: HTMLButtonElement): void {
+    this.hideInfoTooltip(undefined, true);
+    this.pieceDropdownAnchor = anchor;
+    this.pieceDropdownOpen = true;
+    anchor.classList.add('open');
+    anchor.setAttribute('aria-expanded', 'true');
+    this.pieceDropdownMenuEl.setAttribute('aria-hidden', 'false');
+    this.pieceDropdownMenuEl.classList.add('visible');
+    this.positionPieceDropdown(anchor);
+  }
+
+  private closePieceDropdown(): void {
+    if (!this.pieceDropdownOpen && !this.pieceDropdownMenuEl.classList.contains('visible')) {
+      return;
+    }
+    this.pieceDropdownOpen = false;
+    if (this.pieceDropdownAnchor) {
+      this.pieceDropdownAnchor.classList.remove('open');
+      this.pieceDropdownAnchor.setAttribute('aria-expanded', 'false');
+    }
+    this.pieceDropdownMenuEl.classList.remove('visible');
+    this.pieceDropdownMenuEl.setAttribute('aria-hidden', 'true');
+  }
+
+  private togglePieceDropdown(anchor: HTMLButtonElement): void {
+    if (this.pieceDropdownOpen && this.pieceDropdownAnchor === anchor) {
+      this.closePieceDropdown();
+    } else {
+      this.openPieceDropdown(anchor);
+    }
+  }
+
+  private createPieceInfoBadge(anchor: HTMLElement, getText: () => string | null): HTMLSpanElement {
+    const badge = document.createElement('span');
+    badge.className = 'piece-info-btn';
+    badge.setAttribute('role', 'button');
+    badge.setAttribute('tabindex', '0');
+    badge.setAttribute('aria-label', '等価な分割手法の情報');
+    badge.textContent = 'i';
+
+    const showHover = () => {
+      if (this.infoTooltipPinned) return;
+      const txt = getText();
+      if (txt) this.showInfoTooltip(anchor, txt, false);
+    };
+
+    badge.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      showHover();
+    });
+    badge.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      this.hideInfoTooltip(anchor, false);
+    });
+    badge.addEventListener('focus', () => {
+      showHover();
+    });
+    badge.addEventListener('blur', () => {
+      this.hideInfoTooltip(anchor, false);
+    });
+    badge.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.game.sound.playUi();
+        this.togglePinnedInfoTooltip(anchor, getText());
+      }
+    });
+    badge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      this.game.sound.playUi();
+      this.togglePinnedInfoTooltip(anchor, getText());
+    });
+    return badge;
+  }
+
+  private renderVariationCards(theme: GlobeTheme, activeVariation: GlobeVariation): void {
+    const themeMeta = GLOBE_THEMES[theme] ?? GLOBE_THEMES.earth;
+    const variations = GLOBE_VARIATIONS[theme] ?? GLOBE_VARIATIONS.earth;
+    this.variationLabelEl.textContent = `バリエーション（${themeMeta.label}）`;
+
+    if (this.renderedVariationTheme !== theme) {
+      this.renderedVariationTheme = theme;
+      this.variationCardsEl.innerHTML = '';
+      for (const vari of variations) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'variation-btn';
+        btn.dataset.variation = vari.id;
+
+        const swatch = document.createElement('span');
+        swatch.className = 'variation-swatch';
+        swatch.style.background = `linear-gradient(135deg, ${vari.swatch[0]} 0%, ${vari.swatch[1]} 100%)`;
+
+        const textWrap = document.createElement('span');
+        textWrap.className = 'variation-text';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'variation-name';
+        nameEl.textContent = vari.label;
+
+        const subEl = document.createElement('span');
+        subEl.className = 'variation-sub';
+        subEl.textContent = vari.subtitle;
+
+        textWrap.appendChild(nameEl);
+        textWrap.appendChild(subEl);
+        btn.appendChild(swatch);
+        btn.appendChild(textWrap);
+
+        btn.addEventListener('click', () => {
+          this.game.sound.playUi();
+          this.game.setConfig({ variation: vari.id });
+        });
+
+        this.variationCardsEl.appendChild(btn);
+      }
+    }
+
+    this.variationCardsEl.querySelectorAll<HTMLButtonElement>('[data-variation]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.variation === activeVariation);
+    });
+  }
+
+  private renderPieceCountCards(method: SubdivisionMethod, activeCount: PieceCount): void {
+    const meta = SUBDIVISION_METHODS[method] ?? SUBDIVISION_METHODS.octahedron;
+    this.pieceCountLabelEl.textContent = `ピース数（${meta.label}・${meta.subtitle}）`;
+
+    const isInDropdown = meta.dropdownOptions.some((o) => o.count === activeCount);
+    if (isInDropdown) {
+      this.lastDropdownPieceCount.set(method, activeCount);
+    }
+    const dropdownValue =
+      this.lastDropdownPieceCount.get(method) ?? meta.dropdownOptions[0]?.count ?? activeCount;
+    this.currentDropdownValue = meta.dropdownOptions.length > 0 ? dropdownValue : null;
+
+    if (this.activeSubdivision !== method) {
+      this.activeSubdivision = method;
+      this.closePieceDropdown();
+      this.pieceDropdownAnchor = null;
+      this.hideInfoTooltip(undefined, true);
+      this.pieceCardsEl.innerHTML = '';
+      this.pieceDropdownMenuEl.innerHTML = '';
+      const totalCards = meta.quickOptions.length + (meta.dropdownOptions.length > 0 ? 1 : 0);
+      this.pieceCardsEl.classList.toggle('cols-2', totalCards === 2);
+
+      for (const opt of meta.quickOptions) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-card';
+        btn.dataset.pieceCount = String(opt.count);
+
+        const numEl = document.createElement('span');
+        numEl.className = 'choice-num';
+        numEl.textContent = `${opt.count}ピース`;
+
+        const subEl = document.createElement('span');
+        subEl.className = 'choice-sub';
+        subEl.textContent = opt.subLabel;
+
+        btn.appendChild(numEl);
+        btn.appendChild(subEl);
+
+        const equivInfo = getSubdivisionEquivalenceInfo(method, opt.count);
+        if (equivInfo) {
+          btn.appendChild(this.createPieceInfoBadge(btn, () => equivInfo));
+        }
+
+        btn.addEventListener('click', () => {
+          this.closePieceDropdown();
+          const wasActive = btn.classList.contains('active');
+          this.game.sound.playUi();
+          if (wasActive && equivInfo) {
+            this.togglePinnedInfoTooltip(btn, equivInfo);
+            return;
+          }
+          this.hideInfoTooltip(undefined, true);
+          this.game.setConfig({ pieceCount: opt.count });
+        });
+
+        this.pieceCardsEl.appendChild(btn);
+      }
+
+      if (meta.dropdownOptions.length > 0) {
+        const cardBtn = document.createElement('button');
+        cardBtn.type = 'button';
+        cardBtn.id = 'btn-high-pieces';
+        cardBtn.className = 'choice-card';
+        cardBtn.dataset.pieceDropdownCard = '1';
+        cardBtn.setAttribute('aria-haspopup', 'listbox');
+        cardBtn.setAttribute('aria-expanded', 'false');
+        cardBtn.setAttribute('aria-controls', 'piece-dropdown-menu');
+
+        const numRow = document.createElement('span');
+        numRow.className = 'choice-num choice-num-dropdown';
+
+        const numTextEl = document.createElement('span');
+        numTextEl.id = 'high-pieces-num';
+
+        const arrowEl = document.createElement('span');
+        arrowEl.className = 'choice-dropdown-arrow';
+        arrowEl.setAttribute('aria-hidden', 'true');
+        arrowEl.innerHTML =
+          '<svg viewBox="0 0 12 12" width="11" height="11" fill="none"><path d="M2.5 4.25L6 7.75L9.5 4.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+        numRow.appendChild(numTextEl);
+        numRow.appendChild(arrowEl);
+
+        const subEl = document.createElement('span');
+        subEl.className = 'choice-sub';
+        subEl.id = 'high-pieces-sub';
+
+        cardBtn.appendChild(numRow);
+        cardBtn.appendChild(subEl);
+
+        cardBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.game.sound.playUi();
+          this.togglePieceDropdown(cardBtn);
+        });
+
+        if (meta.dropdownOptions.some((o) => getSubdivisionEquivalenceInfo(method, o.count) !== null)) {
+          const dropdownBadge = this.createPieceInfoBadge(cardBtn, () => {
+            const val = this.currentDropdownValue ?? meta.dropdownOptions[0]?.count;
+            return val !== undefined ? getSubdivisionEquivalenceInfo(method, val) : null;
+          });
+          dropdownBadge.dataset.dropdownInfoBadge = '1';
+          cardBtn.appendChild(dropdownBadge);
+        }
+
+        this.pieceDropdownAnchor = cardBtn;
+        this.pieceCardsEl.appendChild(cardBtn);
+
+        for (const opt of meta.dropdownOptions) {
+          const optBtn = document.createElement('button');
+          optBtn.type = 'button';
+          optBtn.className = 'piece-dropdown-option';
+          optBtn.setAttribute('role', 'option');
+          optBtn.setAttribute('aria-selected', 'false');
+          optBtn.dataset.pieceDropdownOption = String(opt.count);
+
+          const optNum = document.createElement('span');
+          optNum.className = 'piece-dropdown-option-num';
+          optNum.textContent = `${opt.count}ピース`;
+
+          const optSub = document.createElement('span');
+          optSub.className = 'piece-dropdown-option-sub';
+          optSub.textContent = opt.subLabel;
+
+          optBtn.appendChild(optNum);
+          optBtn.appendChild(optSub);
+
+          optBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.lastDropdownPieceCount.set(method, opt.count);
+            this.closePieceDropdown();
+            this.hideInfoTooltip(undefined, true);
+            this.game.sound.playUi();
+            this.game.setConfig({ pieceCount: opt.count });
+          });
+
+          this.pieceDropdownMenuEl.appendChild(optBtn);
+        }
+      }
+    }
+
+    // Sync active highlight & dropdown display
+    this.pieceCardsEl.querySelectorAll<HTMLButtonElement>('[data-piece-count]').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.pieceCount) === activeCount);
+    });
+
+    const dropdownCard = this.pieceCardsEl.querySelector<HTMLButtonElement>('[data-piece-dropdown-card]');
+    const numEl = this.pieceCardsEl.querySelector<HTMLElement>('#high-pieces-num');
+    const subEl = this.pieceCardsEl.querySelector<HTMLElement>('#high-pieces-sub');
+    if (dropdownCard && numEl && subEl) {
+      dropdownCard.classList.toggle('active', isInDropdown);
+      numEl.textContent = `${dropdownValue}ピース`;
+      const matched =
+        meta.dropdownOptions.find((o) => o.count === dropdownValue) ?? meta.dropdownOptions[0];
+      if (matched) {
+        subEl.textContent = matched.subLabel;
+      }
+      const dropdownBadge = dropdownCard.querySelector<HTMLElement>('[data-dropdown-info-badge]');
+      if (dropdownBadge) {
+        const hasInfo = getSubdivisionEquivalenceInfo(method, dropdownValue) !== null;
+        dropdownBadge.classList.toggle('hidden', !hasInfo);
+      }
+
+      this.pieceDropdownMenuEl
+        .querySelectorAll<HTMLButtonElement>('[data-piece-dropdown-option]')
+        .forEach((optBtn) => {
+          const isSelected = isInDropdown && Number(optBtn.dataset.pieceDropdownOption) === activeCount;
+          optBtn.classList.toggle('active', isSelected);
+          optBtn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        });
+    }
+  }
+
+  private prepareDragGhost(thumbnailUrl: string, isTouch: boolean): void {
+    this.dragGhostImg.src = thumbnailUrl;
+    this.dragGhostEl.classList.toggle('is-touch-drag', isTouch);
+    this.dragGhostEl.classList.toggle('is-zoomed', this.trayZoomed);
+    this.dragGhostEl.classList.remove('hidden');
+  }
+
+  private updateTrayZoomUI(): void {
+    this.trayGrid.classList.toggle('is-zoomed', this.trayZoomed);
+    this.trayZoomBtn.classList.toggle('active', this.trayZoomed);
+    this.trayZoomBtn.setAttribute('aria-pressed', this.trayZoomed ? 'true' : 'false');
+    this.trayZoomBtn.textContent = this.trayZoomed ? '🔍 拡大中' : '🔍 拡大';
+  }
+
+  private applyDragVisual(drag: DragVisualState): void {
+    if (!drag.active) {
+      this.hideDragGhost();
+      return;
+    }
+    const effectiveY = Math.max(24, drag.clientY - drag.offsetY);
+    this.dragGhostEl.style.left = `${drag.clientX}px`;
+    this.dragGhostEl.style.top = `${effectiveY}px`;
+    this.dragGhostEl.classList.toggle('is-touch-drag', drag.isTouch);
+    this.dragGhostEl.style.opacity = drag.hitGlobe ? '0' : '0.92';
+  }
+
+  private hideDragGhost(): void {
+    this.dragGhostEl.classList.add('hidden');
+    this.dragGhostEl.classList.remove('is-touch-drag');
+  }
+
+  private updateDeviceControlCopy(): void {
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+    this.hudControlHint.textContent = isCoarse
+      ? 'ドラッグで回転 ・ ピースを球体へドラッグして配置'
+      : 'ドラッグ/矢印キーで回転 ・ ホイールで拡大縮小 ・ ピースを球体へドラッグ';
+  }
+
+  private updateAudioButtons(): void {
+    const selection = this.game.sound.getBgmSelection();
+    const bgmOn = selection !== 'off';
+    const seOn = this.game.sound.isSeEnabled();
+    const volPct = Math.round(this.game.sound.getBgmVolume() * 100);
+
+    this.hudBgmSelect.value = selection;
+    this.hudBgmSelect.classList.toggle('active', bgmOn);
+    this.hudBgmSelect.classList.toggle('muted', !bgmOn);
+
+    this.pauseBgmSelect.value = selection;
+    this.pauseBgmSelect.classList.toggle('active', bgmOn);
+    this.pauseBgmSelect.classList.toggle('muted', !bgmOn);
+
+    if (this.hudBgmVolumeSlider.value !== String(volPct)) {
+      this.hudBgmVolumeSlider.value = String(volPct);
+    }
+    this.hudBgmVolumeValue.textContent = `${volPct}%`;
+    this.hudBgmVolumeWrap.classList.toggle('muted', !bgmOn);
+
+    if (this.pauseBgmVolumeSlider.value !== String(volPct)) {
+      this.pauseBgmVolumeSlider.value = String(volPct);
+    }
+    this.pauseBgmVolumeValue.textContent = `${volPct}%`;
+    this.pauseBgmVolumeWrap.classList.toggle('muted', !bgmOn);
+
+    this.hudSeBtn.textContent = seOn ? 'SE ON' : 'SE OFF';
+    this.hudSeBtn.classList.toggle('active', seOn);
+    this.hudSeBtn.classList.toggle('muted', !seOn);
+  }
+
+  private handleBgmVolumeInput(rawValue: string, persist: boolean): void {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(rawValue))));
+    this.game.sound.setBgmVolume(pct / 100, persist);
+    this.hudBgmVolumeSlider.value = String(pct);
+    this.hudBgmVolumeValue.textContent = `${pct}%`;
+    this.pauseBgmVolumeSlider.value = String(pct);
+    this.pauseBgmVolumeValue.textContent = `${pct}%`;
+  }
+
+  private handleBgmSelectionChange(rawValue: string): void {
+    const selection: BgmSelection =
+      rawValue === 'off' ? 'off' : isBgmTrackId(rawValue) ? rawValue : 'off';
+    const meta = this.game.sound.setBgmSelection(selection);
+    this.game.sound.playUi();
+    this.updateAudioButtons();
+    this.showToast(meta ? `♪ BGM：${meta.label}` : 'BGMをオフにしました');
+  }
+
+  private bindControls(): void {
+    // Theme selector cards
+    document.querySelectorAll<HTMLButtonElement>('[data-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const theme = btn.dataset.theme as GlobeTheme;
+        this.game.sound.playUi();
+        this.game.setConfig({ theme });
+      });
+    });
+
+    // Subdivision method selector cards
+    document.querySelectorAll<HTMLButtonElement>('[data-subdivision]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const subdivisionMethod = btn.dataset.subdivision as SubdivisionMethod;
+        this.game.sound.playUi();
+        this.game.setConfig({ subdivisionMethod });
+      });
+    });
+
+    // Game mode selector pills
+    document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.mode as GameMode;
+        this.game.sound.playUi();
+        this.game.setConfig({ mode });
+      });
+    });
+
+    // Title hint toggle
+    const titleHintBtn = document.getElementById('btn-title-hint');
+    titleHintBtn?.addEventListener('click', () => {
+      this.game.toggleHint();
+    });
+
+    // Start CTA
+    this.startBtn.addEventListener('click', () => {
+      if (this.startBtn.dataset.gate === 'loading') return;
+      this.game.startGame();
+    });
+
+    // HUD buttons
+    this.hudRotationBtn.addEventListener('click', () => {
+      const next = this.game.toggleRotationMode();
+      this.showToast(
+        next === 'free'
+          ? '回転モード：自由回転（極を越えて全方位に回転）'
+          : '回転モード：極固定（常に北が上）',
+      );
+    });
+
+    this.hudLevelNorthBtn.addEventListener('click', () => {
+      this.game.levelNorth();
+    });
+
+    this.pauseRotationButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.rotationMode === 'orbit' ? 'orbit' : 'free';
+        this.game.sound.playUi();
+        this.game.setRotationMode(mode);
+      });
+    });
+
+    this.hudHintBtn.addEventListener('click', () => {
+      const enabled = this.game.toggleHint();
+      this.showToast(enabled ? 'ヒント表示をオンにしました' : 'ヒント表示をオフにしました');
+    });
+
+    this.hudFocusBtn.addEventListener('click', () => {
+      this.game.focusHintForSelected();
+    });
+
+    this.hudBgmSelect.addEventListener('change', () => {
+      this.handleBgmSelectionChange(this.hudBgmSelect.value);
+    });
+
+    this.pauseBgmSelect.addEventListener('change', () => {
+      this.handleBgmSelectionChange(this.pauseBgmSelect.value);
+    });
+
+    // Real-time BGM volume sliders (HUD & pause menu)
+    this.hudBgmVolumeSlider.addEventListener('input', () => {
+      this.handleBgmVolumeInput(this.hudBgmVolumeSlider.value, false);
+    });
+    this.hudBgmVolumeSlider.addEventListener('change', () => {
+      this.handleBgmVolumeInput(this.hudBgmVolumeSlider.value, true);
+    });
+    this.pauseBgmVolumeSlider.addEventListener('input', () => {
+      this.handleBgmVolumeInput(this.pauseBgmVolumeSlider.value, false);
+    });
+    this.pauseBgmVolumeSlider.addEventListener('change', () => {
+      this.handleBgmVolumeInput(this.pauseBgmVolumeSlider.value, true);
+    });
+
+    this.hudSeBtn.addEventListener('click', () => {
+      const seOn = this.game.sound.toggleSe();
+      if (seOn) this.game.sound.playUi();
+      this.updateAudioButtons();
+      this.showToast(seOn ? 'SEをオンにしました' : 'SEをオフにしました');
+    });
+
+    this.hudMenuBtn.addEventListener('click', () => {
+      this.game.sound.playUi();
+      this.game.pause();
+    });
+
+    // Real-time base globe contrast slider
+    this.hudContrastSlider.addEventListener('input', () => {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(this.hudContrastSlider.value))));
+      this.hudContrastValue.textContent = `${pct}%`;
+      this.game.setBaseContrast(pct / 100, false);
+    });
+    this.hudContrastSlider.addEventListener('change', () => {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(this.hudContrastSlider.value))));
+      this.hudContrastValue.textContent = `${pct}%`;
+      this.game.setBaseContrast(pct / 100, true);
+    });
+
+    // Real-time base globe blur slider
+    this.hudBlurSlider.addEventListener('input', () => {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(this.hudBlurSlider.value))));
+      this.hudBlurValue.textContent = `${pct}%`;
+      this.game.setBaseBlur(pct / 100, false);
+    });
+    this.hudBlurSlider.addEventListener('change', () => {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(this.hudBlurSlider.value))));
+      this.hudBlurValue.textContent = `${pct}%`;
+      this.game.setBaseBlur(pct / 100, true);
+    });
+
+    // Real-time base globe saturation slider (0% grayscale .. 100% full color)
+    this.hudSaturationSlider.addEventListener('input', () => {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(this.hudSaturationSlider.value))));
+      this.hudSaturationValue.textContent = `${pct}%`;
+      this.game.setBaseSaturation(pct / 100, false);
+    });
+    this.hudSaturationSlider.addEventListener('change', () => {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(this.hudSaturationSlider.value))));
+      this.hudSaturationValue.textContent = `${pct}%`;
+      this.game.setBaseSaturation(pct / 100, true);
+    });
+
+    // Tray zoom toggle button
+    this.trayZoomBtn.addEventListener('click', () => {
+      this.trayZoomed = !this.trayZoomed;
+      this.game.sound.playUi();
+      this.updateTrayZoomUI();
+    });
+
+    // Tray filter pills
+    this.filterButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.activeFilter = (btn.dataset.filter as TrayFilter) || 'all';
+        this.game.sound.playUi();
+        this.updateFilterPills();
+        this.trayGrid.scrollTop = 0;
+        this.renderTray();
+      });
+    });
+
+    // Pause modal buttons
+    document.getElementById('btn-resume')?.addEventListener('click', () => {
+      this.game.sound.playUi();
+      this.game.resume();
+    });
+    document.getElementById('btn-restart')?.addEventListener('click', () => {
+      this.game.restartGame();
+    });
+    document.getElementById('btn-back-title')?.addEventListener('click', () => {
+      this.game.returnToTitle();
+    });
+
+    // Click toast to dismiss immediately (along with any active landmark red arrow)
+    this.toastEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    this.toastEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!this.toastEl.classList.contains('visible')) return;
+      this.game.sound.playUi();
+      this.dismissToast();
+    });
+
+    // Tap/click open info tooltip to close it
+    this.infoTooltipEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    this.infoTooltipEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!this.infoTooltipEl.classList.contains('visible')) return;
+      this.game.sound.playUi();
+      this.hideInfoTooltip(undefined, true);
+    });
+
+    // Prevent pointerdown inside piece dropdown menu from bubbling to canvas
+    this.pieceDropdownMenuEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+
+    // Close pinned info tooltip and piece dropdown when tapping/clicking elsewhere
+    document.addEventListener('click', (e) => {
+      const target = e.target as Node | null;
+      if (this.pieceDropdownOpen) {
+        if (
+          !target ||
+          (!this.pieceDropdownMenuEl.contains(target) && !this.pieceDropdownAnchor?.contains(target))
+        ) {
+          this.closePieceDropdown();
+        }
+      }
+      if (!this.infoTooltipPinned || !this.infoTooltipEl.classList.contains('visible')) return;
+      if (target && (this.infoTooltipEl.contains(target) || this.activeInfoAnchor?.contains(target))) {
+        return;
+      }
+      this.hideInfoTooltip(undefined, true);
+    });
+
+    this.titleOverlay.querySelector('.title-panel')?.addEventListener(
+      'scroll',
+      () => {
+        if (this.pieceDropdownOpen) {
+          this.closePieceDropdown();
+        }
+        if (this.infoTooltipEl.classList.contains('visible')) {
+          this.hideInfoTooltip(undefined, true);
+        }
+      },
+      { passive: true },
+    );
+
+    window.addEventListener('resize', () => {
+      if (this.pieceDropdownOpen) {
+        this.closePieceDropdown();
+      }
+      if (this.infoTooltipEl.classList.contains('visible')) {
+        this.hideInfoTooltip(undefined, true);
+      }
+      if (this.titleTipsActive) {
+        this.pruneOverflowingTitleTips();
+      }
+    });
+
+    // Keyboard Escape to close dropdown, tooltip, or toggle pause
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (this.pieceDropdownOpen) {
+          this.closePieceDropdown();
+          this.pieceDropdownAnchor?.focus();
+          return;
+        }
+        if (this.infoTooltipEl.classList.contains('visible')) {
+          this.hideInfoTooltip(undefined, true);
+          return;
+        }
+        const snap = this.game.getSnapshot();
+        if (snap.uiScreen === 'playing') this.game.pause();
+        else if (snap.uiScreen === 'paused') this.game.resume();
+      }
+    });
+  }
+
+  private bindGameEvents(): void {
+    this.game.on('ready', () => {
+      this.startBtn.dataset.gate = 'ready';
+      this.startBtn.disabled = false;
+      this.startBtn.textContent = 'パズルをはじめる';
+      this.updateAudioButtons();
+    });
+
+    this.game.on('stateChange', (snap) => {
+      this.syncState(snap);
+    });
+
+    this.game.on('piecesChanged', (pieces) => {
+      this.allPieces = pieces;
+      this.renderTray();
+    });
+
+    this.game.on('dragUpdate', (drag) => {
+      this.applyDragVisual(drag);
+    });
+
+    this.game.on('toast', (msg) => {
+      this.showToast(msg);
+    });
+
+    this.game.on('dismissLandmarkToast', () => {
+      if (this.toastEl.classList.contains('is-landmark') && this.toastEl.classList.contains('visible')) {
+        this.dismissToast();
+      }
+    });
+  }
+
+  private syncThemeLabels(theme: GlobeTheme, variation: GlobeVariation): void {
+    const style = getResolvedGlobeStyle(theme, variation);
+    this.filterButtons.forEach((btn) => {
+      const f = (btn.dataset.filter as TrayFilter) || 'all';
+      btn.textContent = style.filterLabels[f];
+    });
+  }
+
+  private syncState(snap: GameStateSnapshot): void {
+    const isPlayingLayout = snap.uiScreen === 'playing' || snap.uiScreen === 'paused';
+    const layoutChanged = this.appEl.classList.contains('is-playing') !== isPlayingLayout;
+    this.appEl.classList.toggle('is-playing', isPlayingLayout);
+
+    // Toggle screen overlays & docked tray
+    this.titleOverlay.classList.toggle('hidden', snap.uiScreen !== 'title');
+    this.hudOverlay.classList.toggle('hidden', !isPlayingLayout);
+    this.pieceTrayEl.classList.toggle('hidden', !isPlayingLayout);
+    this.pauseOverlay.classList.toggle('hidden', snap.uiScreen !== 'paused');
+
+    if (snap.uiScreen === 'title') {
+      this.startTitleTips();
+    } else {
+      this.closePieceDropdown();
+      this.hideInfoTooltip(undefined, true);
+      this.stopTitleTips();
+    }
+
+    if (!isPlayingLayout) {
+      this.hideDragGhost();
+      this.dismissToast();
+    }
+
+    if (layoutChanged) {
+      this.game.handleResize();
+    }
+
+    const themeChanged = this.activeTheme !== snap.theme || this.activeVariation !== snap.variation;
+    const completedChanged = this.wasCompleted !== snap.completed;
+    this.activeTheme = snap.theme;
+    this.activeVariation = snap.variation;
+    this.wasCompleted = snap.completed;
+    this.syncThemeLabels(snap.theme, snap.variation);
+    if (themeChanged || completedChanged) {
+      this.renderTray();
+    }
+
+    const style = getResolvedGlobeStyle(snap.theme, snap.variation);
+
+    // Sync title setup selections
+    document.querySelectorAll<HTMLButtonElement>('[data-theme]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.theme === snap.theme);
+    });
+
+    this.renderVariationCards(snap.theme, snap.variation);
+
+    document.querySelectorAll<HTMLButtonElement>('[data-subdivision]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.subdivision === snap.subdivisionMethod);
+    });
+
+    this.renderPieceCountCards(snap.subdivisionMethod, snap.pieceCount);
+
+    document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mode === snap.mode);
+    });
+
+    const titleHintBtn = document.getElementById('btn-title-hint');
+    if (titleHintBtn) {
+      titleHintBtn.classList.toggle('active', snap.hintEnabled);
+      titleHintBtn.textContent = snap.hintEnabled ? 'ヒント表示：ON' : 'ヒント表示：OFF';
+    }
+
+    if (snap.bestTimeSeconds !== null) {
+      this.bestTimePreview.textContent = `${style.themeLabel} ${snap.pieceCount}ピース 最速記録：${formatTime(snap.bestTimeSeconds)}`;
+      this.bestTimePreview.classList.remove('hidden');
+    } else {
+      this.bestTimePreview.classList.add('hidden');
+    }
+
+    // Sync HUD progress
+    this.hudProgressText.textContent = `${snap.placedCount} / ${snap.totalPieces}`;
+    const pct = snap.totalPieces > 0 ? (snap.placedCount / snap.totalPieces) * 100 : 0;
+    this.hudProgressBar.style.width = `${pct.toFixed(1)}%`;
+
+    this.hudTimerWrap.classList.toggle('hidden', snap.mode !== 'timeattack');
+    if (snap.mode === 'timeattack') {
+      this.hudTimerText.textContent = formatTime(snap.elapsedSeconds);
+    }
+
+    this.hudRotationBtn.textContent =
+      snap.rotationMode === 'free' ? '回転：自由' : '回転：極固定';
+    this.hudRotationBtn.classList.toggle('active', snap.rotationMode === 'free');
+    this.hudLevelNorthBtn.classList.toggle('hidden', snap.rotationMode !== 'free');
+
+    this.pauseRotationButtons.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.rotationMode === snap.rotationMode);
+    });
+    this.pauseRotationDesc.textContent =
+      snap.rotationMode === 'free'
+        ? '両極を越えて全方向へ自由に回転（Shift/右ドラッグ・Q/E・二本指ひねりで傾き調整）'
+        : '北極を上にした安定操作（北極・南極付近で上下回転が止まります）';
+
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+    if (snap.rotationMode === 'free') {
+      this.hudControlHint.textContent = isCoarse
+        ? '1本指で自由回転 ・ 2本指で拡大/ひねり ・ ピースを球体へドラッグ'
+        : 'ドラッグ/矢印キーで自由回転 ・ 右/Shift+ドラッグ・Q/Eで傾き ・ ホイールで拡大縮小';
+    } else {
+      this.hudControlHint.textContent = isCoarse
+        ? 'ドラッグで回転（北が上） ・ ピースを球体へドラッグして配置'
+        : 'ドラッグ/矢印キーで回転（北が上） ・ ホイールで拡大縮小 ・ ピースを球体へドラッグ';
+    }
+
+    this.hudHintBtn.classList.toggle('active', snap.hintEnabled);
+    this.hudHintBtn.textContent = snap.hintEnabled ? 'ヒント ON' : 'ヒント OFF';
+    this.hudFocusBtn.classList.toggle('hidden', !snap.hintEnabled || snap.completed);
+
+    const contrastPct = Math.round(Math.max(0, Math.min(1, snap.baseContrast)) * 100);
+    if (this.hudContrastSlider.value !== String(contrastPct)) {
+      this.hudContrastSlider.value = String(contrastPct);
+    }
+    this.hudContrastValue.textContent = `${contrastPct}%`;
+
+    const blurPct = Math.round(Math.max(0, Math.min(1, snap.baseBlur)) * 100);
+    if (this.hudBlurSlider.value !== String(blurPct)) {
+      this.hudBlurSlider.value = String(blurPct);
+    }
+    this.hudBlurValue.textContent = `${blurPct}%`;
+
+    const satPct = Math.round(Math.max(0, Math.min(1, snap.baseSaturation)) * 100);
+    if (this.hudSaturationSlider.value !== String(satPct)) {
+      this.hudSaturationSlider.value = String(satPct);
+    }
+    this.hudSaturationValue.textContent = `${satPct}%`;
+
+    // Highlight selected piece card in tray
+    this.trayGrid.querySelectorAll<HTMLElement>('.piece-card').forEach((card) => {
+      const pid = Number(card.dataset.pieceId);
+      card.classList.toggle('selected', pid === snap.selectedPieceId);
+    });
+  }
+
+  private updateFilterPills(): void {
+    this.filterButtons.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.filter === this.activeFilter);
+    });
+  }
+
+  private attachCardInteraction(card: HTMLButtonElement, piece: PieceInfo): void {
+    card.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        this.prepareDragGhost(piece.thumbnailUrl, false);
+        this.game.beginTrayDrag(piece.id, e.pointerId, e.clientX, e.clientY, false);
+        return;
+      }
+
+      const pointerId = e.pointerId;
+      const isTouch = e.pointerType === 'touch';
+      const startX = e.clientX;
+      const startY = e.clientY;
+      let latestX = startX;
+      let latestY = startY;
+      let dragStarted = false;
+
+      const startDrag = (cx: number, cy: number) => {
+        if (dragStarted) return;
+        dragStarted = true;
+        cleanup();
+        this.prepareDragGhost(piece.thumbnailUrl, isTouch);
+        this.game.beginTrayDrag(piece.id, pointerId, cx, cy, isTouch);
+      };
+
+      const holdTimer = window.setTimeout(() => {
+        startDrag(latestX, latestY);
+      }, 220);
+
+      const onMove = (me: PointerEvent) => {
+        if (me.pointerId !== pointerId || dragStarted) return;
+        latestX = me.clientX;
+        latestY = me.clientY;
+        const dx = me.clientX - startX;
+        const dy = me.clientY - startY;
+        const absDx = Math.abs(dx);
+        const absDy = Math.abs(dy);
+        if (absDy > 10 && absDy > absDx * 1.2) {
+          cleanup();
+          return;
+        }
+        if (absDx > 8 && absDx > absDy) {
+          me.preventDefault();
+          startDrag(me.clientX, me.clientY);
+        }
+      };
+
+      const onUp = (ue: PointerEvent) => {
+        if (ue.pointerId !== pointerId) return;
+        const wasStarted = dragStarted;
+        cleanup();
+        if (!wasStarted) {
+          this.game.selectPiece(piece.id);
+        }
+      };
+
+      const onCancel = (ce: PointerEvent) => {
+        if (ce.pointerId !== pointerId) return;
+        cleanup();
+      };
+
+      const cleanup = () => {
+        window.clearTimeout(holdTimer);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+      };
+
+      window.addEventListener('pointermove', onMove, { passive: false });
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
+    });
+  }
+
+  private renderTray(): void {
+    const prevScrollTop = this.trayGrid.scrollTop;
+    const remaining = this.allPieces.filter((p) => !p.placed);
+    const snap = this.game.getSnapshot();
+    const isComplete = remaining.length === 0 && this.allPieces.length > 0;
+    this.trayCountEl.textContent = isComplete ? '完成！' : `残り ${remaining.length}`;
+    this.trayCountEl.classList.toggle('is-complete', isComplete);
+
+    const filtered =
+      this.activeFilter === 'all'
+        ? remaining
+        : remaining.filter((p) => p.category === this.activeFilter);
+
+    this.trayGrid.innerHTML = '';
+
+    const style = getResolvedGlobeStyle(snap.theme, snap.variation);
+    const subMeta = SUBDIVISION_METHODS[snap.subdivisionMethod] ?? SUBDIVISION_METHODS.octahedron;
+
+    if (isComplete) {
+      const card = document.createElement('div');
+      card.className = 'tray-complete-card';
+
+      const heading = document.createElement('h3');
+      heading.className = 'victory-title';
+      heading.textContent = `${style.themeLabel}が完成しました！`;
+      card.appendChild(heading);
+
+      if (snap.isNewBest) {
+        const bestBadge = document.createElement('span');
+        bestBadge.className = 'new-best-badge';
+        bestBadge.textContent = '自己ベスト更新！';
+        card.appendChild(bestBadge);
+      }
+
+      const stats = document.createElement('div');
+      stats.className = 'stats-list';
+      const themeDisplay =
+        snap.variation === 'standard'
+          ? style.themeLabel
+          : `${style.themeLabel}（${style.variationLabel}）`;
+      const rows: Array<[string, string]> = [
+        ['テーマ', themeDisplay],
+        ['分割手法', subMeta.label],
+        ['ピース数', `${snap.pieceCount}ピース`],
+        ['モード', snap.mode === 'timeattack' ? 'タイムアタック' : 'リラックス'],
+      ];
+      if (snap.mode === 'timeattack') {
+        rows.push(['クリアタイム', formatTime(snap.elapsedSeconds)]);
+      }
+      for (const [label, value] of rows) {
+        const row = document.createElement('div');
+        row.className = 'stat-row';
+        const span = document.createElement('span');
+        span.textContent = label;
+        const strong = document.createElement('strong');
+        strong.textContent = value;
+        row.appendChild(span);
+        row.appendChild(strong);
+        stats.appendChild(row);
+      }
+      card.appendChild(stats);
+
+      const actions = document.createElement('div');
+      actions.className = 'tray-complete-actions';
+
+      const playAgainBtn = document.createElement('button');
+      playAgainBtn.type = 'button';
+      playAgainBtn.className = 'cta-btn';
+      playAgainBtn.textContent = 'もう一度あそぶ';
+      playAgainBtn.addEventListener('click', () => {
+        this.game.restartGame();
+      });
+
+      const titleBtn = document.createElement('button');
+      titleBtn.type = 'button';
+      titleBtn.className = 'pill-btn';
+      titleBtn.textContent = '設定をかえる';
+      titleBtn.addEventListener('click', () => {
+        this.game.returnToTitle();
+      });
+
+      actions.appendChild(playAgainBtn);
+      actions.appendChild(titleBtn);
+      card.appendChild(actions);
+
+      this.trayGrid.appendChild(card);
+      return;
+    }
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'tray-empty';
+      empty.textContent = '該当ピースなし';
+      this.trayGrid.appendChild(empty);
+      return;
+    }
+
+    const selectedId = this.game.getSnapshot().selectedPieceId;
+    const frag = document.createDocumentFragment();
+
+    for (const piece of filtered) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'piece-card';
+      if (piece.id === selectedId) card.classList.add('selected');
+      card.dataset.pieceId = String(piece.id);
+      card.setAttribute('aria-label', `ピース ${piece.id + 1}`);
+
+      const img = document.createElement('img');
+      img.src = piece.thumbnailUrl;
+      img.alt = '';
+      img.draggable = false;
+
+      const badge = document.createElement('span');
+      badge.className = `piece-badge badge-${piece.category}`;
+      badge.textContent = style.badgeLabels[piece.category];
+
+      card.appendChild(img);
+      card.appendChild(badge);
+      this.attachCardInteraction(card, piece);
+
+      frag.appendChild(card);
+    }
+
+    this.trayGrid.appendChild(frag);
+    this.trayGrid.scrollTop = prevScrollTop;
+  }
+
+  private showToast(payload: string | ToastPayload): void {
+    const normalized: ToastPayload =
+      typeof payload === 'string' ? { body: payload, kind: 'info' } : payload;
+    const isLandmark = normalized.kind === 'landmark';
+
+    if (!isLandmark) {
+      this.game.clearLandmarkMarker();
+    }
+
+    this.toastEl.classList.toggle('is-landmark', isLandmark);
+    if (normalized.title) {
+      this.toastTitleEl.textContent = normalized.title;
+      this.toastTitleEl.classList.remove('hidden');
+    } else {
+      this.toastTitleEl.textContent = '';
+      this.toastTitleEl.classList.add('hidden');
+    }
+    this.toastBodyEl.textContent = normalized.body;
+    this.toastEl.classList.add('visible');
+
+    if (this.toastTimeout !== null) window.clearTimeout(this.toastTimeout);
+    const durationMs = isLandmark ? 60_000 : 3200;
+    this.toastTimeout = window.setTimeout(() => {
+      this.dismissToast();
+    }, durationMs);
+  }
+
+  private dismissToast(): void {
+    if (this.toastTimeout !== null) {
+      window.clearTimeout(this.toastTimeout);
+      this.toastTimeout = null;
+    }
+    this.toastEl.classList.remove('visible');
+    this.game.clearLandmarkMarker();
+  }
+
+  private pickNextTitleTip(): MenuFeatureTip {
+    if (this.titleTipBag.length === 0) {
+      this.titleTipBag = MENU_FEATURE_TIPS.map((_, idx) => idx);
+      for (let i = this.titleTipBag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [this.titleTipBag[i], this.titleTipBag[j]] = [this.titleTipBag[j], this.titleTipBag[i]];
+      }
+      if (this.titleTipBag.length > 1 && this.titleTipBag[0] === this.lastTitleTipIndex) {
+        const swapIdx = 1 + Math.floor(Math.random() * (this.titleTipBag.length - 1));
+        [this.titleTipBag[0], this.titleTipBag[swapIdx]] = [
+          this.titleTipBag[swapIdx],
+          this.titleTipBag[0],
+        ];
+      }
+    }
+    const nextIdx = this.titleTipBag.shift() ?? 0;
+    this.lastTitleTipIndex = nextIdx;
+    return MENU_FEATURE_TIPS[nextIdx];
+  }
+
+  private createTitleTipElement(tip: MenuFeatureTip): HTMLElement {
+    const aside = document.createElement('aside');
+    aside.className = 'title-tip-toast';
+    aside.setAttribute('role', 'status');
+
+    const header = document.createElement('div');
+    header.className = 'title-tip-header';
+
+    const badge = document.createElement('span');
+    badge.className = 'title-tip-badge';
+    badge.textContent = tip.badge;
+
+    const pinBtn = document.createElement('button');
+    pinBtn.type = 'button';
+    pinBtn.className = 'title-tip-pin';
+    pinBtn.setAttribute('aria-label', 'ヒントをピン止め');
+    pinBtn.setAttribute('aria-pressed', 'false');
+    pinBtn.title = 'ピン止め';
+    pinBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
+
+    header.appendChild(badge);
+    header.appendChild(pinBtn);
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'title-tip-title';
+    titleEl.textContent = tip.title;
+
+    const bodyEl = document.createElement('div');
+    bodyEl.className = 'title-tip-body';
+    bodyEl.textContent = tip.body;
+
+    const footer = document.createElement('div');
+    footer.className = 'title-tip-footer';
+    const hint = document.createElement('span');
+    hint.className = 'title-tip-hint';
+    hint.textContent = 'クリックでヒントを追加';
+    footer.appendChild(hint);
+
+    aside.appendChild(header);
+    aside.appendChild(titleEl);
+    aside.appendChild(bodyEl);
+    aside.appendChild(footer);
+
+    aside.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    aside.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!this.titleTipsActive || aside.dataset.exiting) return;
+      this.game.sound.playUi();
+      this.appendTitleTip();
+      this.resetTitleTipInterval();
+    });
+
+    pinBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    pinBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (aside.dataset.exiting) return;
+      const nextPinned = aside.dataset.pinned !== '1';
+      aside.dataset.pinned = nextPinned ? '1' : '0';
+      aside.classList.toggle('is-pinned', nextPinned);
+      pinBtn.classList.toggle('pinned', nextPinned);
+      pinBtn.setAttribute('aria-pressed', nextPinned ? 'true' : 'false');
+      pinBtn.title = nextPinned ? 'ピン止めを解除' : 'ピン止め';
+      this.game.sound.playUi();
+    });
+
+    return aside;
+  }
+
+  private slideOutTitleTipUp(el: HTMLElement, gap: number): void {
+    if (el.dataset.exiting) return;
+    el.dataset.exiting = '1';
+    const h = el.offsetHeight;
+    el.classList.remove('visible');
+    el.classList.add('is-exiting-up');
+    el.style.marginTop = `${-(h + gap)}px`;
+    window.setTimeout(() => {
+      el.remove();
+    }, 390);
+  }
+
+  private pruneOverflowingTitleTips(): void {
+    const maxH = this.titleTipStackEl.clientHeight;
+    if (maxH <= 0) return;
+    const gap = parseFloat(window.getComputedStyle(this.titleTipStackEl).rowGap) || 8;
+    const active = Array.from(this.titleTipStackEl.children).filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && !el.dataset.exiting,
+    );
+    if (active.length <= 1) return;
+
+    let totalH = active.reduce((sum, el) => sum + el.offsetHeight, 0) + gap * (active.length - 1);
+    while (active.length > 1 && totalH > maxH) {
+      // Remove oldest unpinned toast first; only remove a pinned toast if all remaining are pinned
+      const unpinnedIdx = active.findIndex((el) => el.dataset.pinned !== '1');
+      const removeIdx = unpinnedIdx !== -1 ? unpinnedIdx : 0;
+      const victim = active.splice(removeIdx, 1)[0];
+      totalH -= victim.offsetHeight + gap;
+      this.slideOutTitleTipUp(victim, gap);
+    }
+  }
+
+  private appendTitleTip(): void {
+    if (!this.titleTipsActive) return;
+    const tip = this.pickNextTitleTip();
+    const el = this.createTitleTipElement(tip);
+    this.titleTipStackEl.appendChild(el);
+    // Force reflow so the horizontal slide-in transition always plays from off-screen right
+    void el.offsetWidth;
+    el.classList.add('visible');
+    this.pruneOverflowingTitleTips();
+  }
+
+  private resetTitleTipInterval(): void {
+    if (this.titleTipInterval !== null) {
+      window.clearInterval(this.titleTipInterval);
+      this.titleTipInterval = null;
+    }
+    if (!this.titleTipsActive) return;
+    this.titleTipInterval = window.setInterval(() => {
+      if (!this.titleTipsActive) return;
+      this.appendTitleTip();
+    }, MENU_TIP_INTERVAL_MS);
+  }
+
+  private startTitleTips(): void {
+    if (this.titleTipsActive) return;
+    this.titleTipsActive = true;
+    this.titleTipStackEl.innerHTML = '';
+
+    this.titleTipInitialTimeout = window.setTimeout(() => {
+      this.titleTipInitialTimeout = null;
+      if (!this.titleTipsActive) return;
+      this.appendTitleTip();
+    }, 220);
+
+    this.resetTitleTipInterval();
+  }
+
+  private stopTitleTips(): void {
+    this.titleTipsActive = false;
+    if (this.titleTipInterval !== null) {
+      window.clearInterval(this.titleTipInterval);
+      this.titleTipInterval = null;
+    }
+    if (this.titleTipInitialTimeout !== null) {
+      window.clearTimeout(this.titleTipInitialTimeout);
+      this.titleTipInitialTimeout = null;
+    }
+    this.titleTipStackEl.innerHTML = '';
+  }
+
+  dispose(): void {
+    if (this.timerInterval !== null) clearInterval(this.timerInterval);
+    if (this.toastTimeout !== null) clearTimeout(this.toastTimeout);
+    this.stopTitleTips();
+  }
+}

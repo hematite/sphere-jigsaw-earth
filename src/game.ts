@@ -1,0 +1,2766 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import EventEmitter from 'eventemitter3';
+import { loadState, saveState } from '@pillowfort/web-kit/platform';
+import {
+  EquirectCubemapBaker,
+  GLOBE_THEMES,
+  getResolvedGlobeStyle,
+  loadEarthTextures,
+  normalizeVariation,
+  type BakedCubemapSet,
+  type EarthTextures,
+} from './earthMap';
+import { buildSphericalJigsaw, type GeneratedPiece } from './sphericalJigsaw';
+import { findNewlyCoveredLandmark } from './landmarks';
+import { SoundSystem } from './audio';
+import { warmupShaders } from './shaderWarmup';
+import {
+  SUBDIVISION_METHODS,
+  isValidPieceCountForMethod,
+  isValidSubdivisionMethod,
+  type BestTimes,
+  type GameConfig,
+  type GameMode,
+  type GameScreen,
+  type GameStateSnapshot,
+  type GlobeTheme,
+  type GlobeVariation,
+  type PersistedConfig,
+  type PersistedRecords,
+  type PieceCount,
+  type PieceInfo,
+  type RotationMode,
+  type SubdivisionMethod,
+} from './types';
+
+const STORAGE_KEY = 'spherical_jigsaw_earth_records_v1';
+
+const DEFAULT_CONFIG: GameConfig = {
+  pieceCount: 96,
+  subdivisionMethod: 'octahedron',
+  mode: 'relax',
+  theme: 'earth',
+  variation: 'standard',
+  hintEnabled: true,
+  baseContrast: 0.5,
+  baseBlur: 0.5,
+  baseSaturation: 1.0,
+  rotationMode: 'free',
+};
+
+function toPersistedConfig(config: GameConfig): PersistedConfig {
+  return {
+    pieceCount: config.pieceCount,
+    subdivisionMethod: config.subdivisionMethod,
+    mode: config.mode,
+    theme: config.theme,
+    variation: config.variation,
+    hintEnabled: config.hintEnabled,
+  };
+}
+
+const DEFAULT_RECORDS: PersistedRecords = {
+  schemaVersion: 1,
+  bestTimes: { 24: null, 96: null, 216: null },
+  bestTimesByTheme: {},
+  lastConfig: toPersistedConfig(DEFAULT_CONFIG),
+};
+
+function isValidTheme(v: unknown): v is GlobeTheme {
+  return v === 'earth' || v === 'moon' || v === 'mars' || v === 'celestial' || v === 'animal';
+}
+
+function hydrateBestTimes(raw: unknown): BestTimes {
+  const out: BestTimes = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, val] of Object.entries(raw as Record<string, unknown>)) {
+    const numKey = Number(k) as PieceCount;
+    if (Number.isFinite(numKey) && typeof val === 'number' && Number.isFinite(val)) {
+      out[numKey] = val;
+    }
+  }
+  return out;
+}
+
+interface PieceRuntime {
+  data: GeneratedPiece;
+  mesh: THREE.Mesh;
+  placed: boolean;
+  // Snap animation state
+  snapping: boolean;
+  snapProgress: number;
+  snapStartQuat: THREE.Quaternion;
+  snapStartPos: THREE.Vector3;
+  // Brief celebratory pop scale
+  flashTimer: number;
+}
+
+interface SparkleParticle {
+  active: boolean;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  age: number;
+  maxAge: number;
+  color: THREE.Color;
+  scale: number;
+}
+
+const IDENTITY_QUAT = new THREE.Quaternion();
+const ZERO_VEC = new THREE.Vector3(0, 0, 0);
+const UP_VEC = new THREE.Vector3(0, 1, 0);
+const DRAG_SPHERE_RADIUS = 1.055;
+const HOVER_OFFSET = 0.058;
+const DRAG_ALIGN_FULL_ANGLE = Math.PI / 2;
+const DRAG_ALIGN_FADE_END_ANGLE = (3 * Math.PI) / 4;
+const TOUCH_DRAG_OFFSET_Y = 60;
+const TOUCH_OFFSET_RAMP_SEC = 0.12;
+const LANDMARK_ARROW_HOVER_BASE = 0.068;
+const LANDMARK_ARROW_BOB_AMP = 0.022;
+// Gentle North-Up auto-leveling in Free Rotation mode:
+// Top angular speed is computed directly from a 30-second full 180-deg (π rad) return,
+// with smooth cosine S-curve ease-in / ease-out ramps applied at start and end.
+const FREE_AUTO_LEVEL_FULL_RETURN_SEC = 30;
+const FREE_AUTO_LEVEL_TOP_SPEED = Math.PI / FREE_AUTO_LEVEL_FULL_RETURN_SEC;
+const FREE_AUTO_LEVEL_RAMP_SEC = 3.0;
+
+export interface DragVisualState {
+  active: boolean;
+  isTouch: boolean;
+  clientX: number;
+  clientY: number;
+  offsetY: number;
+  hitGlobe: boolean;
+}
+
+export interface ToastPayload {
+  title?: string;
+  body: string;
+  kind?: 'info' | 'landmark';
+}
+
+export interface GameEvents {
+  stateChange: (snapshot: GameStateSnapshot) => void;
+  piecesChanged: (pieces: PieceInfo[]) => void;
+  dragUpdate: (drag: DragVisualState) => void;
+  toast: (payload: string | ToastPayload) => void;
+  dismissLandmarkToast: () => void;
+  ready: () => void;
+  recordsLoaded: (records: PersistedRecords) => void;
+}
+
+export class SphericalJigsawGame extends EventEmitter<GameEvents> {
+  private canvas: HTMLCanvasElement;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private controls: OrbitControls;
+  private timer: THREE.Timer;
+  private rafId: number | null = null;
+  private disposed = false;
+
+  // Textures & shared materials
+  private textureCache = new Map<string, EarthTextures>();
+  private cubemapBaker = new EquirectCubemapBaker();
+  private cubemapCache = new Map<string, BakedCubemapSet>();
+  private themeLoadSeq = 0;
+  private earthTextures: EarthTextures | null = null;
+  private earthMaterial: THREE.MeshStandardMaterial;
+  private earthCubeUniforms = {
+    uAlbedoCube: { value: null as THREE.CubeTexture | null },
+  };
+  private sideMaterial: THREE.MeshStandardMaterial;
+  private coreMaterial: THREE.MeshStandardMaterial;
+  private coreContrastUniforms = {
+    uCoreLowCube: { value: null as THREE.CubeTexture | null },
+    uCoreHighCube: { value: null as THREE.CubeTexture | null },
+    uContrast: { value: 0.5 },
+    uBlur: { value: 0.5 },
+    uSaturation: { value: 1.0 },
+  };
+  private readonly coreHintOffLowColor = new THREE.Color(0x6f849c);
+  private readonly coreHintOffHighColor = new THREE.Color(0xdbe4ee);
+  private gridLineMaterial: THREE.LineBasicMaterial;
+  private previewLineMaterial: THREE.LineBasicMaterial;
+  private slotGlowMaterial: THREE.ShaderMaterial;
+  private atmoMaterial: THREE.ShaderMaterial;
+
+  // Base sphere reference lines (equator, 90-deg meridians, lunar terminator, celestial ecliptic)
+  private referenceLinesGroup: THREE.Group;
+  private refEquatorMat: THREE.LineBasicMaterial;
+  private refMeridian0Mat: THREE.LineBasicMaterial;
+  private refMeridian180Mat: THREE.LineBasicMaterial;
+  private refMeridian90Mat: THREE.LineBasicMaterial;
+  private refEclipticMat: THREE.LineBasicMaterial;
+  private refEclipticLine: THREE.Line;
+
+  // Scene hierarchy
+  private globeGroup: THREE.Group;
+  private coreMesh: THREE.Mesh;
+  private atmosphereMesh: THREE.Mesh;
+  private piecesGroup: THREE.Group;
+  private gridLines: THREE.LineSegments | null = null;
+  private previewLines: THREE.LineSegments | null = null;
+  private slotGlowMesh: THREE.Mesh | null = null;
+
+  // Floating 3D red arrow marker for completed landmarks (attached to globeGroup)
+  private landmarkMarkerGroup: THREE.Group;
+  private landmarkArrowGroup: THREE.Group;
+  private landmarkMarkerDir = new THREE.Vector3(0, 1, 0);
+  private landmarkMarkerAge = 0;
+  private activeLandmarkName: string | null = null;
+
+  // Pooled sparkle burst InstancedMesh
+  private sparklePool: SparkleParticle[] = [];
+  private sparkleMesh: THREE.InstancedMesh;
+  private dummyObj = new THREE.Object3D();
+
+  // Puzzle state
+  private config: GameConfig = { ...DEFAULT_CONFIG };
+  private records: PersistedRecords = structuredClone(DEFAULT_RECORDS);
+  private uiScreen: GameScreen = 'title';
+  private pieces: PieceRuntime[] = [];
+  private pieceOrder: number[] = [];
+  private placedCount = 0;
+  private completed = false;
+  private elapsedSeconds = 0;
+  private streak = 0;
+  private isNewBest = false;
+  private totalTime = 0;
+  private shownLandmarks = new Set<string>();
+  private lastPreviewSeed: number | null = null;
+  private lastGameSeed: number | null = null;
+  private currentPuzzleSeed: number | null = null;
+  private seedCounter = 0;
+
+  // Drag / selection state
+  private selectedPieceId: number | null = null;
+  private draggingPieceId: number | null = null;
+  private dragPointerId: number | null = null;
+  private dragIsTouch = false;
+  private dragOffsetY = 0;
+  private dragElapsed = 0;
+  private dragClientX = 0;
+  private dragClientY = 0;
+  private dragSurfaceDir = new THREE.Vector3(0, 0, 1);
+  private dragHasHitGlobe = false;
+  private dragNearTarget = false;
+  private hintPulseTimer = 0;
+  private cameraLerpTarget: THREE.Vector3 | null = null;
+  private upLerpTarget: THREE.Vector3 | null = null;
+
+  // Free rotation (quaternion trackball) state
+  private freePointers = new Map<number, { x: number; y: number }>();
+  private freePrevPinchDist = 0;
+  private freePrevPinchAngle = 0;
+  private freeRollDragging = false;
+  private freeAngVel = new THREE.Vector3();
+  private freeAutoLevelDelay = 0;
+  private freeAutoLevelActive = false;
+  private freeAutoLevelElapsed = 0;
+  private freeAutoLevelStartUp = new THREE.Vector3(0, 1, 0);
+  private freeAutoLevelViewDir = new THREE.Vector3(0, 0, 1);
+  private freeAutoLevelTotalAngle = 0;
+  private freeAutoLevelSign = 1;
+  private freeAutoLevelPeakSpeed = FREE_AUTO_LEVEL_TOP_SPEED;
+  private freeAutoLevelRampDur = FREE_AUTO_LEVEL_RAMP_SEC;
+  private freeAutoLevelCruiseDur = 0;
+
+  // Raycasting & drag orientation helpers
+  private raycaster = new THREE.Raycaster();
+  private pointerNdc = new THREE.Vector2();
+  private dragSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), DRAG_SPHERE_RADIUS);
+  private rayHitPoint = new THREE.Vector3();
+  private dragInvGlobeQuat = new THREE.Quaternion();
+  private dragCamUp = new THREE.Vector3();
+  private dragCamRight = new THREE.Vector3();
+  private dragHitNorth = new THREE.Vector3();
+  private dragHitEast = new THREE.Vector3();
+  private dragBasisMat = new THREE.Matrix4();
+  private dragTargetQuat = new THREE.Quaternion();
+
+  // Audio
+  public readonly sound = new SoundSystem();
+
+  // Keyboard & Gamepad orbit input
+  private pressedKeys = new Set<string>();
+  private sphericalTmp = new THREE.Spherical();
+
+  // Bound event listeners
+  private resizeObserver: ResizeObserver | null = null;
+  private onResizeBound: () => void;
+  private onControlsStartBound: () => void;
+  private onPointerMoveBound: (e: PointerEvent) => void;
+  private onPointerUpBound: (e: PointerEvent) => void;
+  private onTouchMoveBound: (e: TouchEvent) => void;
+  private onCanvasPointerDownBound: (e: PointerEvent) => void;
+  private onCanvasWheelBound: (e: WheelEvent) => void;
+  private onCanvasContextMenuBound: (e: MouseEvent) => void;
+  private onKeyDownBound: (e: KeyboardEvent) => void;
+  private onKeyUpBound: (e: KeyboardEvent) => void;
+  private onContextLostBound: (e: Event) => void;
+  private onVisibilityChangeBound: () => void;
+
+  constructor(canvas: HTMLCanvasElement) {
+    super();
+    this.canvas = canvas;
+    this.timer = new THREE.Timer();
+
+    // Renderer
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+
+    // Scene
+    this.scene = new THREE.Scene();
+
+    // Camera
+    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
+    this.camera.position.set(0, 0.65, 3.25);
+    this.scene.add(this.camera);
+
+    // Calm studio gradient sky dome
+    const skyGeo = new THREE.SphereGeometry(28, 24, 16);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        uZenith: { value: new THREE.Color('#1a2638') },
+        uHorizon: { value: new THREE.Color('#273952') },
+        uGround: { value: new THREE.Color('#162030') },
+      },
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uZenith;
+        uniform vec3 uHorizon;
+        uniform vec3 uGround;
+        varying vec3 vDir;
+        void main() {
+          float h = clamp(vDir.y, -1.0, 1.0);
+          vec3 col = h >= 0.0
+            ? mix(uHorizon, uZenith, pow(max(h, 1e-4), 0.65))
+            : mix(uHorizon, uGround, pow(max(-h, 1e-4), 0.65));
+          gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+    });
+    const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    skyMesh.frustumCulled = false;
+    this.scene.add(skyMesh);
+
+    // Subtle soft ambient dust/stars far in background for depth without distraction
+    this.scene.add(this.createSubtleStarfield());
+
+    // Balanced studio 3-point lighting attached to camera so every rotated face of Earth is evenly lit
+    const hemiLight = new THREE.HemisphereLight(0xf6f9ff, 0x3a4d6b, 1.45);
+    this.scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff9f0, 1.9);
+    keyLight.position.set(3.5, 4.2, 5.2);
+    this.camera.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xaad8ff, 0.78);
+    rimLight.position.set(-4.5, -2.0, -2.5);
+    this.camera.add(rimLight);
+
+    // OrbitControls
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.075;
+    this.controls.enablePan = false;
+    this.controls.minDistance = 2.05;
+    this.controls.maxDistance = 4.9;
+    this.controls.rotateSpeed = 0.72;
+    this.controls.zoomSpeed = 0.9;
+
+    // Shared materials (seamless cubemap sampling eliminates polar pinching/noise)
+    this.earthMaterial = new THREE.MeshStandardMaterial({
+      roughness: 0.5,
+      metalness: 0.04,
+      flatShading: true,
+    });
+    this.earthMaterial.customProgramCacheKey = () => 'earth-cubemap-v1';
+    this.earthMaterial.onBeforeCompile = (shader) => {
+      shader.uniforms.uAlbedoCube = this.earthCubeUniforms.uAlbedoCube;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec3 vPieceDir;`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vPieceDir = normalize(position);`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform samplerCube uAlbedoCube;
+          varying vec3 vPieceDir;
+          vec3 pieceCubeSrgbToLinear(vec3 c) {
+            vec3 lo = c / 12.92;
+            vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4));
+            return mix(lo, hi, step(vec3(0.04045), c));
+          }`,
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+          vec3 pieceCubeCol = pieceCubeSrgbToLinear(texture(uAlbedoCube, normalize(vPieceDir)).rgb);
+          diffuseColor.rgb *= pieceCubeCol;`,
+        );
+    };
+
+    this.sideMaterial = new THREE.MeshStandardMaterial({
+      color: 0xf4efe6,
+      roughness: 0.68,
+      metalness: 0.02,
+      flatShading: true,
+    });
+
+    this.coreMaterial = new THREE.MeshStandardMaterial({
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.07,
+      roughness: 0.86,
+      metalness: 0.04,
+    });
+    this.coreMaterial.customProgramCacheKey = () => 'core-cubemap-contrast-blur-sat-v3';
+    this.coreMaterial.onBeforeCompile = (shader) => {
+      shader.uniforms.uCoreLowCube = this.coreContrastUniforms.uCoreLowCube;
+      shader.uniforms.uCoreHighCube = this.coreContrastUniforms.uCoreHighCube;
+      shader.uniforms.uContrast = this.coreContrastUniforms.uContrast;
+      shader.uniforms.uBlur = this.coreContrastUniforms.uBlur;
+      shader.uniforms.uSaturation = this.coreContrastUniforms.uSaturation;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec3 vCoreDir;`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vCoreDir = normalize(position);`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform samplerCube uCoreLowCube;
+          uniform samplerCube uCoreHighCube;
+          uniform float uContrast;
+          uniform float uBlur;
+          uniform float uSaturation;
+          varying vec3 vCoreDir;
+          vec3 coreCubeSrgbToLinear(vec3 c) {
+            vec3 lo = c / 12.92;
+            vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4));
+            return mix(lo, hi, step(vec3(0.04045), c));
+          }
+          vec3 sampleCoreCubeBlurred(samplerCube cube, vec3 dir, float blurAmt) {
+            vec3 n = normalize(dir);
+            vec3 sharp = coreCubeSrgbToLinear(texture(cube, n).rgb);
+            if (blurAmt <= 0.002) {
+              return sharp;
+            }
+            float lod = blurAmt * 4.8;
+            vec3 refAxis = abs(n.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+            vec3 t1 = normalize(cross(refAxis, n));
+            vec3 t2 = normalize(cross(n, t1));
+            float off = 0.0038 * exp2(lod);
+            vec3 c = coreCubeSrgbToLinear(textureLod(cube, n, lod).rgb) * 0.4;
+            c += coreCubeSrgbToLinear(textureLod(cube, normalize(n + t1 * off + t2 * off), lod).rgb) * 0.15;
+            c += coreCubeSrgbToLinear(textureLod(cube, normalize(n - t1 * off + t2 * off), lod).rgb) * 0.15;
+            c += coreCubeSrgbToLinear(textureLod(cube, normalize(n + t1 * off - t2 * off), lod).rgb) * 0.15;
+            c += coreCubeSrgbToLinear(textureLod(cube, normalize(n - t1 * off - t2 * off), lod).rgb) * 0.15;
+            float blend = smoothstep(0.0, 0.06, blurAmt);
+            return mix(sharp, c, blend);
+          }
+          vec3 applyCoreSaturation(vec3 rgb, float sat) {
+            float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+            return max(vec3(0.0), mix(vec3(luma), rgb, sat));
+          }`,
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+          vec3 coreLowCol = sampleCoreCubeBlurred(uCoreLowCube, vCoreDir, uBlur);
+          vec3 coreHighCol = sampleCoreCubeBlurred(uCoreHighCube, vCoreDir, uBlur);
+          vec3 coreFinalCol = applyCoreSaturation(mix(coreLowCol, coreHighCol, uContrast), uSaturation);
+          diffuseColor.rgb *= coreFinalCol;`,
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          totalEmissiveRadiance *= coreFinalCol;`,
+        );
+    };
+
+    this.gridLineMaterial = new THREE.LineBasicMaterial({
+      color: 0x99d8f5,
+      transparent: true,
+      opacity: 0.34,
+    });
+
+    this.previewLineMaterial = new THREE.LineBasicMaterial({
+      color: 0xdff4ff,
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false,
+    });
+
+    this.slotGlowMaterial = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uIntensity: { value: 0 },
+        uColorA: { value: new THREE.Color('#ffe58f') },
+        uColorB: { value: new THREE.Color('#7ee8fa') },
+      },
+      vertexShader: `
+        varying vec3 vNormalW;
+        void main() {
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uIntensity;
+        uniform vec3 uColorA;
+        uniform vec3 uColorB;
+        varying vec3 vNormalW;
+        void main() {
+          float pulse = 0.65 + 0.35 * sin(uTime * 5.2);
+          vec3 col = mix(uColorB, uColorA, 0.5 + 0.5 * sin(uTime * 3.1));
+          float alpha = uIntensity * pulse * 0.78;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+
+    // Globe hierarchy
+    this.globeGroup = new THREE.Group();
+    this.scene.add(this.globeGroup);
+
+    // Geodesic icosahedral base sphere eliminates polar vertex pinching
+    const coreGeo = new THREE.IcosahedronGeometry(0.946, 5);
+    this.coreMesh = new THREE.Mesh(coreGeo, this.coreMaterial);
+    this.globeGroup.add(this.coreMesh);
+
+    // Base sphere reference lines (equator, 90-deg meridians, lunar terminator, celestial ecliptic)
+    this.refEquatorMat = new THREE.LineBasicMaterial({
+      color: 0xef4444,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    });
+    this.refMeridian0Mat = new THREE.LineBasicMaterial({
+      color: 0xaee8ff,
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false,
+    });
+    this.refMeridian180Mat = new THREE.LineBasicMaterial({
+      color: 0x9ad4f2,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    });
+    this.refMeridian90Mat = new THREE.LineBasicMaterial({
+      color: 0x9ad4f2,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    });
+    this.refEclipticMat = new THREE.LineBasicMaterial({
+      color: 0xffd966,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    });
+    const refBuilt = this.buildReferenceLines();
+    this.referenceLinesGroup = refBuilt.group;
+    this.refEclipticLine = refBuilt.eclipticLine;
+    this.globeGroup.add(this.referenceLinesGroup);
+
+    // Subtle pastel Fresnel atmosphere halo
+    const atmoGeo = new THREE.SphereGeometry(1.095, 48, 32);
+    this.atmoMaterial = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uColor: { value: new THREE.Color('#8cd7ff') },
+      },
+      vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float rim = pow(clamp(0.68 - dot(vNormal, vViewDir), 0.0, 1.0), 2.4);
+          gl_FragColor = vec4(uColor, rim * 0.42);
+        }
+      `,
+    });
+    this.atmosphereMesh = new THREE.Mesh(atmoGeo, this.atmoMaterial);
+    this.globeGroup.add(this.atmosphereMesh);
+
+    this.piecesGroup = new THREE.Group();
+    this.globeGroup.add(this.piecesGroup);
+
+    // Pooled sparkle burst InstancedMesh (120 particles)
+    const maxSparkles = 120;
+    const sparkGeo = new THREE.OctahedronGeometry(0.022, 0);
+    const sparkMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.92,
+    });
+    this.sparkleMesh = new THREE.InstancedMesh(sparkGeo, sparkMat, maxSparkles);
+    this.sparkleMesh.frustumCulled = false;
+    for (let i = 0; i < maxSparkles; i++) {
+      this.sparklePool.push({
+        active: false,
+        pos: new THREE.Vector3(),
+        vel: new THREE.Vector3(),
+        age: 0,
+        maxAge: 0.7,
+        color: new THREE.Color(0xfff0a0),
+        scale: 1,
+      });
+      this.dummyObj.scale.set(0, 0, 0);
+      this.dummyObj.updateMatrix();
+      this.sparkleMesh.setMatrixAt(i, this.dummyObj.matrix);
+      this.sparkleMesh.setColorAt(i, new THREE.Color(0xfff0a0));
+    }
+    this.sparkleMesh.instanceMatrix.needsUpdate = true;
+    if (this.sparkleMesh.instanceColor) this.sparkleMesh.instanceColor.needsUpdate = true;
+    this.globeGroup.add(this.sparkleMesh);
+
+    // Floating 3D red arrow marker for completed landmarks (child of globeGroup so it rotates with the globe)
+    this.landmarkMarkerGroup = new THREE.Group();
+    this.landmarkMarkerGroup.name = 'LandmarkMarkerGroup';
+    this.landmarkMarkerGroup.visible = false;
+    const arrowTiltGroup = new THREE.Group();
+    // Tilt ~39 deg toward local +X so the arrow silhouette reads clearly even when viewed straight-on
+    arrowTiltGroup.rotation.z = -0.68;
+    arrowTiltGroup.rotation.y = 0.25;
+    this.landmarkArrowGroup = this.createLandmarkArrowMesh();
+    this.landmarkArrowGroup.position.y = LANDMARK_ARROW_HOVER_BASE;
+    arrowTiltGroup.add(this.landmarkArrowGroup);
+    this.landmarkMarkerGroup.add(arrowTiltGroup);
+    this.globeGroup.add(this.landmarkMarkerGroup);
+
+    // Bound event listeners
+    this.onResizeBound = () => this.handleResize();
+    this.onControlsStartBound = () => {
+      this.cameraLerpTarget = null;
+      this.upLerpTarget = null;
+    };
+    this.onPointerMoveBound = (e) => this.handlePointerMove(e);
+    this.onPointerUpBound = (e) => this.handlePointerUp(e);
+    this.onTouchMoveBound = (e) => {
+      if (this.draggingPieceId !== null && this.dragIsTouch) {
+        e.preventDefault();
+      }
+    };
+    this.onCanvasPointerDownBound = (e) => this.handleCanvasPointerDown(e);
+    this.onCanvasWheelBound = (e) => this.handleCanvasWheel(e);
+    this.onCanvasContextMenuBound = (e) => {
+      if (this.uiScreen === 'playing' && this.config.rotationMode === 'free') {
+        e.preventDefault();
+      }
+    };
+    this.onKeyDownBound = (e) => {
+      if (this.uiScreen === 'playing') {
+        this.pressedKeys.add(e.code);
+        if (e.code === 'Space' || e.code === 'KeyH') {
+          this.focusHintForSelected();
+        }
+      }
+    };
+    this.onKeyUpBound = (e) => {
+      this.pressedKeys.delete(e.code);
+    };
+    this.onContextLostBound = (e) => {
+      e.preventDefault();
+    };
+    this.onVisibilityChangeBound = () => {
+      if (document.hidden) {
+        this.pressedKeys.clear();
+        this.freePointers.clear();
+        this.freeAngVel.set(0, 0, 0);
+        this.resetFreeAutoLevel();
+        this.timer.reset();
+      }
+    };
+
+    window.addEventListener('resize', this.onResizeBound);
+    this.controls.addEventListener('start', this.onControlsStartBound);
+    window.addEventListener('pointermove', this.onPointerMoveBound);
+    window.addEventListener('pointerup', this.onPointerUpBound);
+    window.addEventListener('pointercancel', this.onPointerUpBound);
+    window.addEventListener('touchmove', this.onTouchMoveBound, { passive: false });
+    window.addEventListener('keydown', this.onKeyDownBound);
+    window.addEventListener('keyup', this.onKeyUpBound);
+    this.canvas.addEventListener('pointerdown', this.onCanvasPointerDownBound);
+    this.canvas.addEventListener('wheel', this.onCanvasWheelBound, { passive: false });
+    this.canvas.addEventListener('contextmenu', this.onCanvasContextMenuBound);
+    this.canvas.addEventListener('webglcontextlost', this.onContextLostBound);
+    document.addEventListener('visibilitychange', this.onVisibilityChangeBound);
+
+    if (typeof ResizeObserver !== 'undefined' && this.canvas.parentElement) {
+      this.resizeObserver = new ResizeObserver(() => this.handleResize());
+      this.resizeObserver.observe(this.canvas.parentElement);
+    }
+
+    this.handleResize();
+    this.registerWindowHandle();
+  }
+
+  private createLandmarkArrowMesh(): THREE.Group {
+    const group = new THREE.Group();
+
+    const faceMat = new THREE.MeshStandardMaterial({
+      color: 0xff2938,
+      emissive: 0xc90d1c,
+      emissiveIntensity: 0.44,
+      roughness: 0.34,
+      metalness: 0.06,
+      flatShading: true,
+    });
+
+    const sideMat = new THREE.MeshStandardMaterial({
+      color: 0xd41626,
+      emissive: 0x990a16,
+      emissiveIntensity: 0.32,
+      roughness: 0.42,
+      metalness: 0.08,
+      flatShading: true,
+    });
+
+    // Classic 2D flat arrow silhouette (triangular tip at y=0 pointing -Y + rectangular shaft extending +Y)
+    const headHeight = 0.11;
+    const headHalfW = 0.068;
+    const shaftHalfW = 0.028;
+    const totalHeight = 0.255;
+    const depth = 0.022;
+
+    const arrowShape = new THREE.Shape();
+    arrowShape.moveTo(0, 0);
+    arrowShape.lineTo(headHalfW, headHeight);
+    arrowShape.lineTo(shaftHalfW, headHeight);
+    arrowShape.lineTo(shaftHalfW, totalHeight);
+    arrowShape.lineTo(-shaftHalfW, totalHeight);
+    arrowShape.lineTo(-shaftHalfW, headHeight);
+    arrowShape.lineTo(-headHalfW, headHeight);
+    arrowShape.closePath();
+
+    const arrowGeo = new THREE.ExtrudeGeometry(arrowShape, {
+      depth,
+      bevelEnabled: true,
+      bevelThickness: 0.0035,
+      bevelSize: 0.003,
+      bevelSegments: 1,
+    });
+    // Center extrusion along Z so the flat arrow rotates symmetrically around its axis
+    arrowGeo.translate(0, 0, -depth * 0.5);
+    arrowGeo.computeVertexNormals();
+
+    const arrowMesh = new THREE.Mesh(arrowGeo, [faceMat, sideMat]);
+    group.add(arrowMesh);
+
+    return group;
+  }
+
+  private createSubtleStarfield(): THREE.Points {
+    const count = 260;
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const u = Math.random() * 2 - 1;
+      const theta = Math.random() * Math.PI * 2;
+      const r = 14 + Math.random() * 8;
+      const s = Math.sqrt(1 - u * u);
+      pos[i * 3] = r * s * Math.cos(theta);
+      pos[i * 3 + 1] = r * u;
+      pos[i * 3 + 2] = r * s * Math.sin(theta);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xd8ecff,
+      size: 0.085,
+      transparent: true,
+      opacity: 0.35,
+      sizeAttenuation: true,
+      depthWrite: false,
+    });
+    return new THREE.Points(geo, mat);
+  }
+
+  private buildReferenceLines(): { group: THREE.Group; eclipticLine: THREE.Line } {
+    const group = new THREE.Group();
+    group.name = 'BaseReferenceLines';
+    const R = 0.9495; // Between coreMesh (0.946) and piece INNER_RADIUS (0.952)
+
+    const makeCircle = (
+      segments: number,
+      sample: (t: number) => [number, number, number],
+      mat: THREE.LineBasicMaterial,
+    ): THREE.Line => {
+      const pts: number[] = [];
+      for (let i = 0; i <= segments; i++) {
+        const t = (i / segments) * Math.PI * 2;
+        const [x, y, z] = sample(t);
+        pts.push(x * R, y * R, z * R);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const line = new THREE.Line(geo, mat);
+      line.renderOrder = 0;
+      return line;
+    };
+
+    const makeMeridian = (
+      lonRad: number,
+      segments: number,
+      mat: THREE.LineBasicMaterial,
+    ): THREE.Line => {
+      const pts: number[] = [];
+      const sinLon = Math.sin(lonRad);
+      const cosLon = Math.cos(lonRad);
+      for (let i = 0; i <= segments; i++) {
+        const lat = -Math.PI * 0.5 + (i / segments) * Math.PI;
+        const cosLat = Math.cos(lat);
+        const sinLat = Math.sin(lat);
+        // Matches dirToEquirectUV: +Y = North Pole, +Z = 0 deg, +X = 90 deg E
+        pts.push(cosLat * sinLon * R, sinLat * R, cosLat * cosLon * R);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const line = new THREE.Line(geo, mat);
+      line.renderOrder = 0;
+      return line;
+    };
+
+    // Equator (lat = 0 deg)
+    const equator = makeCircle(128, (t) => [Math.sin(t), 0, Math.cos(t)], this.refEquatorMat);
+    group.add(equator);
+
+    // 4 Meridians at 90-deg intervals: 0 deg (Prime / Lunar Terminator), 180 deg, 90 deg E, 90 deg W
+    group.add(makeMeridian(0, 64, this.refMeridian0Mat));
+    group.add(makeMeridian(Math.PI, 64, this.refMeridian180Mat));
+    group.add(makeMeridian(Math.PI * 0.5, 64, this.refMeridian90Mat));
+    group.add(makeMeridian(-Math.PI * 0.5, 64, this.refMeridian90Mat));
+
+    // Celestial Ecliptic (tilted 23.44 deg around +Z vernal equinox)
+    const obliquity = (23.44 * Math.PI) / 180;
+    const cosOb = Math.cos(obliquity);
+    const sinOb = Math.sin(obliquity);
+    const eclipticLine = makeCircle(
+      128,
+      (t) => [Math.sin(t) * cosOb, Math.sin(t) * sinOb, Math.cos(t)],
+      this.refEclipticMat,
+    );
+    eclipticLine.visible = false;
+    group.add(eclipticLine);
+
+    return { group, eclipticLine };
+  }
+
+  private async ensureThemeTextures(
+    theme: GlobeTheme,
+    variation: GlobeVariation,
+  ): Promise<{ textures: EarthTextures; cubemaps: BakedCubemapSet }> {
+    const cacheKey = `${theme}:${variation}`;
+    const cached = this.textureCache.get(cacheKey);
+    const cachedCubes = this.cubemapCache.get(cacheKey);
+    if (cached && cachedCubes) return { textures: cached, cubemaps: cachedCubes };
+
+    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    const loaded = cached ?? (await loadEarthTextures(maxAniso, theme, variation));
+    if (this.disposed) {
+      if (!cached) {
+        loaded.albedoTexture.dispose();
+        loaded.coreLowTexture.dispose();
+        loaded.coreHighTexture.dispose();
+      }
+      const dummyCubes =
+        cachedCubes ?? this.cubemapBaker.bakeThemeSet(this.renderer, loaded, maxAniso);
+      if (!cachedCubes) {
+        dummyCubes.albedoTarget.dispose();
+        dummyCubes.coreLowTarget.dispose();
+        dummyCubes.coreHighTarget.dispose();
+      }
+      return { textures: loaded, cubemaps: dummyCubes };
+    }
+    this.textureCache.set(cacheKey, loaded);
+
+    const cubemaps = cachedCubes ?? this.cubemapBaker.bakeThemeSet(this.renderer, loaded, maxAniso);
+    this.cubemapCache.set(cacheKey, cubemaps);
+    return { textures: loaded, cubemaps };
+  }
+
+  private applyThemeVisuals(
+    textures: EarthTextures,
+    cubemaps: BakedCubemapSet,
+    forceMaterialUpdate = false,
+  ): void {
+    this.earthTextures = textures;
+    const style = getResolvedGlobeStyle(textures.theme, textures.variation);
+
+    this.earthCubeUniforms.uAlbedoCube.value = cubemaps.albedoTarget.texture;
+    this.coreContrastUniforms.uCoreLowCube.value = cubemaps.coreLowTarget.texture;
+    this.coreContrastUniforms.uCoreHighCube.value = cubemaps.coreHighTarget.texture;
+    this.sideMaterial.color.setHex(style.sideColor);
+    this.gridLineMaterial.color.setHex(style.gridColor);
+    this.previewLineMaterial.color
+      .setHex(0xe8f6ff)
+      .lerp(new THREE.Color(style.gridColor), 0.35);
+    this.atmoMaterial.uniforms.uColor.value.set(style.atmosphereColor);
+
+    // Style base sphere reference lines for each theme & variation
+    const isLightStyle =
+      textures.theme === 'animal' ||
+      textures.variation === 'antique' ||
+      textures.variation === 'antique2' ||
+      textures.variation === 'retro';
+    if (textures.theme === 'moon') {
+      // Moon: emphasize terminator meridian (0° / 180° great circle) as primary reference, red equator
+      this.refMeridian0Mat.color.setHex(isLightStyle ? 0x7a481e : 0xffd278);
+      this.refMeridian0Mat.opacity = isLightStyle ? 0.62 : 0.68;
+      this.refMeridian180Mat.color.setHex(isLightStyle ? 0x7a481e : 0xffd278);
+      this.refMeridian180Mat.opacity = isLightStyle ? 0.62 : 0.68;
+      this.refEquatorMat.color.setHex(isLightStyle ? 0xdc2626 : 0xef4444);
+      this.refEquatorMat.opacity = isLightStyle ? 0.68 : 0.72;
+      this.refMeridian90Mat.color.setHex(isLightStyle ? 0x7a664c : 0xa8c8e8);
+      this.refMeridian90Mat.opacity = 0.36;
+      this.refEclipticLine.visible = false;
+    } else if (textures.theme === 'celestial') {
+      // Celestial: red celestial equator + 90° meridians + tilted ecliptic (23.44°)
+      this.refEquatorMat.color.setHex(isLightStyle ? 0xdc2626 : 0xef4444);
+      this.refEquatorMat.opacity = isLightStyle ? 0.68 : 0.74;
+      this.refMeridian0Mat.color.setHex(isLightStyle ? 0x556480 : 0xb4e0ff);
+      this.refMeridian0Mat.opacity = isLightStyle ? 0.46 : 0.48;
+      this.refMeridian180Mat.color.setHex(isLightStyle ? 0x6a768a : 0x8ab4e8);
+      this.refMeridian180Mat.opacity = 0.34;
+      this.refMeridian90Mat.color.setHex(isLightStyle ? 0x6a768a : 0x8ab4e8);
+      this.refMeridian90Mat.opacity = 0.34;
+      this.refEclipticMat.color.setHex(isLightStyle ? 0x9c481e : 0xffd966);
+      this.refEclipticMat.opacity = isLightStyle ? 0.64 : 0.72;
+      this.refEclipticLine.visible = true;
+    } else {
+      // Earth, Mars, Animal: red equator + prime meridian (0°) + 90°/180°/270° divisions
+      this.refEquatorMat.color.setHex(isLightStyle ? 0xdc2626 : 0xef4444);
+      this.refEquatorMat.opacity = isLightStyle ? 0.72 : 0.76;
+      this.refMeridian0Mat.color.setHex(isLightStyle ? 0x45627e : 0xaee8ff);
+      this.refMeridian0Mat.opacity = isLightStyle ? 0.54 : 0.56;
+      this.refMeridian180Mat.color.setHex(isLightStyle ? 0x607890 : 0x9ad4f2);
+      this.refMeridian180Mat.opacity = 0.38;
+      this.refMeridian90Mat.color.setHex(isLightStyle ? 0x607890 : 0x9ad4f2);
+      this.refMeridian90Mat.opacity = 0.38;
+      this.refEclipticLine.visible = false;
+    }
+
+    if (forceMaterialUpdate) {
+      this.earthMaterial.needsUpdate = true;
+      this.coreMaterial.needsUpdate = true;
+    }
+  }
+
+  private getBestTimeFor(theme: GlobeTheme, count: PieceCount): number | null {
+    const themeTimes = this.records.bestTimesByTheme?.[theme];
+    const v1 = themeTimes?.[count];
+    if (typeof v1 === 'number' && Number.isFinite(v1)) {
+      return v1;
+    }
+    const v2 = this.records.bestTimes[count];
+    if (theme === 'earth' && typeof v2 === 'number' && Number.isFinite(v2)) {
+      return v2;
+    }
+    return null;
+  }
+
+  private setBestTimeFor(theme: GlobeTheme, count: PieceCount, sec: number): void {
+    if (!this.records.bestTimesByTheme) {
+      this.records.bestTimesByTheme = {};
+    }
+    if (!this.records.bestTimesByTheme[theme]) {
+      this.records.bestTimesByTheme[theme] = {};
+    }
+    this.records.bestTimesByTheme[theme]![count] = sec;
+    if (theme === 'earth') {
+      this.records.bestTimes[count] = sec;
+    }
+  }
+
+  async init(): Promise<void> {
+    const initial = await this.ensureThemeTextures(this.config.theme, this.config.variation);
+    if (this.disposed) return;
+
+    this.applyThemeVisuals(initial.textures, initial.cubemaps, true);
+
+    // Build initial title-screen preview immediately so the spinning globe appears right away
+    this.globeGroup.rotation.set(0.12, GLOBE_THEMES[this.config.theme].startRotationY, 0);
+    this.buildPuzzle(this.config.pieceCount, true);
+    this.resetCameraFraming();
+
+    // Warm up shaders before revealing Start CTA
+    await warmupShaders({
+      renderer: this.renderer,
+      scene: this.scene,
+      camera: this.camera,
+      textures: [
+        initial.cubemaps.albedoTarget.texture,
+        initial.cubemaps.coreLowTarget.texture,
+        initial.cubemaps.coreHighTarget.texture,
+      ],
+    });
+
+    this.emitState();
+    this.emit('ready');
+    this.startLoop();
+
+    // Hydrate persisted records & preload BGM tracks in background without blocking title screen
+    void this.sound.preload();
+    void loadState<PersistedRecords>(STORAGE_KEY, DEFAULT_RECORDS).then((loaded) => {
+      if (this.disposed || !loaded || typeof loaded !== 'object') return;
+      const bt = hydrateBestTimes(loaded.bestTimes);
+      const lc = loaded.lastConfig ?? DEFAULT_RECORDS.lastConfig;
+      const savedTheme: GlobeTheme = isValidTheme(lc.theme) ? lc.theme : 'earth';
+      const savedVariation: GlobeVariation = normalizeVariation(savedTheme, lc.variation);
+      const savedSubdivision: SubdivisionMethod = isValidSubdivisionMethod(lc.subdivisionMethod)
+        ? lc.subdivisionMethod
+        : 'octahedron';
+      const savedPieceCount: PieceCount = isValidPieceCountForMethod(
+        savedSubdivision,
+        lc.pieceCount,
+      )
+        ? lc.pieceCount
+        : SUBDIVISION_METHODS[savedSubdivision].defaultPieceCount;
+
+      const hydratedByTheme: Partial<Record<GlobeTheme, BestTimes>> = {};
+      if (loaded.bestTimesByTheme && typeof loaded.bestTimesByTheme === 'object') {
+        for (const tKey of ['earth', 'moon', 'mars', 'celestial', 'animal'] as GlobeTheme[]) {
+          const entry = loaded.bestTimesByTheme[tKey];
+          if (entry && typeof entry === 'object') {
+            hydratedByTheme[tKey] = hydrateBestTimes(entry);
+          }
+        }
+      }
+
+      this.records = {
+        schemaVersion: 1,
+        bestTimes: bt,
+        bestTimesByTheme: hydratedByTheme,
+        lastConfig: {
+          pieceCount: savedPieceCount,
+          subdivisionMethod: savedSubdivision,
+          mode: lc.mode === 'timeattack' ? 'timeattack' : 'relax',
+          theme: savedTheme,
+          variation: savedVariation,
+          hintEnabled: typeof lc.hintEnabled === 'boolean' ? lc.hintEnabled : true,
+        },
+      };
+      if (this.uiScreen === 'title') {
+        const prevCount = this.config.pieceCount;
+        const prevSub = this.config.subdivisionMethod;
+        const prevTheme = this.config.theme;
+        const prevVariation = this.config.variation;
+        this.config = { ...this.config, ...this.records.lastConfig };
+        if (this.config.theme !== prevTheme || this.config.variation !== prevVariation) {
+          void this.switchThemeAndRebuild(this.config.theme, this.config.variation, true);
+        } else if (
+          this.config.pieceCount !== prevCount ||
+          this.config.subdivisionMethod !== prevSub
+        ) {
+          this.buildPuzzle(this.config.pieceCount, true);
+        } else {
+          this.updateCoreAppearance();
+        }
+        this.emitState();
+      }
+      this.emit('recordsLoaded', this.records);
+    });
+  }
+
+  private async switchThemeAndRebuild(
+    theme: GlobeTheme,
+    variation: GlobeVariation,
+    assembledPreview: boolean,
+  ): Promise<void> {
+    const seq = ++this.themeLoadSeq;
+    const loaded = await this.ensureThemeTextures(theme, variation);
+    if (this.disposed || seq !== this.themeLoadSeq) return;
+    this.applyThemeVisuals(loaded.textures, loaded.cubemaps, false);
+    this.buildPuzzle(this.config.pieceCount, assembledPreview);
+    this.emitState();
+  }
+
+  private clearPuzzleMeshes(): void {
+    for (const p of this.pieces) {
+      this.piecesGroup.remove(p.mesh);
+      p.data.geometry.dispose();
+      p.data.slotGeometry.dispose();
+    }
+    this.pieces = [];
+    this.pieceOrder = [];
+
+    if (this.gridLines) {
+      this.globeGroup.remove(this.gridLines);
+      this.gridLines.geometry.dispose();
+      this.gridLines = null;
+    }
+    if (this.previewLines) {
+      this.globeGroup.remove(this.previewLines);
+      this.previewLines.geometry.dispose();
+      this.previewLines = null;
+    }
+    if (this.slotGlowMesh) {
+      this.globeGroup.remove(this.slotGlowMesh);
+      this.slotGlowMesh = null;
+    }
+  }
+
+  /**
+   * Generate a puzzle seed that is strictly distinct between the menu preview
+   * and an actual gameplay run (as well as consecutive runs), so the temporary
+   * division lines shown on the menu never match the real puzzle cut.
+   */
+  private generateDistinctSeed(isPreview: boolean): number {
+    const domainSalt = isPreview ? 0x9e3779b9 : 0x85ebca6b;
+    let seed = 0;
+    for (let attempt = 0; attempt < 16; attempt++) {
+      this.seedCounter = (this.seedCounter + 1) >>> 0;
+      const rand = Math.floor(Math.random() * 0xffffffff) >>> 0;
+      const mixed =
+        (Math.imul((Date.now() ^ this.seedCounter) >>> 0, 0x27d4eb2d) ^
+          rand ^
+          domainSalt) >>>
+        0;
+      seed = mixed === 0 ? (domainSalt ^ this.seedCounter) >>> 0 : mixed;
+      if (seed !== this.lastPreviewSeed && seed !== this.lastGameSeed) {
+        break;
+      }
+    }
+    if (seed === this.lastPreviewSeed || seed === this.lastGameSeed) {
+      seed = ((seed ^ 0xa5a5a5a5) + 1) >>> 0;
+    }
+    if (isPreview) {
+      this.lastPreviewSeed = seed;
+    } else {
+      this.lastGameSeed = seed;
+    }
+    this.currentPuzzleSeed = seed;
+    return seed;
+  }
+
+  private buildPuzzle(pieceCount: PieceCount, assembledPreview: boolean): void {
+    if (!this.earthTextures) return;
+    this.clearPuzzleMeshes();
+
+    const seed = this.generateDistinctSeed(assembledPreview);
+    const built = buildSphericalJigsaw(
+      pieceCount,
+      this.earthTextures.sampler,
+      seed,
+      this.config.subdivisionMethod,
+      !assembledPreview,
+      assembledPreview,
+    );
+
+    // Hint grid lines on the globe core
+    this.gridLines = new THREE.LineSegments(built.gridLineGeometry, this.gridLineMaterial);
+    this.gridLines.visible = !assembledPreview && this.config.hintEnabled;
+    this.globeGroup.add(this.gridLines);
+
+    // Temporary surface jigsaw boundary lines for the menu screen preview
+    if (built.previewLineGeometry) {
+      this.previewLineMaterial.opacity =
+        pieceCount <= 100 ? 0.62 : pieceCount <= 250 ? 0.54 : pieceCount <= 600 ? 0.46 : 0.40;
+      this.previewLines = new THREE.LineSegments(
+        built.previewLineGeometry,
+        this.previewLineMaterial,
+      );
+      this.previewLines.renderOrder = 1;
+      this.previewLines.visible = assembledPreview && this.uiScreen === 'title';
+      this.globeGroup.add(this.previewLines);
+    }
+
+    // Build piece meshes
+    for (const data of built.pieces) {
+      const mesh = new THREE.Mesh(data.geometry, [this.earthMaterial, this.sideMaterial]);
+      mesh.visible = assembledPreview;
+      mesh.userData.pieceId = data.id;
+      this.piecesGroup.add(mesh);
+
+      this.pieces.push({
+        data,
+        mesh,
+        placed: assembledPreview,
+        snapping: false,
+        snapProgress: 0,
+        snapStartQuat: new THREE.Quaternion(),
+        snapStartPos: new THREE.Vector3(),
+        flashTimer: 0,
+      });
+    }
+
+    // Create shuffled order for the tray
+    this.pieceOrder = this.pieces.map((p) => p.data.id);
+    for (let i = this.pieceOrder.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = this.pieceOrder[i];
+      this.pieceOrder[i] = this.pieceOrder[j];
+      this.pieceOrder[j] = tmp;
+    }
+
+    this.placedCount = assembledPreview ? this.pieces.length : 0;
+    this.completed = false;
+    this.selectedPieceId = null;
+    this.draggingPieceId = null;
+    this.dragPointerId = null;
+    this.dragIsTouch = false;
+    this.dragOffsetY = 0;
+    this.dragElapsed = 0;
+    this.dragHasHitGlobe = false;
+    this.dragNearTarget = false;
+    this.elapsedSeconds = 0;
+    this.streak = 0;
+    this.isNewBest = false;
+    this.shownLandmarks.clear();
+    this.clearLandmarkMarker();
+
+    this.updateCoreAppearance();
+    this.emitPieces();
+  }
+
+  private updateCoreAppearance(): void {
+    if (this.gridLines) {
+      this.gridLines.visible =
+        this.uiScreen === 'playing' && !this.completed && this.config.hintEnabled;
+    }
+    if (this.previewLines) {
+      this.previewLines.visible = this.uiScreen === 'title';
+    }
+    this.referenceLinesGroup.visible = this.uiScreen !== 'title';
+
+    const t = Math.max(0, Math.min(1, this.config.baseContrast));
+    const b = Math.max(0, Math.min(1, this.config.baseBlur));
+    const s = Math.max(0, Math.min(1, this.config.baseSaturation));
+    this.coreContrastUniforms.uContrast.value = t;
+    this.coreContrastUniforms.uBlur.value = b;
+    this.coreContrastUniforms.uSaturation.value = s;
+
+    if (this.config.hintEnabled) {
+      this.coreMaterial.color.setHex(0xffffff);
+    } else {
+      this.coreMaterial.color
+        .copy(this.coreHintOffLowColor)
+        .lerp(this.coreHintOffHighColor, t);
+    }
+
+    // Interpolate emissive intensity smoothly between v4 (0.0) and v5 (0.14 hint ON / 0.10 hint OFF)
+    const highEmissive = this.config.hintEnabled ? 0.14 : 0.10;
+    this.coreMaterial.emissiveIntensity = highEmissive * t;
+  }
+
+  private resetFreeAutoLevel(delaySec = 0): void {
+    this.freeAutoLevelActive = false;
+    this.freeAutoLevelElapsed = 0;
+    this.freeAutoLevelTotalAngle = 0;
+    if (delaySec > 0) {
+      this.freeAutoLevelDelay = Math.max(this.freeAutoLevelDelay, delaySec);
+    }
+  }
+
+  /**
+   * Evaluates cumulative angle traversed at elapsed time `t` along a C1 cosine-ramped
+   * trapezoidal velocity profile (zero velocity and acceleration at both endpoints).
+   */
+  private evalAutoLevelAngle(
+    t: number,
+    peakSpeed: number,
+    rampDur: number,
+    cruiseDur: number,
+    totalAngle: number,
+  ): number {
+    const totalDur = 2 * rampDur + cruiseDur;
+    if (t <= 0 || totalDur <= 0) return 0;
+    if (t >= totalDur) return totalAngle;
+
+    if (t <= rampDur) {
+      return 0.5 * peakSpeed * (t - (rampDur / Math.PI) * Math.sin((Math.PI * t) / rampDur));
+    }
+    const rampAngle = 0.5 * peakSpeed * rampDur;
+    if (t <= rampDur + cruiseDur) {
+      return rampAngle + peakSpeed * (t - rampDur);
+    }
+    const s = t - (rampDur + cruiseDur);
+    return (
+      rampAngle +
+      peakSpeed * cruiseDur +
+      0.5 * peakSpeed * (s + (rampDur / Math.PI) * Math.sin((Math.PI * s) / rampDur))
+    );
+  }
+
+  private syncControlsEnabled(): void {
+    const canInteract = this.uiScreen === 'playing' || this.uiScreen === 'title';
+    const useOrbit =
+      canInteract &&
+      this.draggingPieceId === null &&
+      (this.uiScreen === 'title' || this.config.rotationMode === 'orbit');
+    this.controls.enabled = useOrbit;
+    if (useOrbit) {
+      this.freePointers.clear();
+      this.freeAngVel.set(0, 0, 0);
+      this.freeRollDragging = false;
+      this.freePrevPinchDist = 0;
+      this.resetFreeAutoLevel();
+    }
+  }
+
+  private applyFreeCameraRotation(axis: THREE.Vector3, angle: number): void {
+    if (Math.abs(angle) < 1e-7 || axis.lengthSq() < 1e-10) return;
+    const q = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+    this.camera.position.applyQuaternion(q);
+    this.camera.up.applyQuaternion(q);
+    // Keep camera.up strictly orthogonal to view direction to prevent drift
+    const viewDir = this.camera.position.clone().normalize();
+    this.camera.up.addScaledVector(viewDir, -this.camera.up.dot(viewDir)).normalize();
+    this.camera.lookAt(0, 0, 0);
+  }
+
+  setBaseContrast(contrast: number, emit = true): void {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(contrast) ? contrast : 0.5));
+    this.config.baseContrast = clamped;
+    this.updateCoreAppearance();
+    if (emit) {
+      this.emitState();
+    } else {
+      this.syncHandleState();
+    }
+  }
+
+  setBaseBlur(blur: number, emit = true): void {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(blur) ? blur : 0.5));
+    this.config.baseBlur = clamped;
+    this.updateCoreAppearance();
+    if (emit) {
+      this.emitState();
+    } else {
+      this.syncHandleState();
+    }
+  }
+
+  setBaseSaturation(saturation: number, emit = true): void {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(saturation) ? saturation : 1.0));
+    this.config.baseSaturation = clamped;
+    this.updateCoreAppearance();
+    if (emit) {
+      this.emitState();
+    } else {
+      this.syncHandleState();
+    }
+  }
+
+  setRotationMode(mode: RotationMode): void {
+    const nextMode: RotationMode = mode === 'orbit' ? 'orbit' : 'free';
+    if (this.config.rotationMode === nextMode) {
+      this.syncControlsEnabled();
+      return;
+    }
+    this.config.rotationMode = nextMode;
+    this.freePointers.clear();
+    this.freeAngVel.set(0, 0, 0);
+    this.freeRollDragging = false;
+    this.freePrevPinchDist = 0;
+    this.upLerpTarget = null;
+    this.resetFreeAutoLevel();
+
+    if (nextMode === 'orbit') {
+      // Gently nudge camera off exact pole singularity before handing back to OrbitControls
+      const dist = this.camera.position.length();
+      const dir = this.camera.position.clone().normalize();
+      if (Math.abs(dir.y) > 0.992) {
+        const horiz = new THREE.Vector3(this.camera.up.x, 0, this.camera.up.z);
+        if (horiz.lengthSq() < 1e-4) horiz.set(0, 0, 1);
+        horiz.normalize();
+        dir.set(horiz.x * 0.14, Math.sign(dir.y) * 0.99, horiz.z * 0.14).normalize();
+        this.camera.position.copy(dir.multiplyScalar(dist));
+      }
+      this.camera.up.set(0, 1, 0);
+      this.camera.lookAt(0, 0, 0);
+      this.syncControlsEnabled();
+      if (this.controls.enabled) {
+        this.controls.update();
+      }
+    } else {
+      // Preserve exact current view and orientation when entering Free Rotation
+      const viewDir = this.camera.position.clone().normalize();
+      this.camera.up.addScaledVector(viewDir, -this.camera.up.dot(viewDir));
+      if (this.camera.up.lengthSq() < 1e-4) {
+        this.camera.up.set(0, 1, 0);
+      } else {
+        this.camera.up.normalize();
+      }
+      this.camera.lookAt(0, 0, 0);
+      this.syncControlsEnabled();
+    }
+
+    this.emitState();
+  }
+
+  toggleRotationMode(): RotationMode {
+    const next: RotationMode = this.config.rotationMode === 'free' ? 'orbit' : 'free';
+    this.sound.playUi();
+    this.setRotationMode(next);
+    return next;
+  }
+
+  /**
+   * Smoothly level camera.up toward world North (+Y) without moving the viewed point on the sphere.
+   */
+  levelNorth(): void {
+    if (this.uiScreen !== 'playing') return;
+    this.sound.playUi();
+    this.freeAngVel.set(0, 0, 0);
+    this.resetFreeAutoLevel();
+    const viewDir = this.camera.position.clone().normalize();
+    const targetUp = UP_VEC.clone().addScaledVector(viewDir, -UP_VEC.dot(viewDir));
+    if (targetUp.lengthSq() < 1e-4) {
+      // Looking straight at a pole: align with prime meridian plane
+      targetUp.set(0, 0, -Math.sign(viewDir.y) || 1);
+      targetUp.addScaledVector(viewDir, -targetUp.dot(viewDir));
+    }
+    targetUp.normalize();
+    this.upLerpTarget = targetUp;
+  }
+
+  getConfig(): GameConfig {
+    return { ...this.config };
+  }
+
+  getRecords(): PersistedRecords {
+    return this.records;
+  }
+
+  setConfig(partial: Partial<GameConfig>): void {
+    const prevCount = this.config.pieceCount;
+    const prevSub = this.config.subdivisionMethod;
+    const prevTheme = this.config.theme;
+    const prevVariation = this.config.variation;
+
+    const nextTheme: GlobeTheme =
+      partial.theme && isValidTheme(partial.theme) ? partial.theme : this.config.theme;
+    const nextVariation: GlobeVariation =
+      partial.variation !== undefined
+        ? normalizeVariation(nextTheme, partial.variation)
+        : nextTheme !== prevTheme
+          ? normalizeVariation(nextTheme, undefined)
+          : normalizeVariation(nextTheme, this.config.variation);
+
+    const nextSub: SubdivisionMethod =
+      partial.subdivisionMethod && isValidSubdivisionMethod(partial.subdivisionMethod)
+        ? partial.subdivisionMethod
+        : this.config.subdivisionMethod;
+    let nextCount: PieceCount =
+      partial.pieceCount !== undefined && isValidPieceCountForMethod(nextSub, partial.pieceCount)
+        ? partial.pieceCount
+        : isValidPieceCountForMethod(nextSub, this.config.pieceCount)
+          ? this.config.pieceCount
+          : SUBDIVISION_METHODS[nextSub].defaultPieceCount;
+
+    this.config = {
+      ...this.config,
+      ...partial,
+      theme: nextTheme,
+      variation: nextVariation,
+      subdivisionMethod: nextSub,
+      pieceCount: nextCount,
+    };
+    this.records.lastConfig = toPersistedConfig(this.config);
+    void saveState(STORAGE_KEY, this.records);
+
+    if (this.config.theme !== prevTheme || this.config.variation !== prevVariation) {
+      if (this.uiScreen === 'title' && (this.config.theme !== prevTheme || this.config.theme === 'animal')) {
+        const meta = GLOBE_THEMES[this.config.theme] ?? GLOBE_THEMES.earth;
+        this.globeGroup.rotation.set(0.12, meta.startRotationY, 0);
+      }
+      void this.switchThemeAndRebuild(
+        this.config.theme,
+        this.config.variation,
+        this.uiScreen !== 'playing',
+      );
+    } else if (
+      this.uiScreen === 'title' &&
+      (this.config.pieceCount !== prevCount || this.config.subdivisionMethod !== prevSub)
+    ) {
+      this.buildPuzzle(this.config.pieceCount, true);
+    } else {
+      this.updateCoreAppearance();
+    }
+    this.syncControlsEnabled();
+    this.emitState();
+  }
+
+  toggleHint(): boolean {
+    this.config.hintEnabled = !this.config.hintEnabled;
+    this.records.lastConfig = toPersistedConfig(this.config);
+    void saveState(STORAGE_KEY, this.records);
+    this.updateCoreAppearance();
+    this.sound.playUi();
+    this.emitState();
+    return this.config.hintEnabled;
+  }
+
+  startGame(overrideConfig?: Partial<GameConfig>): void {
+    if (overrideConfig) {
+      const nextTheme: GlobeTheme =
+        overrideConfig.theme && isValidTheme(overrideConfig.theme)
+          ? overrideConfig.theme
+          : this.config.theme;
+      const nextVariation: GlobeVariation =
+        overrideConfig.variation !== undefined
+          ? normalizeVariation(nextTheme, overrideConfig.variation)
+          : nextTheme !== this.config.theme
+            ? normalizeVariation(nextTheme, undefined)
+            : normalizeVariation(nextTheme, this.config.variation);
+      const nextSub: SubdivisionMethod =
+        overrideConfig.subdivisionMethod && isValidSubdivisionMethod(overrideConfig.subdivisionMethod)
+          ? overrideConfig.subdivisionMethod
+          : this.config.subdivisionMethod;
+      const nextCount: PieceCount =
+        overrideConfig.pieceCount !== undefined &&
+        isValidPieceCountForMethod(nextSub, overrideConfig.pieceCount)
+          ? overrideConfig.pieceCount
+          : isValidPieceCountForMethod(nextSub, this.config.pieceCount)
+            ? this.config.pieceCount
+            : SUBDIVISION_METHODS[nextSub].defaultPieceCount;
+
+      this.config = {
+        ...this.config,
+        ...overrideConfig,
+        theme: nextTheme,
+        variation: nextVariation,
+        subdivisionMethod: nextSub,
+        pieceCount: nextCount,
+      };
+      this.records.lastConfig = toPersistedConfig(this.config);
+      void saveState(STORAGE_KEY, this.records);
+    }
+
+    this.sound.unlockAndStartBgm();
+    this.sound.playUi();
+
+    this.uiScreen = 'playing';
+    const meta = GLOBE_THEMES[this.config.theme] ?? GLOBE_THEMES.earth;
+    this.globeGroup.rotation.set(0, meta.startRotationY, 0);
+    this.syncControlsEnabled();
+
+    if (
+      this.earthTextures &&
+      this.earthTextures.theme === this.config.theme &&
+      this.earthTextures.variation === this.config.variation
+    ) {
+      this.buildPuzzle(this.config.pieceCount, false);
+      this.emitState();
+      this.resetCameraFraming();
+    } else {
+      this.emitState();
+      this.resetCameraFraming();
+      void this.switchThemeAndRebuild(this.config.theme, this.config.variation, false);
+    }
+  }
+
+  restartGame(): void {
+    this.startGame();
+  }
+
+  returnToTitle(): void {
+    this.sound.playUi();
+    this.uiScreen = 'title';
+    this.cancelDrag();
+    this.buildPuzzle(this.config.pieceCount, true);
+    this.syncControlsEnabled();
+    this.emitState();
+    this.resetCameraFraming();
+  }
+
+  pause(): void {
+    if (this.uiScreen !== 'playing') return;
+    this.cancelDrag();
+    this.uiScreen = 'paused';
+    this.freePointers.clear();
+    this.freeAngVel.set(0, 0, 0);
+    this.resetFreeAutoLevel();
+    this.syncControlsEnabled();
+    this.emitState();
+  }
+
+  resume(): void {
+    if (this.uiScreen !== 'paused') return;
+    this.uiScreen = 'playing';
+    this.syncControlsEnabled();
+    this.emitState();
+  }
+
+  private resetCameraFraming(): void {
+    const aspect = this.camera.aspect;
+    const dist = aspect < 0.85 ? 4.1 : aspect > 1.35 ? 3.55 : 3.65;
+    this.camera.up.set(0, 1, 0);
+    this.camera.position.set(0, 0.55, dist);
+    this.camera.lookAt(0, 0, 0);
+    this.controls.target.set(0, 0, 0);
+    if (this.controls.enabled) {
+      this.controls.update();
+    }
+    this.cameraLerpTarget = null;
+    this.upLerpTarget = null;
+    this.freeAngVel.set(0, 0, 0);
+    this.resetFreeAutoLevel();
+  }
+
+  /**
+   * Focus camera gently toward the currently selected piece's target hemisphere (Hint assist).
+   */
+  focusHintForSelected(): void {
+    if (this.uiScreen !== 'playing') return;
+    const id = this.selectedPieceId ?? this.pieceOrder.find((pid) => !this.pieces[pid]?.placed) ?? null;
+    if (id === null) return;
+
+    this.selectPiece(id);
+    const p = this.pieces[id];
+    if (!p || p.placed) return;
+
+    const worldDir = p.data.centerDir.clone().applyQuaternion(this.globeGroup.quaternion).normalize();
+    const dist = this.camera.position.length();
+    this.cameraLerpTarget = worldDir.multiplyScalar(dist);
+    this.hintPulseTimer = 2.6;
+    this.attachSlotGlow(p);
+    this.sound.playHint();
+    this.emit('toast', 'ピースの正解エリアが光っています');
+  }
+
+  /**
+   * Show the floating red 3D arrow at the landmark's local spherical coordinate and
+   * smoothly center the camera on it without locking user orbit controls.
+   */
+  private showLandmarkMarker(localDir: THREE.Vector3, landmarkName: string): void {
+    this.activeLandmarkName = landmarkName;
+    this.landmarkMarkerDir.copy(localDir).normalize();
+    this.landmarkMarkerGroup.position.copy(this.landmarkMarkerDir);
+    if (this.landmarkMarkerDir.y < -0.9999) {
+      this.landmarkMarkerGroup.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+    } else {
+      this.landmarkMarkerGroup.quaternion.setFromUnitVectors(UP_VEC, this.landmarkMarkerDir);
+    }
+    this.landmarkMarkerAge = 0;
+    this.landmarkArrowGroup.position.y = LANDMARK_ARROW_HOVER_BASE;
+    this.landmarkArrowGroup.rotation.y = 0;
+    this.landmarkMarkerGroup.visible = true;
+
+    const worldDir = this.landmarkMarkerDir
+      .clone()
+      .applyQuaternion(this.globeGroup.quaternion)
+      .normalize();
+    const dist = this.camera.position.length();
+    this.cameraLerpTarget = worldDir.multiplyScalar(dist);
+  }
+
+  clearLandmarkMarker(): void {
+    this.landmarkMarkerGroup.visible = false;
+    this.activeLandmarkName = null;
+    this.syncHandleState();
+  }
+
+  selectPiece(pieceId: number | null): void {
+    if (this.uiScreen !== 'playing') return;
+    if (pieceId !== null) {
+      const p = this.pieces[pieceId];
+      if (!p || p.placed) return;
+    }
+    this.selectedPieceId = pieceId;
+    this.emitState();
+  }
+
+  /**
+   * Called by the Tray UI when the player presses down on a piece card to drag it onto the globe.
+   */
+  beginTrayDrag(
+    pieceId: number,
+    pointerId: number,
+    clientX: number,
+    clientY: number,
+    isTouch = false,
+  ): void {
+    if (this.uiScreen !== 'playing') return;
+    const p = this.pieces[pieceId];
+    if (!p || p.placed || p.snapping) return;
+
+    this.sound.unlockAndStartBgm();
+    this.sound.playPick();
+
+    this.selectedPieceId = pieceId;
+    this.draggingPieceId = pieceId;
+    this.dragPointerId = pointerId;
+    this.dragIsTouch = isTouch;
+    this.dragOffsetY = 0;
+    this.dragElapsed = 0;
+    this.dragClientX = clientX;
+    this.dragClientY = clientY;
+    this.dragHasHitGlobe = false;
+    this.dragNearTarget = false;
+    this.freePointers.clear();
+    this.freeAngVel.set(0, 0, 0);
+    this.syncControlsEnabled();
+    this.cameraLerpTarget = null;
+    this.upLerpTarget = null;
+
+    this.attachSlotGlow(p);
+    this.updateDragAtClientPos(clientX, clientY);
+    this.emitState();
+  }
+
+  private attachSlotGlow(p: PieceRuntime): void {
+    if (this.slotGlowMesh) {
+      this.globeGroup.remove(this.slotGlowMesh);
+      this.slotGlowMesh = null;
+    }
+    this.slotGlowMesh = new THREE.Mesh(p.data.slotGeometry, this.slotGlowMaterial);
+    this.slotGlowMesh.renderOrder = 2;
+    this.globeGroup.add(this.slotGlowMesh);
+  }
+
+  private detachSlotGlow(): void {
+    if (this.slotGlowMesh) {
+      this.globeGroup.remove(this.slotGlowMesh);
+      this.slotGlowMesh = null;
+    }
+    this.slotGlowMaterial.uniforms.uIntensity.value = 0;
+  }
+
+  private handleCanvasPointerDown(e: PointerEvent): void {
+    this.sound.unlockAndStartBgm();
+    if (this.uiScreen !== 'playing') return;
+    this.cameraLerpTarget = null;
+    this.upLerpTarget = null;
+
+    if (this.config.rotationMode !== 'free' || this.draggingPieceId !== null) return;
+    if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
+
+    this.freeAngVel.set(0, 0, 0);
+    this.resetFreeAutoLevel(0.35);
+    this.freePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (this.freePointers.size === 1) {
+      this.freeRollDragging = e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey);
+    } else if (this.freePointers.size === 2) {
+      this.freeRollDragging = false;
+      const pts = Array.from(this.freePointers.values());
+      this.freePrevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      this.freePrevPinchAngle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+    }
+  }
+
+  private handleCanvasWheel(e: WheelEvent): void {
+    if (this.uiScreen !== 'playing' || this.config.rotationMode !== 'free') return;
+    e.preventDefault();
+    const factor = Math.pow(1.0014, e.deltaY);
+    const curDist = this.camera.position.length();
+    const nextDist = Math.max(
+      this.controls.minDistance,
+      Math.min(this.controls.maxDistance, curDist * factor),
+    );
+    this.camera.position.normalize().multiplyScalar(nextDist);
+  }
+
+  private getSnapAndHintAngles(): { snapAngle: number; hintAngle: number } {
+    const pieceRadius = Math.acos(
+      Math.max(-1, Math.min(1, 1 - 2 / Math.max(6, this.config.pieceCount))),
+    );
+    const snapAngle = Math.max(0.072, Math.min(0.28, pieceRadius * 0.85));
+    const hintAngle = Math.max(0.2, Math.min(0.64, pieceRadius * 2.0));
+    return { snapAngle, hintAngle };
+  }
+
+  private emitDragInactive(): void {
+    this.emit('dragUpdate', {
+      active: false,
+      isTouch: false,
+      clientX: 0,
+      clientY: 0,
+      offsetY: 0,
+      hitGlobe: false,
+    });
+  }
+
+  /**
+   * Compute 3D orientation for a dragged piece at `localHit`:
+   * - Within 90 deg (`angle <= DRAG_ALIGN_FULL_ANGLE`), fully aligns orientation
+   *   to the target's geodesic transport (`blend = 1.0`).
+   * - Between 90 deg and 135 deg (`DRAG_ALIGN_FULL_ANGLE < angle < DRAG_ALIGN_FADE_END_ANGLE`),
+   *   smoothly weakens alignment (`blend` smoothsteps from 1.0 down to 0.0) toward
+   *   the camera-up tangent frame at `localHit`.
+   * - At or beyond 135 deg (`angle >= DRAG_ALIGN_FADE_END_ANGLE`), `blend = 0.0`
+   *   so the piece keeps its natural camera-aligned orientation without spinning
+   *   near the antipode.
+   */
+  private computeDragPieceQuaternion(
+    p: PieceRuntime,
+    localHit: THREE.Vector3,
+    angle: number,
+    outQuat: THREE.Quaternion,
+  ): THREE.Quaternion {
+    if (angle <= DRAG_ALIGN_FULL_ANGLE) {
+      return outQuat.setFromUnitVectors(p.data.centerDir, localHit);
+    }
+
+    const invGlobeQuat = this.dragInvGlobeQuat.copy(this.globeGroup.quaternion).invert();
+    const localCamUp = this.dragCamUp
+      .set(0, 1, 0)
+      .applyQuaternion(this.camera.quaternion)
+      .applyQuaternion(invGlobeQuat)
+      .normalize();
+
+    const hitNorth = this.dragHitNorth
+      .copy(localCamUp)
+      .addScaledVector(localHit, -localCamUp.dot(localHit));
+
+    if (hitNorth.lengthSq() < 1e-6) {
+      const localCamRight = this.dragCamRight
+        .set(1, 0, 0)
+        .applyQuaternion(this.camera.quaternion)
+        .applyQuaternion(invGlobeQuat)
+        .normalize();
+      const fallbackEast = this.dragHitEast
+        .copy(localCamRight)
+        .addScaledVector(localHit, -localCamRight.dot(localHit));
+      if (fallbackEast.lengthSq() < 1e-6) {
+        fallbackEast.set(1, 0, 0).cross(localHit);
+        if (fallbackEast.lengthSq() < 1e-6) {
+          fallbackEast.set(0, 1, 0).cross(localHit);
+        }
+      }
+      fallbackEast.normalize();
+      hitNorth.crossVectors(localHit, fallbackEast).normalize();
+    } else {
+      hitNorth.normalize();
+    }
+
+    const hitEast = this.dragHitEast.crossVectors(hitNorth, localHit).normalize();
+    this.dragBasisMat.makeBasis(hitEast, hitNorth, localHit);
+    outQuat.setFromRotationMatrix(this.dragBasisMat).multiply(p.data.refBasisInvQuat);
+
+    if (angle < DRAG_ALIGN_FADE_END_ANGLE) {
+      const u =
+        1 -
+        (angle - DRAG_ALIGN_FULL_ANGLE) /
+          (DRAG_ALIGN_FADE_END_ANGLE - DRAG_ALIGN_FULL_ANGLE);
+      const blend = u * u * (3 - 2 * u);
+      this.dragTargetQuat.setFromUnitVectors(p.data.centerDir, localHit);
+      outQuat.slerp(this.dragTargetQuat, blend);
+    }
+
+    return outQuat;
+  }
+
+  private updateDragAtClientPos(clientX: number, clientY: number): void {
+    if (this.draggingPieceId === null) return;
+    const p = this.pieces[this.draggingPieceId];
+    if (!p) return;
+
+    this.dragClientX = clientX;
+    this.dragClientY = clientY;
+
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    // Apply upward screen-space touch offset so the piece hovers clearly above the player's finger
+    // and raycasts/snaps to where the piece visually is (mouse offset is strictly 0).
+    const effectiveY = clientY - this.dragOffsetY;
+
+    this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNdc.y = -((effectiveY - rect.top) / rect.height) * 2 + 1;
+
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    const hit = this.raycaster.ray.intersectSphere(this.dragSphere, this.rayHitPoint);
+
+    if (hit) {
+      this.dragHasHitGlobe = true;
+      // Convert world hit point into globeGroup local space
+      const localHit = this.globeGroup.worldToLocal(this.rayHitPoint.clone()).normalize();
+      this.dragSurfaceDir.copy(localHit);
+
+      const angle = p.data.centerDir.angleTo(localHit);
+      const { snapAngle, hintAngle } = this.getSnapAndHintAngles();
+      this.dragNearTarget = angle < snapAngle;
+
+      this.computeDragPieceQuaternion(p, localHit, angle, p.mesh.quaternion);
+      p.mesh.position.copy(localHit).multiplyScalar(HOVER_OFFSET);
+      p.mesh.visible = true;
+
+      // Update glowing target hint intensity
+      if (this.config.hintEnabled && angle < hintAngle) {
+        const proximity = 1 - angle / hintAngle;
+        this.slotGlowMaterial.uniforms.uIntensity.value = Math.min(1, 0.25 + proximity * 0.95);
+      } else if (this.hintPulseTimer > 0) {
+        this.slotGlowMaterial.uniforms.uIntensity.value = 0.7;
+      } else {
+        this.slotGlowMaterial.uniforms.uIntensity.value = 0;
+      }
+    } else {
+      this.dragHasHitGlobe = false;
+      this.dragNearTarget = false;
+      p.mesh.visible = false;
+      if (this.hintPulseTimer <= 0) {
+        this.slotGlowMaterial.uniforms.uIntensity.value = 0;
+      }
+    }
+
+    this.emit('dragUpdate', {
+      active: true,
+      isTouch: this.dragIsTouch,
+      clientX,
+      clientY,
+      offsetY: this.dragOffsetY,
+      hitGlobe: this.dragHasHitGlobe,
+    });
+  }
+
+  private handlePointerMove(e: PointerEvent): void {
+    if (this.draggingPieceId !== null) {
+      if (this.dragPointerId !== null && e.pointerId !== this.dragPointerId) return;
+      this.updateDragAtClientPos(e.clientX, e.clientY);
+      return;
+    }
+
+    if (this.uiScreen !== 'playing' || this.config.rotationMode !== 'free') return;
+    const prev = this.freePointers.get(e.pointerId);
+    if (!prev) return;
+    this.resetFreeAutoLevel(0.45);
+
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    prev.x = e.clientX;
+    prev.y = e.clientY;
+
+    const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion).normalize();
+    const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion).normalize();
+    const camFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+
+    if (this.freePointers.size === 1) {
+      const rect = this.canvas.getBoundingClientRect();
+      const minDim = Math.max(200, Math.min(rect.width, rect.height));
+      const radPerPx = 3.1 / minDim;
+
+      if (this.freeRollDragging || e.shiftKey) {
+        const rollAngle = -dx * radPerPx;
+        if (Math.abs(rollAngle) > 1e-6) {
+          this.applyFreeCameraRotation(camFwd, rollAngle);
+          this.freeAngVel.copy(camFwd).multiplyScalar(Math.max(-6, Math.min(6, rollAngle * 42)));
+        }
+      } else {
+        // Screen-space virtual trackball: drag right -> rotate around cameraUp, drag down -> rotate around cameraRight
+        const rotVec = new THREE.Vector3()
+          .addScaledVector(camUp, -dx * radPerPx)
+          .addScaledVector(camRight, -dy * radPerPx);
+        const angle = rotVec.length();
+        if (angle > 1e-6) {
+          const axis = rotVec.divideScalar(angle);
+          this.applyFreeCameraRotation(axis, angle);
+          const instVel = axis.clone().multiplyScalar(Math.min(7.5, angle * 45));
+          this.freeAngVel.lerp(instVel, 0.55);
+        }
+      }
+    } else if (this.freePointers.size >= 2) {
+      const pts = Array.from(this.freePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const ang = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+
+      if (this.freePrevPinchDist > 10 && dist > 10) {
+        const zoomFactor = this.freePrevPinchDist / dist;
+        const curDist = this.camera.position.length();
+        const nextDist = Math.max(
+          this.controls.minDistance,
+          Math.min(this.controls.maxDistance, curDist * zoomFactor),
+        );
+        this.camera.position.normalize().multiplyScalar(nextDist);
+      }
+
+      if (this.freePrevPinchDist > 10) {
+        let dAng = ang - this.freePrevPinchAngle;
+        if (dAng > Math.PI) dAng -= Math.PI * 2;
+        else if (dAng < -Math.PI) dAng += Math.PI * 2;
+        if (Math.abs(dAng) > 1e-5) {
+          this.applyFreeCameraRotation(camFwd, dAng);
+        }
+      }
+
+      this.freePrevPinchDist = dist;
+      this.freePrevPinchAngle = ang;
+      this.freeAngVel.set(0, 0, 0);
+    }
+  }
+
+  private handlePointerUp(e: PointerEvent): void {
+    if (this.freePointers.has(e.pointerId)) {
+      this.freePointers.delete(e.pointerId);
+      if (this.freePointers.size < 2) {
+        this.freePrevPinchDist = 0;
+      }
+      if (this.freePointers.size === 0) {
+        this.freeRollDragging = false;
+      }
+    }
+
+    if (this.draggingPieceId === null) return;
+    if (this.dragPointerId !== null && e.pointerId !== this.dragPointerId) return;
+
+    const pid = this.draggingPieceId;
+    const p = this.pieces[pid];
+    const hitGlobe = this.dragHasHitGlobe;
+    const nearTarget = this.dragNearTarget;
+
+    this.draggingPieceId = null;
+    this.dragPointerId = null;
+    this.dragIsTouch = false;
+    this.dragOffsetY = 0;
+    this.dragElapsed = 0;
+    this.syncControlsEnabled();
+    this.emitDragInactive();
+
+    if (p && hitGlobe && nearTarget) {
+      this.beginSnapAnimation(p);
+    } else if (p) {
+      p.mesh.visible = false;
+      if (hitGlobe) {
+        this.streak = 0;
+        this.sound.playInvalid();
+      }
+      if (this.hintPulseTimer <= 0) {
+        this.detachSlotGlow();
+      }
+    }
+
+    this.emitState();
+  }
+
+  private cancelDrag(): void {
+    if (this.draggingPieceId !== null) {
+      const p = this.pieces[this.draggingPieceId];
+      if (p && !p.placed && !p.snapping) {
+        p.mesh.visible = false;
+      }
+    }
+    this.draggingPieceId = null;
+    this.dragPointerId = null;
+    this.dragIsTouch = false;
+    this.dragOffsetY = 0;
+    this.dragElapsed = 0;
+    this.dragHasHitGlobe = false;
+    this.dragNearTarget = false;
+    this.detachSlotGlow();
+    this.emitDragInactive();
+  }
+
+  private beginSnapAnimation(p: PieceRuntime): void {
+    p.placed = true;
+    p.snapping = true;
+    p.snapProgress = 0;
+    p.snapStartQuat.copy(p.mesh.quaternion);
+    p.snapStartPos.copy(p.mesh.position);
+    p.mesh.visible = true;
+
+    this.placedCount++;
+    this.selectedPieceId = null;
+    this.hintPulseTimer = 0;
+    this.detachSlotGlow();
+
+    this.sound.playSnap(this.streak);
+    this.streak++;
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate(15);
+    }
+
+    this.spawnSparkleBurst(p.data.centerDir, 18);
+    this.emitPieces();
+
+    // Always run normal landmark completion check, camera centering, red 3D arrow, and toast—including on the final piece
+    const triggeredLandmark = this.checkAndShowLandmark(p.data.centerDir);
+    if (!triggeredLandmark) {
+      this.clearLandmarkMarker();
+      this.emit('dismissLandmarkToast');
+    }
+
+    if (this.placedCount >= this.pieces.length && !this.completed) {
+      this.onPuzzleCompleted();
+    } else {
+      this.emitState();
+    }
+  }
+
+  private checkAndShowLandmark(placedDir: THREE.Vector3): boolean {
+    // Show a landmark toast when placed pieces' equivalent circles cover >= 75% of an unshown landmark disk
+    const placedCenterDirs: THREE.Vector3[] = [];
+    for (const piece of this.pieces) {
+      if (piece.placed) {
+        placedCenterDirs.push(piece.data.centerDir);
+      }
+    }
+    const landmark = findNewlyCoveredLandmark(
+      this.config.theme,
+      placedCenterDirs,
+      placedDir,
+      this.pieces.length,
+      this.shownLandmarks,
+      this.config.variation,
+    );
+    if (landmark) {
+      this.shownLandmarks.add(landmark.name);
+      this.showLandmarkMarker(landmark.dir, landmark.name);
+      this.sound.playLandmark();
+      this.emit('toast', {
+        title: `📍 ${landmark.name}`,
+        body: landmark.desc,
+        kind: 'landmark',
+      });
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Programmatic snap helper for automated testing or instant placement.
+   */
+  snapPiece(pieceId?: number): boolean {
+    if (this.uiScreen !== 'playing') return false;
+    const targetId =
+      pieceId !== undefined
+        ? pieceId
+        : this.pieceOrder.find((id) => !this.pieces[id]?.placed);
+    if (targetId === undefined) return false;
+    const p = this.pieces[targetId];
+    if (!p || p.placed) return false;
+
+    p.mesh.quaternion.copy(IDENTITY_QUAT);
+    p.mesh.position.copy(p.data.centerDir).multiplyScalar(0.05);
+    this.beginSnapAnimation(p);
+    return true;
+  }
+
+  completeAllForTest(): void {
+    if (this.uiScreen !== 'playing') return;
+    let lastDir: THREE.Vector3 | null = null;
+    for (const p of this.pieces) {
+      if (!p.placed) {
+        p.placed = true;
+        p.snapping = false;
+        p.mesh.visible = true;
+        p.mesh.position.copy(ZERO_VEC);
+        p.mesh.quaternion.copy(IDENTITY_QUAT);
+        lastDir = p.data.centerDir;
+      }
+    }
+    this.placedCount = this.pieces.length;
+    this.emitPieces();
+    if (lastDir) {
+      this.checkAndShowLandmark(lastDir);
+    }
+    if (!this.completed) {
+      this.onPuzzleCompleted();
+    } else {
+      this.emitState();
+    }
+  }
+
+  private onPuzzleCompleted(): void {
+    this.completed = true;
+    this.cancelDrag();
+    this.syncControlsEnabled();
+    this.updateCoreAppearance();
+
+    // Update best time in Time Attack mode (per theme & piece count)
+    this.isNewBest = false;
+    if (this.config.mode === 'timeattack') {
+      const prev = this.getBestTimeFor(this.config.theme, this.config.pieceCount);
+      if (prev === null || this.elapsedSeconds < prev) {
+        const rounded = Math.round(this.elapsedSeconds * 10) / 10;
+        this.setBestTimeFor(this.config.theme, this.config.pieceCount, rounded);
+        this.isNewBest = true;
+        void saveState(STORAGE_KEY, this.records);
+      }
+    }
+
+    this.sound.playVictory();
+    // Celebratory bursts around the globe
+    for (let i = 0; i < 5; i++) {
+      const dir = new THREE.Vector3(
+        Math.random() * 2 - 1,
+        Math.random() * 2 - 1,
+        Math.random() * 2 - 1,
+      ).normalize();
+      this.spawnSparkleBurst(dir, 20);
+    }
+    this.emitState();
+  }
+
+  private spawnSparkleBurst(localDir: THREE.Vector3, count: number): void {
+    const palette = [0xffe88c, 0x8ef5e4, 0xffb3c6, 0xffffff, 0xa8e0ff];
+    const up = Math.abs(localDir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    const t1 = new THREE.Vector3().crossVectors(up, localDir).normalize();
+    const t2 = new THREE.Vector3().crossVectors(localDir, t1).normalize();
+
+    let spawned = 0;
+    for (let i = 0; i < this.sparklePool.length && spawned < count; i++) {
+      const sp = this.sparklePool[i];
+      if (sp.active) continue;
+
+      const angle = (spawned / count) * Math.PI * 2 + Math.random() * 0.4;
+      const spread = 0.08 + Math.random() * 0.14;
+      sp.active = true;
+      sp.age = 0;
+      sp.maxAge = 0.55 + Math.random() * 0.45;
+      sp.pos
+        .copy(localDir)
+        .multiplyScalar(1.03)
+        .addScaledVector(t1, Math.cos(angle) * spread)
+        .addScaledVector(t2, Math.sin(angle) * spread);
+
+      const speed = 0.25 + Math.random() * 0.42;
+      sp.vel
+        .copy(localDir)
+        .multiplyScalar(speed * 0.7)
+        .addScaledVector(t1, Math.cos(angle) * speed)
+        .addScaledVector(t2, Math.sin(angle) * speed);
+
+      sp.color.setHex(palette[spawned % palette.length]);
+      sp.scale = 0.75 + Math.random() * 0.75;
+      spawned++;
+    }
+  }
+
+  private stepSimulation(dt: number): void {
+    this.totalTime += dt;
+    this.slotGlowMaterial.uniforms.uTime.value = this.totalTime;
+
+    if (this.uiScreen === 'title') {
+      // Gentle showcase rotation of the globe on the title screen
+      this.globeGroup.rotation.y += dt * 0.16;
+    }
+
+    if (this.uiScreen === 'playing') {
+      if (this.config.mode === 'timeattack' && !this.completed) {
+        this.elapsedSeconds += dt;
+      }
+
+      // Keyboard camera rotation (Arrow keys / WASD, plus Q/E roll in free mode)
+      if (this.draggingPieceId === null && this.pressedKeys.size > 0) {
+        const yawInput =
+          (this.pressedKeys.has('ArrowRight') || this.pressedKeys.has('KeyD') ? 1 : 0) -
+          (this.pressedKeys.has('ArrowLeft') || this.pressedKeys.has('KeyA') ? 1 : 0);
+        const pitchInput =
+          (this.pressedKeys.has('ArrowUp') || this.pressedKeys.has('KeyW') ? 1 : 0) -
+          (this.pressedKeys.has('ArrowDown') || this.pressedKeys.has('KeyS') ? 1 : 0);
+        const rollInput =
+          (this.pressedKeys.has('KeyE') ? 1 : 0) - (this.pressedKeys.has('KeyQ') ? 1 : 0);
+
+        if (yawInput !== 0 || pitchInput !== 0 || (rollInput !== 0 && this.config.rotationMode === 'free')) {
+          this.cameraLerpTarget = null;
+          this.upLerpTarget = null;
+          this.resetFreeAutoLevel(0.45);
+          const keySpeed = 1.65;
+          if (this.config.rotationMode === 'free') {
+            const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion).normalize();
+            const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion).normalize();
+            const camFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+            if (yawInput !== 0) this.applyFreeCameraRotation(camUp, yawInput * keySpeed * dt);
+            if (pitchInput !== 0) this.applyFreeCameraRotation(camRight, -pitchInput * keySpeed * dt);
+            if (rollInput !== 0) this.applyFreeCameraRotation(camFwd, rollInput * keySpeed * dt);
+          } else {
+            this.sphericalTmp.setFromVector3(this.camera.position);
+            this.sphericalTmp.theta += yawInput * keySpeed * dt;
+            this.sphericalTmp.phi = Math.max(
+              0.08,
+              Math.min(Math.PI - 0.08, this.sphericalTmp.phi - pitchInput * keySpeed * dt),
+            );
+            this.camera.position.setFromSpherical(this.sphericalTmp);
+            this.camera.lookAt(0, 0, 0);
+          }
+        }
+      }
+
+      // Free rotation inertia damping
+      if (
+        this.config.rotationMode === 'free' &&
+        this.draggingPieceId === null &&
+        this.freePointers.size === 0 &&
+        this.freeAngVel.lengthSq() > 1e-6
+      ) {
+        const speed = this.freeAngVel.length();
+        const axis = this.freeAngVel.clone().divideScalar(speed);
+        this.applyFreeCameraRotation(axis, speed * dt);
+        this.freeAngVel.multiplyScalar(Math.exp(-dt * 8.5));
+        if (this.freeAngVel.lengthSq() < 1e-5) {
+          this.freeAngVel.set(0, 0, 0);
+        }
+      }
+
+      // Smooth "北を上へ" horizon leveling in Free Rotation mode
+      if (this.upLerpTarget && this.config.rotationMode === 'free') {
+        this.resetFreeAutoLevel();
+        const viewDir = this.camera.position.clone().normalize();
+        const target = this.upLerpTarget
+          .clone()
+          .addScaledVector(viewDir, -this.upLerpTarget.dot(viewDir));
+        if (target.lengthSq() < 1e-5) {
+          this.upLerpTarget = null;
+        } else {
+          target.normalize();
+          const ang = this.camera.up.angleTo(target);
+          if (ang < 0.01) {
+            this.camera.up.copy(target);
+            this.camera.lookAt(0, 0, 0);
+            this.upLerpTarget = null;
+          } else {
+            const stepT = 1 - Math.exp(-dt * 9.0);
+            const cross = new THREE.Vector3().crossVectors(this.camera.up, target);
+            const sign = cross.dot(viewDir) >= 0 ? 1 : -1;
+            this.camera.up.applyAxisAngle(viewDir, sign * ang * stepT);
+            this.camera.up.addScaledVector(viewDir, -this.camera.up.dot(viewDir)).normalize();
+            this.camera.lookAt(0, 0, 0);
+          }
+        }
+      } else if (this.config.rotationMode === 'free') {
+        // Gentle automatic roll back toward North-Up around the view axis when idle,
+        // keeping the current viewed point on the globe completely fixed.
+        // Uses a C1 cosine S-curve ease-in-out velocity profile with top speed = π / 30 rad/s.
+        if (this.freePointers.size > 0 || this.draggingPieceId !== null) {
+          this.resetFreeAutoLevel(0.35);
+        } else if (this.cameraLerpTarget) {
+          this.resetFreeAutoLevel(0.35);
+        } else if (this.freeAutoLevelDelay > 0) {
+          this.freeAutoLevelDelay = Math.max(0, this.freeAutoLevelDelay - dt);
+        } else if (this.freeAngVel.lengthSq() >= 0.002) {
+          this.resetFreeAutoLevel();
+        } else {
+          const viewDir = this.camera.position.clone().normalize();
+          const northProj = UP_VEC.clone().addScaledVector(viewDir, -UP_VEC.dot(viewDir));
+          const northProjLen = northProj.length();
+          // Smoothly taper off near exact North/South poles so polar views never spin abruptly
+          const poleT = Math.max(0, Math.min(1, (northProjLen - 0.06) / 0.22));
+          const poleFade = poleT * poleT * (3 - 2 * poleT);
+
+          if (poleFade <= 0.001) {
+            this.resetFreeAutoLevel();
+          } else {
+            northProj.divideScalar(northProjLen);
+
+            // If view direction shifted externally while active, restart cleanly
+            if (this.freeAutoLevelActive && viewDir.dot(this.freeAutoLevelViewDir) < 0.99999) {
+              this.resetFreeAutoLevel();
+            }
+
+            if (!this.freeAutoLevelActive) {
+              const ang = this.camera.up.angleTo(northProj);
+              if (ang > 0.002) {
+                const topSpeed = FREE_AUTO_LEVEL_TOP_SPEED * poleFade;
+                const rampDist = topSpeed * FREE_AUTO_LEVEL_RAMP_SEC;
+                let rampDur: number;
+                let cruiseDur: number;
+                let peakSpeed: number;
+
+                if (ang >= rampDist) {
+                  rampDur = FREE_AUTO_LEVEL_RAMP_SEC;
+                  cruiseDur = ang / topSpeed - rampDur;
+                  peakSpeed = topSpeed;
+                } else {
+                  // Short tilt: smooth cosine bell curve with matched gentle acceleration
+                  rampDur = Math.sqrt((ang * FREE_AUTO_LEVEL_RAMP_SEC) / topSpeed);
+                  cruiseDur = 0;
+                  peakSpeed = rampDur > 1e-6 ? ang / rampDur : topSpeed;
+                }
+
+                const cross = new THREE.Vector3().crossVectors(this.camera.up, northProj);
+                this.freeAutoLevelSign = cross.dot(viewDir) >= 0 ? 1 : -1;
+                this.freeAutoLevelStartUp
+                  .copy(this.camera.up)
+                  .addScaledVector(viewDir, -this.camera.up.dot(viewDir))
+                  .normalize();
+                this.freeAutoLevelViewDir.copy(viewDir);
+                this.freeAutoLevelTotalAngle = ang;
+                this.freeAutoLevelPeakSpeed = peakSpeed;
+                this.freeAutoLevelRampDur = rampDur;
+                this.freeAutoLevelCruiseDur = cruiseDur;
+                this.freeAutoLevelElapsed = 0;
+                this.freeAutoLevelActive = true;
+              }
+            }
+
+            if (this.freeAutoLevelActive) {
+              this.freeAutoLevelElapsed += dt;
+              const totalDur = 2 * this.freeAutoLevelRampDur + this.freeAutoLevelCruiseDur;
+              if (this.freeAutoLevelElapsed >= totalDur) {
+                this.camera.up.copy(northProj);
+                this.camera.up.addScaledVector(viewDir, -this.camera.up.dot(viewDir)).normalize();
+                this.camera.lookAt(0, 0, 0);
+                this.resetFreeAutoLevel();
+              } else {
+                const traversed = this.evalAutoLevelAngle(
+                  this.freeAutoLevelElapsed,
+                  this.freeAutoLevelPeakSpeed,
+                  this.freeAutoLevelRampDur,
+                  this.freeAutoLevelCruiseDur,
+                  this.freeAutoLevelTotalAngle,
+                );
+                this.camera.up
+                  .copy(this.freeAutoLevelStartUp)
+                  .applyAxisAngle(viewDir, this.freeAutoLevelSign * traversed);
+                this.camera.up.addScaledVector(viewDir, -this.camera.up.dot(viewDir)).normalize();
+                this.camera.lookAt(0, 0, 0);
+              }
+            }
+          }
+        }
+      }
+
+      // Smoothly ease touch drag offset from 0 -> TOUCH_DRAG_OFFSET_Y on pickup
+      if (
+        this.draggingPieceId !== null &&
+        this.dragIsTouch &&
+        this.dragElapsed < TOUCH_OFFSET_RAMP_SEC
+      ) {
+        this.dragElapsed = Math.min(TOUCH_OFFSET_RAMP_SEC, this.dragElapsed + dt);
+        const t = this.dragElapsed / TOUCH_OFFSET_RAMP_SEC;
+        const eased = 1 - Math.pow(1 - t, 3);
+        this.dragOffsetY = TOUCH_DRAG_OFFSET_Y * eased;
+        this.updateDragAtClientPos(this.dragClientX, this.dragClientY);
+      }
+
+      if (this.hintPulseTimer > 0) {
+        this.hintPulseTimer = Math.max(0, this.hintPulseTimer - dt);
+        if (this.draggingPieceId === null) {
+          this.slotGlowMaterial.uniforms.uIntensity.value =
+            this.hintPulseTimer > 0 ? Math.min(1, this.hintPulseTimer) * 0.85 : 0;
+          if (this.hintPulseTimer === 0) {
+            this.detachSlotGlow();
+          }
+        }
+      }
+
+      // Smooth camera focus toward hinted region or newly completed landmark (great-circle rotation)
+      if (this.cameraLerpTarget) {
+        const currentDist = this.camera.position.length();
+        const curDir = this.camera.position.clone().normalize();
+        const tgtDir = this.cameraLerpTarget.clone().normalize();
+        const angle = curDir.angleTo(tgtDir);
+        if (angle < 0.015) {
+          this.camera.position.copy(tgtDir.multiplyScalar(currentDist));
+          if (this.config.rotationMode === 'free') {
+            this.camera.up.addScaledVector(tgtDir, -this.camera.up.dot(tgtDir)).normalize();
+            this.camera.lookAt(0, 0, 0);
+          }
+          this.cameraLerpTarget = null;
+        } else {
+          const stepT = 1 - Math.exp(-dt * 5.5);
+          const rotAxis = new THREE.Vector3().crossVectors(curDir, tgtDir);
+          if (rotAxis.lengthSq() < 1e-8) {
+            rotAxis.set(-curDir.z, 0, curDir.x);
+            if (rotAxis.lengthSq() < 1e-8) rotAxis.set(1, 0, 0);
+          }
+          rotAxis.normalize();
+          const deltaAngle = angle * stepT;
+          curDir.applyAxisAngle(rotAxis, deltaAngle).normalize();
+          this.camera.position.copy(curDir.multiplyScalar(currentDist));
+          if (this.config.rotationMode === 'free') {
+            this.camera.up.applyAxisAngle(rotAxis, deltaAngle);
+            this.camera.up.addScaledVector(curDir, -this.camera.up.dot(curDir)).normalize();
+            this.camera.lookAt(0, 0, 0);
+          }
+        }
+      }
+    }
+
+    // Gentle bobbing & facet-glint rotation for the floating red landmark arrow
+    if (this.landmarkMarkerGroup.visible) {
+      this.landmarkMarkerAge += dt;
+      this.landmarkArrowGroup.position.y =
+        LANDMARK_ARROW_HOVER_BASE + Math.sin(this.landmarkMarkerAge * 4.2) * LANDMARK_ARROW_BOB_AMP;
+      this.landmarkArrowGroup.rotation.y = this.landmarkMarkerAge * 1.4;
+    }
+
+    // Update snapping piece animations
+    for (const p of this.pieces) {
+      if (p.snapping) {
+        p.snapProgress = Math.min(1, p.snapProgress + dt * 5.0);
+        // Ease-out back-like curve
+        const t = 1 - Math.pow(1 - p.snapProgress, 3);
+        p.mesh.quaternion.slerpQuaternions(p.snapStartQuat, IDENTITY_QUAT, t);
+        p.mesh.position.lerpVectors(p.snapStartPos, ZERO_VEC, t);
+        if (p.snapProgress >= 1) {
+          p.snapping = false;
+          p.mesh.quaternion.copy(IDENTITY_QUAT);
+          p.mesh.position.copy(ZERO_VEC);
+        }
+      }
+    }
+
+    // Update sparkle burst particles
+    let anySparkleUpdated = false;
+    for (let i = 0; i < this.sparklePool.length; i++) {
+      const sp = this.sparklePool[i];
+      if (!sp.active) continue;
+      anySparkleUpdated = true;
+      sp.age += dt;
+      if (sp.age >= sp.maxAge) {
+        sp.active = false;
+        this.dummyObj.scale.set(0, 0, 0);
+        this.dummyObj.updateMatrix();
+        this.sparkleMesh.setMatrixAt(i, this.dummyObj.matrix);
+        continue;
+      }
+      sp.pos.addScaledVector(sp.vel, dt);
+      sp.vel.multiplyScalar(Math.pow(0.18, dt));
+      const life = 1 - sp.age / sp.maxAge;
+      const sc = sp.scale * Math.sin(life * Math.PI);
+      this.dummyObj.position.copy(sp.pos);
+      this.dummyObj.rotation.set(sp.age * 5, sp.age * 4, 0);
+      this.dummyObj.scale.set(sc, sc, sc);
+      this.dummyObj.updateMatrix();
+      this.sparkleMesh.setMatrixAt(i, this.dummyObj.matrix);
+      this.sparkleMesh.setColorAt(i, sp.color);
+    }
+    if (anySparkleUpdated) {
+      this.sparkleMesh.instanceMatrix.needsUpdate = true;
+      if (this.sparkleMesh.instanceColor) {
+        this.sparkleMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    // Only step OrbitControls when active so it never overrides Free Rotation camera.up
+    if (this.controls.enabled) {
+      this.controls.update();
+    }
+  }
+
+  private startLoop(): void {
+    const tick = (now: number) => {
+      if (this.disposed) return;
+      this.rafId = requestAnimationFrame(tick);
+
+      this.timer.update(now);
+      const dt = Math.min(this.timer.getDelta(), 0.05);
+      this.stepSimulation(dt);
+      this.renderer.render(this.scene, this.camera);
+
+      // Update live window.game.state reference
+      this.syncHandleState();
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  handleResize(): void {
+    const parent = this.canvas.parentElement;
+    const width = parent ? parent.clientWidth : window.innerWidth;
+    const height = parent ? parent.clientHeight : window.innerHeight;
+    if (width <= 0 || height <= 0) return;
+
+    this.camera.clearViewOffset();
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(width, height, false);
+  }
+
+  getPieceInfos(): PieceInfo[] {
+    return this.pieceOrder.map((id) => {
+      const p = this.pieces[id];
+      return {
+        id: p.data.id,
+        category: p.data.category,
+        thumbnailUrl: p.data.thumbnailUrl,
+        placed: p.placed,
+        latDeg: p.data.latDeg,
+        lonDeg: p.data.lonDeg,
+      };
+    });
+  }
+
+  getSnapshot(): GameStateSnapshot {
+    const mappedScreen: 'title' | 'playing' | 'gameover' =
+      this.uiScreen === 'title' ? 'title' : 'playing';
+
+    return {
+      screen: mappedScreen,
+      uiScreen: this.uiScreen,
+      completed: this.completed,
+      score: this.placedCount,
+      lives: 1,
+      placedCount: this.placedCount,
+      totalPieces: this.pieces.length || this.config.pieceCount,
+      pieceCount: this.config.pieceCount,
+      subdivisionMethod: this.config.subdivisionMethod,
+      mode: this.config.mode,
+      theme: this.config.theme,
+      variation: this.config.variation,
+      hintEnabled: this.config.hintEnabled,
+      baseContrast: this.config.baseContrast,
+      baseBlur: this.config.baseBlur,
+      baseSaturation: this.config.baseSaturation,
+      rotationMode: this.config.rotationMode,
+      referenceLinesVisible: this.referenceLinesGroup.visible,
+      elapsedSeconds: this.elapsedSeconds,
+      selectedPieceId: this.selectedPieceId,
+      bestTimeSeconds: this.getBestTimeFor(this.config.theme, this.config.pieceCount),
+      isNewBest: this.isNewBest,
+      activeLandmark: this.activeLandmarkName,
+      landmarkMarkerVisible: this.landmarkMarkerGroup.visible,
+      puzzleSeed: this.currentPuzzleSeed,
+      previewLinesVisible: Boolean(this.previewLines?.visible),
+      player: {
+        x: Math.round(this.camera.position.x * 100) / 100,
+        y: Math.round(this.camera.position.y * 100) / 100,
+        z: Math.round(this.camera.position.z * 100) / 100,
+      },
+    };
+  }
+
+  private emitState(): void {
+    this.handleResize();
+    const snap = this.getSnapshot();
+    this.syncHandleState(snap);
+    this.emit('stateChange', snap);
+  }
+
+  private emitPieces(): void {
+    this.emit('piecesChanged', this.getPieceInfos());
+  }
+
+  private syncHandleState(snap?: GameStateSnapshot): void {
+    if (window.game) {
+      window.game.state = snap ?? this.getSnapshot();
+    }
+  }
+
+  private registerWindowHandle(): void {
+    window.game = {
+      state: this.getSnapshot(),
+      sim: (seconds: number) => {
+        const steps = Math.max(1, Math.round(seconds * 60));
+        const stepDt = seconds / steps;
+        for (let i = 0; i < steps; i++) {
+          this.stepSimulation(Math.min(stepDt, 0.05));
+        }
+        this.renderer.render(this.scene, this.camera);
+        this.syncHandleState();
+      },
+      pause: () => this.pause(),
+      resume: () => this.resume(),
+      startGame: (cfg) => this.startGame(cfg),
+      setConfig: (cfg) => this.setConfig(cfg),
+      setBaseContrast: (contrast) => this.setBaseContrast(contrast, true),
+      setBaseBlur: (blur) => this.setBaseBlur(blur, true),
+      setBaseSaturation: (saturation) => this.setBaseSaturation(saturation, true),
+      setRotationMode: (mode) => this.setRotationMode(mode),
+      levelNorth: () => this.levelNorth(),
+      snapPiece: (id) => this.snapPiece(id),
+      completeAllForTest: () => this.completeAllForTest(),
+    };
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+    window.removeEventListener('resize', this.onResizeBound);
+    this.controls.removeEventListener('start', this.onControlsStartBound);
+    window.removeEventListener('pointermove', this.onPointerMoveBound);
+    window.removeEventListener('pointerup', this.onPointerUpBound);
+    window.removeEventListener('pointercancel', this.onPointerUpBound);
+    window.removeEventListener('touchmove', this.onTouchMoveBound);
+    window.removeEventListener('keydown', this.onKeyDownBound);
+    window.removeEventListener('keyup', this.onKeyUpBound);
+    this.canvas.removeEventListener('pointerdown', this.onCanvasPointerDownBound);
+    this.canvas.removeEventListener('wheel', this.onCanvasWheelBound);
+    this.canvas.removeEventListener('contextmenu', this.onCanvasContextMenuBound);
+    this.canvas.removeEventListener('webglcontextlost', this.onContextLostBound);
+    document.removeEventListener('visibilitychange', this.onVisibilityChangeBound);
+
+    this.clearPuzzleMeshes();
+    this.gridLineMaterial.dispose();
+    this.previewLineMaterial.dispose();
+    this.referenceLinesGroup.traverse((obj) => {
+      if (obj instanceof THREE.Line) {
+        obj.geometry.dispose();
+      }
+    });
+    this.refEquatorMat.dispose();
+    this.refMeridian0Mat.dispose();
+    this.refMeridian180Mat.dispose();
+    this.refMeridian90Mat.dispose();
+    this.refEclipticMat.dispose();
+
+    const disposedMats = new Set<THREE.Material>();
+    this.landmarkArrowGroup.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.geometry.dispose();
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) {
+          if (mat instanceof THREE.Material && !disposedMats.has(mat)) {
+            disposedMats.add(mat);
+            mat.dispose();
+          }
+        }
+      }
+    });
+    for (const tex of this.textureCache.values()) {
+      tex.albedoTexture.dispose();
+      tex.coreLowTexture.dispose();
+      tex.coreHighTexture.dispose();
+    }
+    this.textureCache.clear();
+    for (const cubes of this.cubemapCache.values()) {
+      cubes.albedoTarget.dispose();
+      cubes.coreLowTarget.dispose();
+      cubes.coreHighTarget.dispose();
+    }
+    this.cubemapCache.clear();
+    this.cubemapBaker.dispose();
+    this.earthTextures = null;
+    this.controls.dispose();
+    this.sound.dispose();
+    this.renderer.dispose();
+  }
+}
