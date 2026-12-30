@@ -292,11 +292,12 @@ export interface GameStateSnapshot {
   bestTimeSeconds: number | null;
   isNewBest: boolean;
   activeLandmark: string | null;
+  activeLandmarks: string[];
   landmarkMarkerVisible: boolean;
   puzzleSeed: number | null;
   previewLinesVisible: boolean;
   hasSavedProgress: boolean;
-  language: 'ja' | 'en';
+  language: 'ja' | 'en' | 'fr';
   player: {
     x: number;
     y: number;
@@ -316,7 +317,7 @@ export interface GameHandle {
   setBaseBlur(blur: number): void;
   setBaseSaturation(saturation: number): void;
   setRotationMode(mode: RotationMode): void;
-  setLanguage(lang: 'ja' | 'en'): void;
+  setLanguage(lang: 'ja' | 'en' | 'fr'): void;
   levelNorth(): void;
   snapPiece(pieceId?: number): boolean;
   completeAllForTest(): void;

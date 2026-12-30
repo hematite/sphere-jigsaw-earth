@@ -17,8 +17,7 @@ import {
   type EarthTextures,
 } from './earthMap';
 import { buildSphericalJigsaw, type GeneratedPiece } from './sphericalJigsaw';
-import { findNewlyCoveredLandmark, type GlobeLandmark } from './landmarks';
-import { getLocalizedLandmark } from './landmarksEn';
+import { findNewlyCoveredLandmarks, type GlobeLandmark } from './landmarks';
 import { getLanguage, setLanguage, t } from './i18n';
 import { SoundSystem } from './audio';
 import { warmupShaders } from './shaderWarmup';
@@ -242,11 +241,20 @@ export interface ToastPayload {
   kind?: 'info' | 'landmark';
 }
 
+export interface LandmarkMarkerEntry {
+  landmark: GlobeLandmark;
+  rootGroup: THREE.Group;
+  arrowGroup: THREE.Group;
+  dir: THREE.Vector3;
+  age: number;
+}
+
 export interface GameEvents {
   stateChange: (snapshot: GameStateSnapshot) => void;
   piecesChanged: (pieces: PieceInfo[]) => void;
   dragUpdate: (drag: DragVisualState) => void;
   toast: (payload: string | ToastPayload) => void;
+  landmarkToasts: (landmarks: GlobeLandmark[]) => void;
   dismissLandmarkToast: () => void;
   ready: () => void;
   recordsLoaded: (records: PersistedRecords) => void;
@@ -307,13 +315,11 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   private previewLines: THREE.Mesh | null = null;
   private slotGlowMesh: THREE.Mesh | null = null;
 
-  // Floating 3D red arrow marker for completed landmarks (attached to globeGroup)
-  private landmarkMarkerGroup: THREE.Group;
-  private landmarkArrowGroup: THREE.Group;
-  private landmarkMarkerDir = new THREE.Vector3(0, 1, 0);
-  private landmarkMarkerAge = 0;
-  private activeLandmarkName: string | null = null;
-  private activeLandmarkObj: GlobeLandmark | null = null;
+  // Floating 3D red arrow markers for completed landmarks (attached to globeGroup)
+  private landmarkMarkersContainer: THREE.Group;
+  private landmarkArrowGeo: THREE.ExtrudeGeometry;
+  private landmarkArrowMaterials: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial];
+  private activeLandmarkMarkers: LandmarkMarkerEntry[] = [];
 
   // Pooled sparkle burst InstancedMesh
   private sparklePool: SparkleParticle[] = [];
@@ -786,19 +792,13 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     if (this.sparkleMesh.instanceColor) this.sparkleMesh.instanceColor.needsUpdate = true;
     this.globeGroup.add(this.sparkleMesh);
 
-    // Floating 3D red arrow marker for completed landmarks (child of globeGroup so it rotates with the globe)
-    this.landmarkMarkerGroup = new THREE.Group();
-    this.landmarkMarkerGroup.name = 'LandmarkMarkerGroup';
-    this.landmarkMarkerGroup.visible = false;
-    const arrowTiltGroup = new THREE.Group();
-    // Tilt ~39 deg toward local +X so the arrow silhouette reads clearly even when viewed straight-on
-    arrowTiltGroup.rotation.z = -0.68;
-    arrowTiltGroup.rotation.y = 0.25;
-    this.landmarkArrowGroup = this.createLandmarkArrowMesh();
-    this.landmarkArrowGroup.position.y = LANDMARK_ARROW_HOVER_BASE;
-    arrowTiltGroup.add(this.landmarkArrowGroup);
-    this.landmarkMarkerGroup.add(arrowTiltGroup);
-    this.globeGroup.add(this.landmarkMarkerGroup);
+    // Container for floating 3D red arrow markers for completed landmarks (child of globeGroup so they rotate with the globe)
+    this.landmarkMarkersContainer = new THREE.Group();
+    this.landmarkMarkersContainer.name = 'LandmarkMarkersContainer';
+    this.globeGroup.add(this.landmarkMarkersContainer);
+    const arrowRes = this.createLandmarkArrowResources();
+    this.landmarkArrowGeo = arrowRes.geometry;
+    this.landmarkArrowMaterials = arrowRes.materials;
 
     // Bound event listeners
     this.onResizeBound = () => this.handleResize();
@@ -868,9 +868,10 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.registerWindowHandle();
   }
 
-  private createLandmarkArrowMesh(): THREE.Group {
-    const group = new THREE.Group();
-
+  private createLandmarkArrowResources(): {
+    geometry: THREE.ExtrudeGeometry;
+    materials: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial];
+  } {
     const faceMat = new THREE.MeshStandardMaterial({
       color: 0xff2938,
       emissive: 0xc90d1c,
@@ -917,7 +918,12 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     arrowGeo.translate(0, 0, -depth * 0.5);
     arrowGeo.computeVertexNormals();
 
-    const arrowMesh = new THREE.Mesh(arrowGeo, [faceMat, sideMat]);
+    return { geometry: arrowGeo, materials: [faceMat, sideMat] };
+  }
+
+  private createLandmarkArrowMesh(): THREE.Group {
+    const group = new THREE.Group();
+    const arrowMesh = new THREE.Mesh(this.landmarkArrowGeo, this.landmarkArrowMaterials);
     group.add(arrowMesh);
 
     return group;
@@ -1477,7 +1483,8 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
         this.shownLandmarks.add(lm);
       }
     }
-    this.clearLandmarkMarker();
+    this.clearLandmarkMarkers();
+    this.emit('dismissLandmarkToast');
 
     this.updateCoreAppearance();
     this.emitPieces();
@@ -2020,40 +2027,83 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   }
 
   getActiveLandmark(): GlobeLandmark | null {
-    return this.activeLandmarkObj;
+    return this.activeLandmarkMarkers[0]?.landmark ?? null;
+  }
+
+  getActiveLandmarks(): GlobeLandmark[] {
+    return this.activeLandmarkMarkers.map((entry) => entry.landmark);
   }
 
   /**
-   * Show the floating red 3D arrow at the landmark's local spherical coordinate and
-   * smoothly center the camera on it without locking user orbit controls.
+   * Show floating red 3D arrows at all newly completed landmarks' local spherical coordinates
+   * and smoothly center the camera on the primary (first/closest) landmark without locking orbit controls.
    */
-  private showLandmarkMarker(localDir: THREE.Vector3, landmark: GlobeLandmark): void {
-    this.activeLandmarkName = landmark.name;
-    this.activeLandmarkObj = landmark;
-    this.landmarkMarkerDir.copy(localDir).normalize();
-    this.landmarkMarkerGroup.position.copy(this.landmarkMarkerDir);
-    if (this.landmarkMarkerDir.y < -0.9999) {
-      this.landmarkMarkerGroup.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
-    } else {
-      this.landmarkMarkerGroup.quaternion.setFromUnitVectors(UP_VEC, this.landmarkMarkerDir);
-    }
-    this.landmarkMarkerAge = 0;
-    this.landmarkArrowGroup.position.y = LANDMARK_ARROW_HOVER_BASE;
-    this.landmarkArrowGroup.rotation.y = 0;
-    this.landmarkMarkerGroup.visible = true;
+  private showLandmarkMarkers(landmarks: GlobeLandmark[]): void {
+    this.clearLandmarkMarkers();
+    if (landmarks.length === 0) return;
 
-    const worldDir = this.landmarkMarkerDir
+    for (const landmark of landmarks) {
+      const dir = landmark.dir.clone().normalize();
+      const rootGroup = new THREE.Group();
+      rootGroup.name = `LandmarkMarker:${landmark.name}`;
+      rootGroup.position.copy(dir);
+      if (dir.y < -0.9999) {
+        rootGroup.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+      } else {
+        rootGroup.quaternion.setFromUnitVectors(UP_VEC, dir);
+      }
+
+      const arrowTiltGroup = new THREE.Group();
+      // Tilt ~39 deg toward local +X so the arrow silhouette reads clearly even when viewed straight-on
+      arrowTiltGroup.rotation.z = -0.68;
+      arrowTiltGroup.rotation.y = 0.25;
+
+      const arrowGroup = this.createLandmarkArrowMesh();
+      arrowGroup.position.y = LANDMARK_ARROW_HOVER_BASE;
+      arrowGroup.rotation.y = 0;
+
+      arrowTiltGroup.add(arrowGroup);
+      rootGroup.add(arrowTiltGroup);
+      this.landmarkMarkersContainer.add(rootGroup);
+
+      this.activeLandmarkMarkers.push({
+        landmark,
+        rootGroup,
+        arrowGroup,
+        dir,
+        age: 0,
+      });
+    }
+
+    // Center smoothly on the primary (highest coverage / closest) landmark
+    const primaryDir = this.activeLandmarkMarkers[0].dir;
+    const worldDir = primaryDir
       .clone()
       .applyQuaternion(this.globeGroup.quaternion)
       .normalize();
     this.startCameraFocus(worldDir);
+    this.syncHandleState();
+  }
+
+  dismissLandmarkMarker(landmarkName: string): void {
+    const idx = this.activeLandmarkMarkers.findIndex((m) => m.landmark.name === landmarkName);
+    if (idx === -1) return;
+    const [removed] = this.activeLandmarkMarkers.splice(idx, 1);
+    this.landmarkMarkersContainer.remove(removed.rootGroup);
+    this.syncHandleState();
+  }
+
+  clearLandmarkMarkers(): void {
+    if (this.activeLandmarkMarkers.length === 0) return;
+    for (const entry of this.activeLandmarkMarkers) {
+      this.landmarkMarkersContainer.remove(entry.rootGroup);
+    }
+    this.activeLandmarkMarkers.length = 0;
+    this.syncHandleState();
   }
 
   clearLandmarkMarker(): void {
-    this.landmarkMarkerGroup.visible = false;
-    this.activeLandmarkName = null;
-    this.activeLandmarkObj = null;
-    this.syncHandleState();
+    this.clearLandmarkMarkers();
   }
 
   selectPiece(pieceId: number | null): void {
@@ -2468,12 +2518,11 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.spawnSparkleBurst(p.data.centerDir, 18);
     this.emitPieces();
 
-    // Always run normal landmark completion check, camera centering, red 3D arrow, and toast—including on the final piece
-    const triggeredLandmark = this.checkAndShowLandmark(p.data.centerDir);
-    if (!triggeredLandmark) {
-      this.clearLandmarkMarker();
-      this.emit('dismissLandmarkToast');
-    }
+    // Always clear previous landmark markers & toasts when a new piece is placed,
+    // then run the landmark completion check (including on the final piece)
+    this.clearLandmarkMarkers();
+    this.emit('dismissLandmarkToast');
+    this.checkAndShowLandmarks(p.data.centerDir);
 
     if (this.placedCount >= this.pieces.length && !this.completed) {
       this.onPuzzleCompleted();
@@ -2483,15 +2532,15 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     }
   }
 
-  private checkAndShowLandmark(placedDir: THREE.Vector3): boolean {
-    // Show a landmark toast when placed pieces' equivalent circles cover >= 75% of an unshown landmark disk
+  private checkAndShowLandmarks(placedDir: THREE.Vector3): boolean {
+    // Show landmark toasts & 3D red arrows for ALL unshown landmarks whose disk is covered >= 75%
     const placedCenterDirs: THREE.Vector3[] = [];
     for (const piece of this.pieces) {
       if (piece.placed) {
         placedCenterDirs.push(piece.data.centerDir);
       }
     }
-    const landmark = findNewlyCoveredLandmark(
+    const landmarks = findNewlyCoveredLandmarks(
       this.config.theme,
       placedCenterDirs,
       placedDir,
@@ -2499,16 +2548,13 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       this.shownLandmarks,
       this.config.variation,
     );
-    if (landmark) {
-      this.shownLandmarks.add(landmark.name);
-      this.showLandmarkMarker(landmark.dir, landmark);
+    if (landmarks.length > 0) {
+      for (const lm of landmarks) {
+        this.shownLandmarks.add(lm.name);
+      }
+      this.showLandmarkMarkers(landmarks);
       this.sound.playLandmark();
-      const loc = getLocalizedLandmark(landmark, getLanguage());
-      this.emit('toast', {
-        title: `📍 ${loc.name}`,
-        body: loc.desc,
-        kind: 'landmark',
-      });
+      this.emit('landmarkToasts', landmarks);
       return true;
     }
     return false;
@@ -2548,8 +2594,10 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     }
     this.placedCount = this.pieces.length;
     this.emitPieces();
+    this.clearLandmarkMarkers();
+    this.emit('dismissLandmarkToast');
     if (lastDir) {
-      this.checkAndShowLandmark(lastDir);
+      this.checkAndShowLandmarks(lastDir);
     }
     if (!this.completed) {
       this.onPuzzleCompleted();
@@ -2875,12 +2923,12 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       }
     }
 
-    // Gentle bobbing & facet-glint rotation for the floating red landmark arrow
-    if (this.landmarkMarkerGroup.visible) {
-      this.landmarkMarkerAge += dt;
-      this.landmarkArrowGroup.position.y =
-        LANDMARK_ARROW_HOVER_BASE + Math.sin(this.landmarkMarkerAge * 4.2) * LANDMARK_ARROW_BOB_AMP;
-      this.landmarkArrowGroup.rotation.y = this.landmarkMarkerAge * 1.4;
+    // Gentle bobbing & facet-glint rotation for all active floating red landmark arrows
+    for (const marker of this.activeLandmarkMarkers) {
+      marker.age += dt;
+      marker.arrowGroup.position.y =
+        LANDMARK_ARROW_HOVER_BASE + Math.sin(marker.age * 4.2) * LANDMARK_ARROW_BOB_AMP;
+      marker.arrowGroup.rotation.y = marker.age * 1.4;
     }
 
     // Update snapping piece animations
@@ -3006,8 +3054,9 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       selectedPieceId: this.selectedPieceId,
       bestTimeSeconds: this.getBestTimeFor(this.config.theme, this.config.pieceCount),
       isNewBest: this.isNewBest,
-      activeLandmark: this.activeLandmarkName,
-      landmarkMarkerVisible: this.landmarkMarkerGroup.visible,
+      activeLandmark: this.activeLandmarkMarkers[0]?.landmark.name ?? null,
+      activeLandmarks: this.activeLandmarkMarkers.map((m) => m.landmark.name),
+      landmarkMarkerVisible: this.activeLandmarkMarkers.length > 0,
       puzzleSeed: this.currentPuzzleSeed,
       previewLinesVisible: Boolean(this.previewLines?.visible),
       hasSavedProgress: this.savedProgress !== null,
@@ -3107,19 +3156,11 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.refMeridian90Mat.dispose();
     this.refEclipticMat.dispose();
 
-    const disposedMats = new Set<THREE.Material>();
-    this.landmarkArrowGroup.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        obj.geometry.dispose();
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const mat of mats) {
-          if (mat instanceof THREE.Material && !disposedMats.has(mat)) {
-            disposedMats.add(mat);
-            mat.dispose();
-          }
-        }
-      }
-    });
+    this.clearLandmarkMarkers();
+    this.landmarkArrowGeo.dispose();
+    for (const mat of this.landmarkArrowMaterials) {
+      mat.dispose();
+    }
     for (const tex of this.textureCache.values()) {
       tex.albedoTexture.dispose();
       tex.coreLowTexture.dispose();

@@ -21,6 +21,7 @@ import {
   type Language,
   type MenuFeatureTip,
 } from './i18n';
+import type { GlobeLandmark } from './landmarks';
 import { getLocalizedLandmark } from './landmarksEn';
 import {
   SUBDIVISION_METHODS,
@@ -102,7 +103,9 @@ export class GameUI {
   private hintToggleStateEl: HTMLElement;
   private langButtons: NodeListOf<HTMLButtonElement>;
   private hudLangBtn: HTMLButtonElement;
+  private hudLangCodeEl: HTMLElement | null;
 
+  private hudStatsEl: HTMLElement | null;
   private hudProgressBar: HTMLElement;
   private hudTimerWrap: HTMLElement;
   private hudTimerText: HTMLElement;
@@ -147,6 +150,13 @@ export class GameUI {
   private toastEl: HTMLElement;
   private toastTitleEl: HTMLElement;
   private toastBodyEl: HTMLElement;
+  private landmarkToastListEl: HTMLElement;
+  private activeLandmarkToasts: Array<{
+    landmark: GlobeLandmark;
+    el: HTMLElement;
+    titleEl: HTMLElement;
+    bodyEl: HTMLElement;
+  }> = [];
 
   private trayGrid: HTMLElement;
   private trayProgressEl: HTMLElement;
@@ -208,7 +218,9 @@ export class GameUI {
     this.hintToggleStateEl = this.hintToggleBtn.querySelector('.option-toggle-state')!;
     this.langButtons = document.querySelectorAll<HTMLButtonElement>('[data-lang-btn]');
     this.hudLangBtn = document.getElementById('btn-hud-lang') as HTMLButtonElement;
+    this.hudLangCodeEl = document.getElementById('hud-lang-code');
 
+    this.hudStatsEl = document.querySelector<HTMLElement>('.hud-stats');
     this.hudProgressBar = document.getElementById('hud-progress-fill')!;
     this.hudTimerWrap = document.getElementById('hud-timer-wrap')!;
     this.hudTimerText = document.getElementById('hud-timer-text')!;
@@ -252,6 +264,7 @@ export class GameUI {
     this.toastEl = document.getElementById('hud-toast')!;
     this.toastTitleEl = document.getElementById('hud-toast-title')!;
     this.toastBodyEl = document.getElementById('hud-toast-body')!;
+    this.landmarkToastListEl = document.getElementById('hud-landmark-toasts')!;
 
     this.trayGrid = document.getElementById('tray-grid')!;
     this.trayProgressEl = document.getElementById('tray-progress')!;
@@ -317,12 +330,15 @@ export class GameUI {
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
 
-    // HUD compact flag toggle
+    // HUD compact flag toggle (2-line centered: flag + language code)
     this.hudLangBtn.title = s.langToggleTitle;
     this.hudLangBtn.setAttribute('aria-label', s.langToggleAria);
     this.hudLangBtn.querySelectorAll<HTMLElement>('[data-lang-flag]').forEach((el) => {
       el.classList.toggle('active', el.dataset.langFlag === lang);
     });
+    if (this.hudLangCodeEl) {
+      this.hudLangCodeEl.textContent = lang.toUpperCase();
+    }
 
     // Title screen static texts
     const setText = (id: string, text: string) => {
@@ -504,14 +520,12 @@ export class GameUI {
       }
     }
 
-    // Re-localize currently visible landmark toast if open
-    if (this.toastEl.classList.contains('is-landmark') && this.toastEl.classList.contains('visible')) {
-      const activeLm = this.game.getActiveLandmark();
-      if (activeLm) {
-        const loc = getLocalizedLandmark(activeLm, lang);
-        this.toastTitleEl.textContent = `📍 ${loc.name}`;
-        this.toastBodyEl.textContent = loc.desc;
-      }
+    // Re-localize all currently visible landmark toasts if open
+    for (const item of this.activeLandmarkToasts) {
+      const loc = getLocalizedLandmark(item.landmark, lang);
+      item.titleEl.textContent = `📍 ${loc.name}`;
+      item.bodyEl.textContent = loc.desc;
+      item.el.title = s.hudToastCloseTitle;
     }
 
     this.updateAudioButtons();
@@ -1420,7 +1434,8 @@ export class GameUI {
     // Language toggle buttons (title screen & pause modal)
     this.langButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
-        const nextLang: Language = btn.dataset.langBtn === 'en' ? 'en' : 'ja';
+        const raw = btn.dataset.langBtn;
+        const nextLang: Language = raw === 'en' ? 'en' : raw === 'fr' ? 'fr' : 'ja';
         this.game.sound.playUi();
         setLanguage(nextLang);
       });
@@ -1907,10 +1922,12 @@ export class GameUI {
       this.showToast(msg);
     });
 
+    this.game.on('landmarkToasts', (landmarks) => {
+      this.showLandmarkToasts(landmarks);
+    });
+
     this.game.on('dismissLandmarkToast', () => {
-      if (this.toastEl.classList.contains('is-landmark') && this.toastEl.classList.contains('visible')) {
-        this.dismissToast();
-      }
+      this.clearLandmarkToasts();
     });
   }
 
@@ -2033,8 +2050,12 @@ export class GameUI {
     const pct = snap.totalPieces > 0 ? (snap.placedCount / snap.totalPieces) * 100 : 0;
     this.hudProgressBar.style.width = `${pct.toFixed(1)}%`;
 
-    this.hudTimerWrap.classList.toggle('hidden', snap.mode !== 'timeattack');
-    if (snap.mode === 'timeattack') {
+    const showTimer = snap.mode === 'timeattack';
+    this.hudTimerWrap.classList.toggle('hidden', !showTimer);
+    if (this.hudStatsEl) {
+      this.hudStatsEl.classList.toggle('hidden', !showTimer);
+    }
+    if (showTimer) {
       this.hudTimerText.textContent = formatTime(snap.elapsedSeconds);
     }
 
@@ -2238,7 +2259,7 @@ export class GameUI {
       const themeDisplay =
         snap.variation === 'standard'
           ? themeText.label
-          : lang === 'en'
+          : lang !== 'ja'
             ? `${themeText.label} (${variText.label})`
             : `${themeText.label}（${variText.label}）`;
       const rows: Array<[string, string]> = [
@@ -2329,16 +2350,81 @@ export class GameUI {
     this.trayGrid.scrollTop = prevScrollTop;
   }
 
+  private showLandmarkToasts(landmarks: GlobeLandmark[]): void {
+    this.clearLandmarkToasts();
+    if (landmarks.length === 0) return;
+
+    const lang = this.currentLang;
+    const closeTitle = t(lang).hudToastCloseTitle;
+    this.landmarkToastListEl.classList.toggle('is-multi', landmarks.length > 1);
+
+    const frag = document.createDocumentFragment();
+    for (const landmark of landmarks) {
+      const loc = getLocalizedLandmark(landmark, lang);
+
+      const el = document.createElement('div');
+      el.className = 'hud-toast is-landmark visible';
+      el.setAttribute('role', 'status');
+      el.dataset.landmarkName = landmark.name;
+      el.title = closeTitle;
+
+      const closeEl = document.createElement('span');
+      closeEl.className = 'hud-toast-close';
+      closeEl.setAttribute('aria-hidden', 'true');
+      closeEl.textContent = '×';
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'hud-toast-title';
+      titleEl.textContent = `📍 ${loc.name}`;
+
+      const bodyEl = document.createElement('div');
+      bodyEl.className = 'hud-toast-body';
+      bodyEl.textContent = loc.desc;
+
+      el.appendChild(closeEl);
+      el.appendChild(titleEl);
+      el.appendChild(bodyEl);
+
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.game.sound.playUi();
+        this.dismissSingleLandmarkToast(landmark.name);
+      });
+
+      this.activeLandmarkToasts.push({ landmark, el, titleEl, bodyEl });
+      frag.appendChild(el);
+    }
+
+    this.landmarkToastListEl.appendChild(frag);
+    this.landmarkToastListEl.parentElement?.scrollTo({ top: 0 });
+  }
+
+  private dismissSingleLandmarkToast(landmarkName: string): void {
+    const idx = this.activeLandmarkToasts.findIndex((item) => item.landmark.name === landmarkName);
+    if (idx === -1) return;
+    const [removed] = this.activeLandmarkToasts.splice(idx, 1);
+    removed.el.remove();
+    this.landmarkToastListEl.classList.toggle('is-multi', this.activeLandmarkToasts.length > 1);
+    this.game.dismissLandmarkMarker(landmarkName);
+  }
+
+  private clearLandmarkToasts(): void {
+    if (this.activeLandmarkToasts.length === 0 && this.landmarkToastListEl.childElementCount === 0) {
+      return;
+    }
+    this.activeLandmarkToasts.length = 0;
+    this.landmarkToastListEl.replaceChildren();
+    this.landmarkToastListEl.classList.remove('is-multi');
+  }
+
   private showToast(payload: string | ToastPayload): void {
     const normalized: ToastPayload =
       typeof payload === 'string' ? { body: payload, kind: 'info' } : payload;
-    const isLandmark = normalized.kind === 'landmark';
 
-    if (!isLandmark) {
-      this.game.clearLandmarkMarker();
-    }
-
-    this.toastEl.classList.toggle('is-landmark', isLandmark);
+    this.toastEl.classList.remove('is-landmark');
     if (normalized.title) {
       this.toastTitleEl.textContent = normalized.title;
       this.toastTitleEl.classList.remove('hidden');
@@ -2349,11 +2435,13 @@ export class GameUI {
     this.toastBodyEl.textContent = normalized.body;
     this.toastEl.classList.add('visible');
 
-    if (this.toastTimeout !== null) window.clearTimeout(this.toastTimeout);
-    const durationMs = isLandmark ? 60_000 : 3200;
+    if (this.toastTimeout !== null) {
+      window.clearTimeout(this.toastTimeout);
+      this.toastTimeout = null;
+    }
     this.toastTimeout = window.setTimeout(() => {
       this.dismissToast();
-    }, durationMs);
+    }, 3200);
   }
 
   private dismissToast(): void {
@@ -2362,7 +2450,6 @@ export class GameUI {
       this.toastTimeout = null;
     }
     this.toastEl.classList.remove('visible');
-    this.game.clearLandmarkMarker();
   }
 
   private pickNextTitleTipIndex(): number {

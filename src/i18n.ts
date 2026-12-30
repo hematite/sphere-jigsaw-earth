@@ -9,14 +9,15 @@ import type {
   TrayFilter,
 } from './types';
 
-export type Language = 'ja' | 'en';
+export type Language = 'ja' | 'en' | 'fr';
 
+const LANGUAGE_ORDER: readonly Language[] = ['ja', 'en', 'fr'];
 const LANG_STORAGE_KEY = 'spherical_jigsaw_earth_lang';
 
 function readStoredLanguage(): Language {
   try {
     const raw = window.localStorage.getItem(LANG_STORAGE_KEY);
-    if (raw === 'en' || raw === 'ja') return raw;
+    if (raw === 'en' || raw === 'fr' || raw === 'ja') return raw;
   } catch {
     // Ignore restricted storage environments
   }
@@ -39,7 +40,7 @@ export function getLanguage(): Language {
 }
 
 export function setLanguage(lang: Language): Language {
-  if (lang !== 'ja' && lang !== 'en') return currentLanguage;
+  if (lang !== 'ja' && lang !== 'en' && lang !== 'fr') return currentLanguage;
   if (currentLanguage === lang) return currentLanguage;
   currentLanguage = lang;
   writeStoredLanguage(lang);
@@ -51,7 +52,8 @@ export function setLanguage(lang: Language): Language {
 }
 
 export function toggleLanguage(): Language {
-  return setLanguage(currentLanguage === 'ja' ? 'en' : 'ja');
+  const idx = LANGUAGE_ORDER.indexOf(currentLanguage);
+  return setLanguage(LANGUAGE_ORDER[(idx + 1) % LANGUAGE_ORDER.length]);
 }
 
 export function onLanguageChange(cb: (lang: Language) => void): () => void {
@@ -64,7 +66,12 @@ export function onLanguageChange(cb: (lang: Language) => void): () => void {
 export function applyDocumentLanguage(lang: Language = currentLanguage): void {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = lang;
-  document.title = lang === 'en' ? 'Spherical Jigsaw Puzzle' : '球面ジグソーパズル';
+  document.title =
+    lang === 'en'
+      ? 'Spherical Jigsaw Puzzle'
+      : lang === 'fr'
+        ? 'Puzzle Sphérique'
+        : '球面ジグソーパズル';
 }
 
 export interface MenuFeatureTip {
@@ -274,6 +281,105 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
       body: 'Most maps, texts, and translations were created as-is by Pillowfort and Gemini; accuracy is not guaranteed.',
     },
   ],
+  fr: [
+    {
+      badge: 'Thème Terre',
+      title: 'Variante Terre de nuit',
+      body: 'Reconstituez la Terre nocturne en vous guidant grâce aux lueurs dorées des villes à travers les continents.',
+    },
+    {
+      badge: 'Thème Terre',
+      title: 'Styles Carte ancienne & Atlas',
+      body: 'Suivez les grandes traversées historiques tracées à l’encre noire sur parchemin, ou explorez les courants marins illustrés de l’Atlas.',
+    },
+    {
+      badge: 'Thème Terre',
+      title: 'Circulation thermohaline',
+      body: 'Suivez le grand tapis roulant océanique — courants chauds corail en surface et flux froids cyan en profondeur — sur des continents gris.',
+    },
+    {
+      badge: 'Thème Lune',
+      title: 'Lune terraformée façon Terre',
+      body: 'Au-delà des cratères classiques, explorez une Lune terraformée aux mers bleues, côtes turquoise et hauts plateaux verdoyants.',
+    },
+    {
+      badge: 'Thème Mars',
+      title: 'Mars bleue terraformée & Relief',
+      body: 'Passez des canyons rouges classiques à une Mars bleue terraformée ou à une carte d’altitude inspirée des données MOLA.',
+    },
+    {
+      badge: 'Thème Voûte céleste',
+      title: 'Constellations & Ciel réel',
+      body: 'Assemblez le ciel avec les lignes de constellations, ou relevez le défi du Ciel réel aux magnitudes et couleurs stellaires fidèles.',
+    },
+    {
+      badge: 'Thème Animaux',
+      title: 'Puzzles d’animaux tout ronds',
+      body: 'Trois sphères adorables : Canard en plastique, Panda et Chat tricolore ! Repérez yeux, oreilles, clochette et motifs.',
+    },
+    {
+      badge: 'Subdivision',
+      title: 'Tétraèdre (12–432 pcs)',
+      body: 'Basé sur le plus simple solide de Platon : de 12 pièces détente jusqu’à 432 pièces à symétrie sphérique d’ordre 3.',
+    },
+    {
+      badge: 'Subdivision',
+      title: 'Triacontaèdre rhombique (30–750 pcs)',
+      body: '30 losanges d’or pavant la sphère pour des puzzles équilibrés de 30, 120, 270, 480 et 750 pièces.',
+    },
+    {
+      badge: 'Subdivision',
+      title: 'Octaèdre & Cube (polyèdres duaux)',
+      body: 'L’octaèdre et le cube sont duaux et produisent le même maillage à nombre de pièces égal. Touchez l’icône « i » pour en savoir plus !',
+    },
+    {
+      badge: 'Subdivision',
+      title: 'Découpage Fullerène C60',
+      body: 'Une topologie ballon de football à pentagones et hexagones offrant des puzzles originaux de 180 et 720 pièces.',
+    },
+    {
+      badge: 'Subdivision',
+      title: 'Icosaèdre (jusqu’à 960 pcs)',
+      body: 'Subdivision quasi uniforme à 20 faces, allant de 60 pièces jusqu’à un défi minutieux de 960 pièces.',
+    },
+    {
+      badge: 'Modes de jeu',
+      title: 'Détente vs Contre-la-montre',
+      body: 'Assemblez à votre rythme en mode Détente, ou battez vos propres records en mode Contre-la-montre.',
+    },
+    {
+      badge: 'Aides',
+      title: 'Indices lumineux & Voir réponse',
+      body: 'Avec Indice ON, la pièce brille près de sa cible. Utilisez « Voir réponse » pour orienter la caméra vers l’emplacement exact.',
+    },
+    {
+      badge: 'Astuces',
+      title: 'Rotation libre ou Polaire',
+      body: 'Basculez entre Rotation libre (par-dessus les pôles) et Polaire (Nord toujours en haut) depuis la barre ou le menu.',
+    },
+    {
+      badge: 'Affichage',
+      title: 'Curseurs du fond de globe',
+      body: 'Ouvrez « Régler » en bas à droite en partie pour ajuster en temps réel le contraste, le flou et la saturation du globe.',
+    },
+    {
+      badge: 'Audio',
+      title: '11 musiques BGM & Volume',
+      body: 'Choisissez parmi 11 pistes — Café, Jazz, Cosmos, Nature, Actu et Météo — et réglez le volume à tout moment.',
+    },
+    {
+      badge: 'À propos',
+      title: 'Création & Lien du jeu',
+      body: 'Ce jeu a été créé sur Pillowfort. Accédez à la page du jeu ici :',
+      linkUrl: 'https://labs.google.com/pillowfort/game/94b00933-5276-44d6-86c4-ed7019abe6a0',
+      linkLabel: 'https://labs.google.com/pillowfort/game/94b00933-5276-44d6-86c4-ed7019abe6a0',
+    },
+    {
+      badge: 'Avertissement',
+      title: 'Cartes, textes & traductions',
+      body: 'La plupart des cartes, textes et traductions ont été générés tels quels par Pillowfort et Gemini ; leur exactitude n’est pas garantie.',
+    },
+  ],
 };
 
 export const BGM_TRACK_LABELS: Record<Language, Record<BgmTrackId, { label: string; shortLabel: string }>> = {
@@ -302,6 +408,19 @@ export const BGM_TRACK_LABELS: Record<Language, Record<BgmTrackId, { label: stri
     nature3: { label: 'Nature 3: Woodland Birds', shortLabel: 'Nature 3' },
     news: { label: 'News Fusion', shortLabel: 'News' },
     weather: { label: 'Weather Light Fusion', shortLabel: 'Weather' },
+  },
+  fr: {
+    cafe: { label: 'Café Bossa Nova', shortLabel: 'Café' },
+    jazz: { label: 'Jazz Doux', shortLabel: 'Jazz' },
+    cosmos: { label: 'Ambiance Étoilée', shortLabel: 'Cosmos' },
+    cosmos2: { label: 'Cosmos 2 : Orbite Calme', shortLabel: 'Cosmos 2' },
+    cosmos3: { label: 'Cosmos 3 : Cristal Stellaire', shortLabel: 'Cosmos 3' },
+    cosmos4: { label: 'Cosmos 4 : Dérive Nébuleuse', shortLabel: 'Cosmos 4' },
+    nature1: { label: 'Nature 1 : Ruisseau Forestier', shortLabel: 'Nature 1' },
+    nature2: { label: 'Nature 2 : Torrent de Canyon', shortLabel: 'Nature 2' },
+    nature3: { label: 'Nature 3 : Chants d’Oiseaux', shortLabel: 'Nature 3' },
+    news: { label: 'Actu Fusion', shortLabel: 'Actu' },
+    weather: { label: 'Météo Light Fusion', shortLabel: 'Météo' },
   },
 };
 
@@ -377,6 +496,38 @@ export const THEME_TEXTS: Record<Language, Record<GlobeTheme, ThemeTextMeta>> = 
       badgeLabels: { land: 'Mark', ocean: 'Body', polar: 'Pol' },
     },
   },
+  fr: {
+    earth: {
+      label: 'Terre',
+      subtitle: 'Terres & Mers',
+      filterLabels: { all: 'Tout', land: 'Terre', ocean: 'Mer', polar: 'Pôles' },
+      badgeLabels: { land: 'Terre', ocean: 'Mer', polar: 'Pôle' },
+    },
+    moon: {
+      label: 'Lune',
+      subtitle: 'Cratères',
+      filterLabels: { all: 'Tout', land: 'Monts', ocean: 'Mers', polar: 'Pôles' },
+      badgeLabels: { land: 'Mont', ocean: 'Mer', polar: 'Pôle' },
+    },
+    mars: {
+      label: 'Mars',
+      subtitle: 'Canyons',
+      filterLabels: { all: 'Tout', land: 'Monts', ocean: 'Sombre', polar: 'Calottes' },
+      badgeLabels: { land: 'Mont', ocean: 'Somb', polar: 'Pôle' },
+    },
+    celestial: {
+      label: 'Céleste',
+      subtitle: 'Carte du ciel',
+      filterLabels: { all: 'Tout', land: 'Nébuleuse', ocean: 'Espace', polar: 'Pôles' },
+      badgeLabels: { land: 'Étoile', ocean: 'Ciel', polar: 'Pôle' },
+    },
+    animal: {
+      label: 'Animaux',
+      subtitle: 'Amis ronds',
+      filterLabels: { all: 'Tout', land: 'Motif', ocean: 'Fond', polar: 'Pôles' },
+      badgeLabels: { land: 'Motif', ocean: 'Corps', polar: 'Pôle' },
+    },
+  },
 };
 
 export interface VariationTextMeta {
@@ -390,6 +541,8 @@ const TERRAFORM_FILTERS_JA: Record<TrayFilter, string> = { all: 'すべて', lan
 const TERRAFORM_BADGES_JA: Record<PieceCategory, string> = { land: '陸', ocean: '海', polar: '極' };
 const TERRAFORM_FILTERS_EN: Record<TrayFilter, string> = { all: 'All', land: 'Land', ocean: 'Sea', polar: 'Caps' };
 const TERRAFORM_BADGES_EN: Record<PieceCategory, string> = { land: 'Land', ocean: 'Sea', polar: 'Pol' };
+const TERRAFORM_FILTERS_FR: Record<TrayFilter, string> = { all: 'Tout', land: 'Terre', ocean: 'Mer', polar: 'Calottes' };
+const TERRAFORM_BADGES_FR: Record<PieceCategory, string> = { land: 'Terre', ocean: 'Mer', polar: 'Pôle' };
 
 export const VARIATION_TEXTS: Record<
   Language,
@@ -473,6 +626,45 @@ export const VARIATION_TEXTS: Record<
       calico: { label: 'Calico Cat', subtitle: 'Bell & Spots' },
     },
   },
+  fr: {
+    earth: {
+      standard: { label: 'Standard', subtitle: 'Satellite' },
+      night: { label: 'Terre de nuit', subtitle: 'Lumières urbaines' },
+      antique: { label: 'Ancienne', subtitle: 'Routes historiques' },
+      atlas: { label: 'Atlas', subtitle: 'Courants marins' },
+      thermohaline: { label: 'Thermohaline', subtitle: 'Courants profonds' },
+      iceage: { label: 'Âge glaciaire', subtitle: 'Dernier glaciaire' },
+      icefree: { label: 'Sans glace', subtitle: 'Mer +65 m · Sans pôles' },
+    },
+    moon: {
+      standard: { label: 'Standard', subtitle: 'Cratères' },
+      terraformed: {
+        label: 'Terraformée',
+        subtitle: 'Style terrestre',
+        filterLabels: TERRAFORM_FILTERS_FR,
+        badgeLabels: TERRAFORM_BADGES_FR,
+      },
+    },
+    mars: {
+      standard: { label: 'Standard', subtitle: 'Planète rouge' },
+      terraformed: {
+        label: 'Terraformée',
+        subtitle: 'Mars bleue',
+        filterLabels: TERRAFORM_FILTERS_FR,
+        badgeLabels: TERRAFORM_BADGES_FR,
+      },
+      elevation: { label: 'Relief', subtitle: 'Style MOLA' },
+    },
+    celestial: {
+      standard: { label: 'Constellations', subtitle: 'Lignes stellaires' },
+      starfield: { label: 'Ciel réel', subtitle: 'Couleurs vraies' },
+    },
+    animal: {
+      duck: { label: 'Canard', subtitle: 'Éclaboussures' },
+      panda: { label: 'Panda', subtitle: 'Bambou' },
+      calico: { label: 'Chat tricolore', subtitle: 'Clochette & taches' },
+    },
+  },
 };
 
 export interface SubdivisionTextMeta {
@@ -496,6 +688,14 @@ export const SUBDIVISION_TEXTS: Record<Language, Record<SubdivisionMethod, Subdi
     triacontahedron: { label: 'Rhombic 30', subtitle: '30 Rhombi' },
     icosahedron: { label: 'Icosahedron', subtitle: '20 Faces × 3' },
     fullerene: { label: 'C60 Fullerene', subtitle: 'Pent + Hex' },
+  },
+  fr: {
+    octahedron: { label: 'Octaèdre', subtitle: '8 faces × 3' },
+    cube: { label: 'Cube', subtitle: 'Grille 6 faces' },
+    tetrahedron: { label: 'Tétraèdre', subtitle: '4 faces × 3' },
+    triacontahedron: { label: 'Rhombique 30', subtitle: '30 losanges' },
+    icosahedron: { label: 'Icosaèdre', subtitle: '20 faces × 3' },
+    fullerene: { label: 'Fullerène C60', subtitle: 'Pent + Hex' },
   },
 };
 
@@ -522,17 +722,33 @@ export function getPerFaceSplitLabel(
     const mult = Math.max(1, Math.round(count / 180));
     const pent = 5 * mult;
     const hex = 6 * mult;
-    return lang === 'en' ? `${pent}/pent · ${hex}/hex` : `五角${pent}・六角${hex}分割`;
+    return lang === 'ja' ? `五角${pent}・六角${hex}分割` : `${pent}/pent · ${hex}/hex`;
   }
   const faces = POLYHEDRON_FACE_COUNTS[method] ?? 8;
   const perFace = Math.max(1, Math.round(count / faces));
-  return lang === 'en' ? `${perFace} / face` : `各面 ${perFace}分割`;
+  return lang === 'ja' ? `各面 ${perFace}分割` : `${perFace} / face`;
 }
 
 export function getLocalizedSubdivisionDualInfo(
   method: SubdivisionMethod,
   lang: Language = currentLanguage,
 ): string | null {
+  if (lang === 'fr') {
+    switch (method) {
+      case 'octahedron':
+        return 'Polyèdre dual : Cube. Géométriquement identique au Cube dans ce jeu pour tous les nombres de pièces communs (24–864 pcs) — diviser chaque face de l’octaèdre en 3 quadrilatères produit exactement le même maillage sphérique de 24 quadrilatères qu’un découpage 2×2 par face du cube.';
+      case 'cube':
+        return 'Polyèdre dual : Octaèdre. Géométriquement identique à l’Octaèdre dans ce jeu pour tous les nombres de pièces communs (24–864 pcs) — un découpage 2×2 par face du cube produit exactement le même maillage sphérique de 24 quadrilatères que la division de chaque face de l’octaèdre en 3 quadrilatères.';
+      case 'tetrahedron':
+        return 'Polyèdre dual : Tétraèdre (auto-dual). Avec 4 sommets et 4 faces, échanger faces et sommets redonne un tétraèdre régulier — le seul solide de Platon auto-dual.';
+      case 'triacontahedron':
+        return 'Polyèdre dual : Icosidodécaèdre (solide d’Archimède). Solide de Catalan composé de 30 losanges d’or — relier les centres de ses faces forme l’icosidodécaèdre à 20 triangles et 12 pentagones.';
+      case 'icosahedron':
+        return 'Polyèdre dual : Dodécaèdre régulier. Diviser chaque face de l’icosaèdre en 3 quadrilatères (60 au total) produit exactement le même maillage sphérique que diviser chacun des 12 pentagones du dodécaèdre en 5 quadrilatères.';
+      case 'fullerene':
+        return 'Polyèdre dual : Pentakidodécaèdre (dual de l’icosaèdre tronqué). Cette forme de ballon de football compte 12 pentagones et 20 hexagones ; son dual est un solide de Catalan à 60 triangles isocèles.';
+    }
+  }
   if (lang === 'en') {
     switch (method) {
       case 'octahedron':
@@ -602,6 +818,14 @@ const SUBDIVISION_DUAL_FIGURE_LABELS: Record<
     icosahedron: { left: 'Icosahedron', right: 'Dodecahedron' },
     fullerene: { left: 'C60 Fullerene', right: 'Pentakis Dodecahedron' },
   },
+  fr: {
+    octahedron: { left: 'Octaèdre', right: 'Cube' },
+    cube: { left: 'Cube', right: 'Octaèdre' },
+    tetrahedron: { left: 'Tétraèdre', right: 'Tétraèdre (Auto-dual)' },
+    triacontahedron: { left: 'Rhombique 30', right: 'Icosidodécaèdre' },
+    icosahedron: { left: 'Icosaèdre', right: 'Dodécaèdre' },
+    fullerene: { left: 'Fullerène C60', right: 'Pentakidodécaèdre' },
+  },
 };
 
 export function getLocalizedSubdivisionDualFigure(
@@ -625,6 +849,13 @@ export function getLocalizedSubdivisionEquivalenceInfo(
   if (method !== 'octahedron' && method !== 'cube') return null;
   const k = Math.round(Math.sqrt(count / 24));
   if (24 * k * k !== count) return null;
+
+  if (lang === 'fr') {
+    if (method === 'octahedron') {
+      return `Géométriquement identique au Cube ${count} pcs (${4 * k * k} / face). L’octaèdre et le cube étant des polyèdres duaux, diviser chaque face de l’octaèdre en 3 quadrilatères (24 au total) produit exactement le même maillage sphérique qu’un découpage 2×2 par face du cube.`;
+    }
+    return `Géométriquement identique à l’Octaèdre ${count} pcs (${3 * k * k} / face). Le cube et l’octaèdre étant des polyèdres duaux, un découpage 2×2 par face du cube produit exactement le même maillage sphérique de 24 quadrilatères que la division de chaque face de l’octaèdre en 3 quadrilatères.`;
+  }
 
   if (lang === 'en') {
     if (method === 'octahedron') {
@@ -894,7 +1125,7 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     completePlayAgain: 'もう一度あそぶ',
     completeChangeSettings: '設定をかえる',
     pauseHeading: 'メニュー',
-    pauseLanguageLabel: '言語 / Language',
+    pauseLanguageLabel: '言語 / Language / Langue',
     pauseRotationLabel: '回転操作モード',
     pauseRotationFree: '自由回転',
     pauseRotationOrbit: '極固定（北が上）',
@@ -921,7 +1152,7 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     toastSeOn: 'SEをオンにしました',
     toastSeOff: 'SEをオフにしました',
     toastFocusHighlight: 'ピースの正解エリアが光っています',
-    langToggleTitle: '言語を切り替え (日本語 / English)',
+    langToggleTitle: '言語を切り替え (日本語 / English / Français)',
     langToggleAria: '言語を切り替え',
     resumeSavedTitle: 'つづきから再開',
     resumeSavedMeta: (themeLabel, variationLabel, placed, total, timeStr) => {
@@ -1017,7 +1248,7 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     completePlayAgain: 'Play Again',
     completeChangeSettings: 'Change Settings',
     pauseHeading: 'Menu',
-    pauseLanguageLabel: 'Language / 言語',
+    pauseLanguageLabel: 'Language / 言語 / Langue',
     pauseRotationLabel: 'Rotation Mode',
     pauseRotationFree: 'Free Rotation',
     pauseRotationOrbit: 'Polar-Locked (North Up)',
@@ -1044,9 +1275,132 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     toastSeOn: 'Sound effects enabled',
     toastSeOff: 'Sound effects disabled',
     toastFocusHighlight: 'Answer spot highlighted on the globe',
-    langToggleTitle: 'Switch Language (日本語 / English)',
+    langToggleTitle: 'Switch Language (日本語 / English / Français)',
     langToggleAria: 'Switch Language',
     resumeSavedTitle: 'Continue Saved Puzzle',
+    resumeSavedMeta: (themeLabel, variationLabel, placed, total, timeStr) => {
+      const pct = total > 0 ? Math.floor((placed / total) * 100) : 0;
+      return `${themeLabel} (${variationLabel}) · ${placed}/${total} (${pct}%) · ${timeStr}`;
+    },
+  },
+  fr: {
+    gameTitle: 'Puzzle Sphérique',
+    gameSubtitle: 'Un puzzle 3D sur sphère découpée en quadrilatères courbes. Emboîtez chaque pièce sur le globe.',
+    sectionTheme: 'Thème',
+    sectionVariation: () => 'Variante',
+    sectionSubdivision: 'Subdivision',
+    sectionPieceCount: () => 'Pièces',
+    pieceCountText: (count) => `${count} pcs`,
+    sectionOptions: 'Options',
+    sectionGameMode: 'Mode de jeu',
+    modeRelax: 'Détente',
+    modeTimeAttack: 'Contre-la-montre',
+    sectionHint: 'Indices',
+    hintOnShort: 'ON',
+    hintOffShort: 'OFF',
+    titleHintOn: 'Indices : ON',
+    titleHintOff: 'Indices : OFF',
+    bestTimePreview: (themeLabel, count, timeStr) => `${themeLabel} ${count} pcs Record : ${timeStr}`,
+    startLoading: 'Préparation du globe...',
+    startReady: 'Commencer',
+    titleTipsAria: 'Fonctionnalités et astuces',
+    tipPinAria: 'Épingler l’astuce',
+    tipPinTitle: 'Épingler',
+    tipUnpinTitle: 'Détacher',
+    tipClickMore: 'Cliquer pour une autre astuce',
+    infoBadgeAria: 'Info polyèdre dual',
+    infoTooltipCloseTitle: 'Toucher pour fermer',
+    infoTooltipCloseText: 'Toucher pour fermer ×',
+    pieceDropdownAria: 'Choisir un nombre de pièces avancé',
+    otherVariationsLabel: 'Autres',
+    otherVariationsSub: (count) => `${count} styles`,
+    otherVariationsDropdownAria: 'Choisir une autre variante de la Terre',
+    otherSubdivisionsLabel: 'Autres',
+    otherSubdivisionsSub: (count) => `${count} méthodes`,
+    otherSubdivisionsDropdownAria: 'Choisir une autre méthode de subdivision',
+    hudProgress: 'Progrès',
+    hudTimer: 'Temps',
+    hudRotationTitle: 'Changer le mode de rotation du globe',
+    hudRotationFree: 'Rotation : Libre',
+    hudRotationOrbit: 'Rotation : Polaire',
+    hudLevelNorth: 'Nord en haut',
+    hudLevelNorthTitle: 'Aligner le pôle Nord vers le haut',
+    hudFocus: 'Voir réponse',
+    hudFocusTitle: 'Orienter la caméra vers l’emplacement exact de la pièce sélectionnée',
+    hudHintOn: 'Indice ON',
+    hudHintOff: 'Indice OFF',
+    hudBgmAria: 'Choisir la musique',
+    hudBgmTitle: 'Choisir la musique',
+    hudBgmOffOption: 'BGM : OFF',
+    hudBgmOptionPrefix: 'BGM : ',
+    hudBgmVolTitle: 'Régler le volume BGM',
+    hudBgmVolAria: 'Volume BGM',
+    hudSeOn: 'SE ON',
+    hudSeOff: 'SE OFF',
+    hudMenu: 'Menu',
+    hudToastCloseTitle: 'Cliquer pour fermer',
+    hudAdjustBtn: '⚙ Régler',
+    hudAdjustTitle: 'Régler le contraste, le flou et la saturation du globe',
+    hudAdjustDialogAria: 'Réglages d’apparence du globe',
+    sliderContrast: 'Contraste',
+    sliderContrastAria: 'Contraste du globe de base',
+    sliderBlur: 'Flou',
+    sliderBlurAria: 'Flou du globe de base',
+    sliderSaturation: 'Saturation',
+    sliderSaturationAria: 'Saturation du globe de base',
+    controlHintFreeCoarse: '1 doigt : rotation libre · 2 doigts : zoom/inclinaison · Glisser une pièce',
+    controlHintFreeFine: 'Glisser/Flèches : tourner · Clic droit/Maj+Glisser ou Q/E : incliner · Molette : zoom',
+    controlHintOrbitCoarse: 'Glisser pour tourner (Nord en haut) · Glisser une pièce sur le globe',
+    controlHintOrbitFine: 'Glisser/Flèches : tourner (Nord en haut) · Molette : zoom · Glisser une pièce',
+    trayAria: 'Plateau de pièces',
+    trayTitle: 'Pièces',
+    trayRemaining: (n) => `Reste ${n}`,
+    trayComplete: 'Terminé !',
+    trayZoom: '🔍 Zoom',
+    trayZoomed: '🔍 Agrandi',
+    trayZoomTitle: 'Agrandir les vignettes de pièces',
+    trayEmpty: 'Aucune pièce correspondante',
+    trayPieceAria: (num) => `Pièce ${num}`,
+    completeHeading: (themeLabel) => `${themeLabel} terminé !`,
+    completeNewBest: 'Nouveau record personnel !',
+    completeStatTheme: 'Thème',
+    completeStatSubdivision: 'Subdivision',
+    completeStatPieces: 'Pièces',
+    completeStatMode: 'Mode',
+    completeStatTime: 'Temps final',
+    completePlayAgain: 'Rejouer',
+    completeChangeSettings: 'Changer les réglages',
+    pauseHeading: 'Menu',
+    pauseLanguageLabel: 'Langue / Language / 言語',
+    pauseRotationLabel: 'Mode de rotation',
+    pauseRotationFree: 'Rotation libre',
+    pauseRotationOrbit: 'Polaire (Nord en haut)',
+    pauseRotationDescFree: 'Tournez librement par-dessus les pôles (Maj/Clic droit, Q/E ou rotation à deux doigts)',
+    pauseRotationDescOrbit: 'Garde le pôle Nord en haut (la rotation verticale s’arrête près des pôles)',
+    pauseLevelNorth: 'Remettre le Nord en haut',
+    pauseHintLabel: 'Indices',
+    pauseUnderlayLabel: 'Apparence du fond de globe',
+    pauseBgmLabel: 'BGM',
+    pauseBgmOffOption: 'OFF (Muet)',
+    pauseBgmVolumeLabel: 'Volume BGM',
+    pauseSeOn: 'Effets sonores (SE) : ON',
+    pauseSeOff: 'Effets sonores (SE) : OFF',
+    pauseResume: 'Reprendre le puzzle',
+    pauseFocus: 'Voir la réponse (orienter la caméra)',
+    pauseRestart: 'Recommencer',
+    pauseBackTitle: 'Retour à l’accueil',
+    toastBgmSelected: (label) => `♪ BGM : ${label}`,
+    toastBgmOff: 'Musique BGM coupée',
+    toastRotationFree: 'Rotation : Libre (rotation libre par-dessus les pôles)',
+    toastRotationOrbit: 'Rotation : Polaire (Nord toujours en haut)',
+    toastHintOn: 'Indices activés',
+    toastHintOff: 'Indices désactivés',
+    toastSeOn: 'Effets sonores activés',
+    toastSeOff: 'Effets sonores désactivés',
+    toastFocusHighlight: 'Zone correcte illuminée sur le globe',
+    langToggleTitle: 'Changer de langue (日本語 / English / Français)',
+    langToggleAria: 'Changer de langue',
+    resumeSavedTitle: 'Reprendre la partie sauvegardée',
     resumeSavedMeta: (themeLabel, variationLabel, placed, total, timeStr) => {
       const pct = total > 0 ? Math.floor((placed / total) * 100) : 0;
       return `${themeLabel} (${variationLabel}) · ${placed}/${total} (${pct}%) · ${timeStr}`;

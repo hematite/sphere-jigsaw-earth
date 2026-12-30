@@ -1,5 +1,7 @@
 import type { Language } from './i18n';
 import type { GlobeLandmark } from './landmarks';
+import { LANDMARK_FR_PART1 } from './landmarksFrPart1';
+import { LANDMARK_FR_PART2 } from './landmarksFrPart2';
 
 export interface LocalizedLandmarkText {
   name: string;
@@ -1138,107 +1140,107 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   // ================= EARTH_THERMOHALINE_LANDMARKS (26) =================
   'グリーンランド海（深層水の沈み込み域）': {
     name: 'Greenland Sea (Deep-Water Downwelling)',
-    desc: 'Off northeastern Greenland at the Arctic rim, where the cooling magenta surface current spirals down into the abyss to launch the deep conveyor.',
+    desc: 'In the deep-blue sea east of gray Greenland, bright white surface lines cool and hairpin into a dark-gray parallel deep ribbon—where chilled, saline Atlantic water sinks as North Atlantic Deep Water (NADW) to drive the AMOC.',
   },
   'ラブラドル海（北大西洋の沈み込み域）': {
     name: 'Labrador Sea (North Atlantic Downwelling)',
-    desc: 'Between southwestern Greenland and Canada, where a violet branch plunges into a blue vortex and merges into the southward deep current.',
+    desc: 'Between gray southwestern Greenland and Canada, a dark-gray parallel deep branch emerges from the deep-blue basin to join the southward trunk; intense winter cooling triggers deep convection that reinforces NADW.',
   },
   'ウェッデル海（南極底層水の沈み込み域）': {
     name: 'Weddell Sea (Antarctic Bottom Water Sink)',
-    desc: 'A broad bay east of the Antarctic Peninsula where an icy cyan vortex forms the densest bottom water on Earth.',
+    desc: 'From the deep-blue bay east of the gray Antarctic Peninsula, a dark-gray parallel deep ribbon extends northeast into the circumpolar belt—brine rejection during sea-ice formation creates ultra-dense Antarctic Bottom Water (AABW).',
   },
   '北太平洋湧昇域（アラスカ湾沖）': {
     name: 'North Pacific Upwelling (Off Gulf of Alaska)',
-    desc: 'South of Alaska in the North Pacific, where the northward blue deep current rises in a glowing ring and warms into the orange surface return.',
+    desc: 'In cool blue-to-cyan water south of gray Alaska, the dark-gray deep ribbon rising from the Date Line turns into a sweeping clockwise bright white surface arc—marking where millennia-old deep water upwells and warms.',
   },
   '北部インド洋湧昇域（アラビア海）': {
     name: 'Northern Indian Ocean Upwelling (Arabian Sea)',
-    desc: 'Between Arabia and India, where the cyan deep branch wells up in a luminous plume and turns back south as a warm orange-red surface stream.',
+    desc: 'Over vivid crimson water between gray Arabia and India, the northward dark-gray deep ribbon makes a tight hairpin U-turn into bright white surface streamlines—cold abyssal water upwells, warms, and returns toward Africa.',
   },
-  'ベンガル湾湧昇域（東部インド洋）': {
-    name: 'Bay of Bengal Upwelling (Eastern Indian Ocean)',
-    desc: 'East of the Indian Peninsula, where a slender blue deep branch rises to the surface and rejoins the warm Indian Ocean flow.',
+  'ベンガル湾・東部インド洋暖水域': {
+    name: 'Bay of Bengal & Eastern Indian Warm Pool',
+    desc: 'A vivid crimson warm sea east of gray India and Sri Lanka with no deep-current bands; heavy monsoon rains and river runoff cap the surface with warm, low-salinity water that suppresses sinking and feeds westward return flows.',
   },
-  '東部赤道太平洋湧昇域（ガラパゴス沖）': {
-    name: 'Eastern Equatorial Pacific Upwelling',
-    desc: 'Right on the equator west of South America, where cold blue deep water rises and launches a westward orange equatorial surface current.',
+  '東部赤道太平洋湧昇域（ペルー沖冷舌）': {
+    name: 'Eastern Equatorial Pacific Cold Tongue',
+    desc: 'Directly west of gray South America on the equator, a cool cyan-blue cold tongue contrasts with the crimson equatorial belt and westward white arrows beside it—trade-wind upwelling lifts cool water that warms as it flows west.',
   },
   'メキシコ湾流（ガルフストリーム）': {
-    name: 'Gulf Stream (Warm Surface Current)',
-    desc: 'A bold crimson-to-orange surface ribbon surging northeast from the Florida Straits along the eastern coast of North America.',
+    name: 'Gulf Stream (Warm Western Boundary)',
+    desc: 'Hugging gray North America’s east coast over vivid crimson water, bright white surface streamlines surge northeast beside and above the southward dark-gray deep ribbon—the warm upper limb carrying tropical heat and salt in the AMOC.',
   },
   '北大西洋海流・ノルウェー海流': {
     name: 'North Atlantic & Norwegian Current',
-    desc: 'Sweeping between Iceland and Britain toward northern Europe, shifting from bright coral red to cool magenta-violet as it loses heat.',
+    desc: 'Between gray Iceland and Britain, bright white surface streamlines sweep northeast as ocean color cools from amber-orange to cyan and deep blue—releasing heat that warms Europe while densifying salty water for polar sinking.',
   },
-  'カリブ海・メキシコ湾ループ海流': {
-    name: 'Caribbean & Gulf of Mexico Loop',
-    desc: 'A vivid red warm ribbon threading past the gray Caribbean islands and making a tight U-turn through the Gulf of Mexico.',
+  'カリブ海・メキシコ湾暖水プール': {
+    name: 'Caribbean & Gulf of Mexico Warm Pool',
+    desc: 'An intense crimson sea enclosed by gray Central America and Caribbean islands, launching the bright white streamlines off Florida—strong tropical sun and evaporation concentrate heat and salinity to power the Gulf Stream.',
   },
   '南大西洋の表層暖流（北西縦断ルート）': {
     name: 'South Atlantic Warm Surface Return',
-    desc: 'A straight diagonal red band slicing northwest from southwestern Africa toward South America, crossing over the blue deep flow.',
+    desc: 'A diagonal orange-red warm corridor with bright white parallel streamlines and northwestward arrows slicing between gray Africa and South America—carrying warm, salty Indian Ocean return water across the equator into the North Atlantic.',
   },
   '喜望峰・アガラス海流': {
     name: 'Cape of Good Hope & Agulhas Current',
-    desc: 'A bright crimson surface current sweeping tightly around Africa’s gray southern tip, carrying warm Indian Ocean water into the Atlantic.',
+    desc: 'Tracing the warm orange-yellow rim tightly around gray Africa’s southern tip, bright white streamlines curve into the South Atlantic—Agulhas leakage injects warm, salty Indian Ocean eddies vital for sustaining the AMOC.',
   },
   'インド洋の表層暖流（マダガスカル沖）': {
-    name: 'Indian Ocean Warm Current (Off Madagascar)',
-    desc: 'A bold red surface band gliding west just south of Madagascar, fed by the warm return stream descending from the Arabian Sea.',
+    name: 'Indian Ocean Warm Return (Off Madagascar)',
+    desc: 'Just southeast of gray Madagascar over vivid crimson water, bright white parallel streamlines sweep southwest beside the northward dark-gray deep trunk—gathering Indonesian Throughflow and Arabian Sea return waters toward Africa.',
   },
   'インドネシア通過流（熱塩の要所）': {
-    name: 'Indonesian Throughflow',
-    desc: 'Warm orange-to-red Pacific currents threading between the gray islands of Southeast Asia and northwestern Australia into the Indian Ocean.',
+    name: 'Indonesian Throughflow (Indo-Pacific Gate)',
+    desc: 'Intense crimson water with westward white arrows threading between gray Indonesia and northwestern Australia—the sole low-latitude gateway transferring vast volumes of warm Pacific water into the Indian Ocean return limb.',
   },
-  '黒潮・北西太平洋の暖流ループ': {
-    name: 'Kuroshio & NW Pacific Warm Loop',
-    desc: 'A sweeping orange surface arc curving northeast past the gray Japanese archipelago toward the North Pacific upwelling zone.',
+  '黒潮・北西太平洋の暖流帯': {
+    name: 'Kuroshio & NW Pacific Warm Belt',
+    desc: 'East of gray Japan, vivid crimson-to-orange water with subtle white curved streamlines pushes northeast against the cool blue subpolar Pacific—exporting tropical heat, though lower Pacific salinity prevents deep-water sinking.',
   },
   '北太平洋の表層暖流（大回り環流）': {
     name: 'North Pacific Surface Gyre Return',
-    desc: 'A wide amber-orange ribbon sweeping south from the Alaskan upwelling off western North America before curving west across the Pacific.',
+    desc: 'Off western North America, a broad bright white 5-line arc sweeps south and southwest across the cyan-to-orange gradient—carrying upwelled North Pacific water into the warming subtropical gyre bound for the western Pacific.',
   },
   '中央太平洋の表層・深層クロス海域': {
-    name: 'Central Pacific Over-Under Crossing',
-    desc: 'In the central Pacific near Hawaii, where the westward orange surface stream crosses cleanly above the northward cyan deep branch.',
+    name: 'Central Pacific Over–Under Crossing',
+    desc: 'Near Hawaii over warm orange-red water, bright white surface lines glide west-southwest above the northward dark-gray deep trunk near the Date Line—highlighting the two-layer vertical conveyor of warm return over cold abyssal flow.',
   },
   '北大西洋深層水（西岸境界流）': {
     name: 'North Atlantic Deep Water (Western Boundary)',
-    desc: 'A deep sapphire ribbon flowing south along the western Atlantic seabed, ducking directly beneath the red Gulf Stream.',
+    desc: 'East of Florida and the Bahamas over crimson-orange water, a bold dark-gray 5-line ribbon with southeastward arrows traces the Deep Western Boundary Current carrying newly sunk NADW southward 2–4 km beneath the Gulf Stream.',
   },
   '大西洋赤道域の立体交差（表層×深層）': {
-    name: 'Equatorial Atlantic Conveyor Crossing',
-    desc: 'Off northeastern Brazil near the equator, where the northwest red surface ribbon passes crisply over the southward blue deep current.',
+    name: 'Equatorial Atlantic Overturning Crossing',
+    desc: 'Off gray northeastern Brazil over warm red-orange water, the northwestward bright white surface band crosses cleanly over the southeastward dark-gray deep band—showcasing warm northward upper flow over cold southward deep return.',
   },
-  '南大西洋深層流・ブラジル沖合流帯': {
-    name: 'South Atlantic Deep Flow & Brazil Confluence',
-    desc: 'Off eastern South America, where the southward blue-cyan deep conveyor runs alongside a warming surface branch rising from Drake Passage.',
+  '南大西洋深層流（ブラジル沖南下ルート）': {
+    name: 'South Atlantic Deep Southward Trunk',
+    desc: 'East of gray southern Brazil across cool blue-cyan water, a crisp vertical dark-gray 5-line ribbon with southward arrows plunges straight toward Antarctica—conveying North Atlantic Deep Water into the Southern Ocean.',
   },
   'ドレーク海峡（南極周回流の狭窄部）': {
-    name: 'Drake Passage (Circumpolar Bottleneck)',
-    desc: 'The narrow gateway between southern South America and the Antarctic Peninsula where the bright cyan Antarctic Circumpolar Current funnels east.',
+    name: 'Drake Passage (Circumpolar Chokepoint)',
+    desc: 'Squeezed between the gray tip of South America and the Antarctic Peninsula in deep-blue polar water, the dark-gray 5-line band shoots east—the narrowest gateway of the wind-driven Antarctic Circumpolar Current (ACC).',
   },
   '南極周回流（大西洋・アフリカ南沖）': {
     name: 'Antarctic Circumpolar Current (South Atlantic)',
-    desc: 'A massive eastward blue ring encircling Antarctica, uniting North Atlantic Deep Water with newly sunk Weddell Sea bottom water.',
+    desc: 'In deep-blue water south of gray Africa, the horizontal eastward dark-gray 5-line band merges Atlantic deep flow with the Weddell Sea branch—acting as the global mixer that blends NADW and AABW for all ocean basins.',
   },
   '南極周回流（インド洋分岐点）': {
     name: 'Antarctic Circumpolar Current (Indian Fork)',
-    desc: 'South of the Indian Ocean, where two blue deep-water branches peel northward from the eastward circumpolar ring toward India.',
+    desc: 'In the deep-blue Southern Ocean southeast of Africa, a dark-gray 5-line branch peels sharply northeast off the eastward circumpolar ring—topography steers cold Circumpolar Deep Water northward into the abyssal Indian Ocean.',
   },
   '南極周回流（オーストラリア・NZ南沖）': {
     name: 'Antarctic Circumpolar Current (Southern Ocean)',
-    desc: 'A luminous cyan band sweeping east below Australia and New Zealand, joined by cold bottom water flowing north from the Ross Sea.',
+    desc: 'South of gray Australia and New Zealand in deep-blue water, the straight eastward dark-gray 5-line band carries blended deep water—augmented by dense Antarctic bottom water—steadily onward into the South Pacific.',
   },
   'インド洋の深層流・表層流クロス海域': {
     name: 'Indian Ocean Deep–Surface Crossing',
-    desc: 'In the central Indian Ocean, where the westward crimson surface conveyor passes squarely above the northward blue deep current.',
+    desc: 'East of gray Madagascar over vivid crimson water, the northward dark-gray deep ribbon passes directly beneath the southwestward bright white surface streamlines—illustrating cold abyssal inflow under warm surface return.',
   },
   '南太平洋の深層北上流（ニュージーランド東沖）': {
     name: 'South Pacific Deep Northward Trunk',
-    desc: 'A long, bright cyan deep-water highway running almost due north along the Date Line east of New Zealand toward the North Pacific.',
+    desc: 'East of gray New Zealand across the blue-to-yellow transition, a bold dark-gray 5-line band with northward arrows climbs toward the Date Line—flowing as a deep western boundary current along the Tonga–Kermadec Trench.',
   },
 
   // ================= EARTH_ANTIQUE2_LANDMARKS (26) =================
@@ -1347,131 +1349,216 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
     desc: 'A distinctive long-dashed triangular loop dipping into the icy Weddell Sea and returning via Elephant Island to the port ring at South Georgia.',
   },
 
-  // ================= EARTH_ICEAGE_LANDMARKS (18) =================
+  // ================= EARTH_ICEAGE_LANDMARKS (28) =================
   'ローレンタイド氷床（北米大陸）': {
     name: 'Laurentide Ice Sheet (North America)',
-    desc: 'The largest ice dome of the Last Glacial Maximum, blanketing Hudson Bay, Canada, and the Great Lakes in kilometers of white ice.',
+    desc: 'A colossal sculpted white dome blanketing Hudson Bay, Canada, and the Great Lakes—3–4 km thick, depressing Earth’s crust and driving much of the Last Glacial Maximum’s ~120 m sea-level drop.',
   },
   'コルディレラ氷床（北米西岸）': {
     name: 'Cordilleran Ice Sheet (Western North America)',
-    desc: 'A massive mountain ice sheet spanning British Columbia and southern Alaska, merging eastward into the Laurentide Ice Sheet.',
+    desc: 'A bright white mountain ice dome spanning British Columbia and southern Alaska; the seam where it met the Laurentide Ice Sheet later opened into the ice-free corridor for early human migration.',
+  },
+  '氷河湖アガシー・ミズーラ予定域（北米氷床南縁）': {
+    name: 'Laurentide Southern Margin (Proglacial Lakes)',
+    desc: 'Across central North America, the crisp white ice edge meets green plains—where meltwater later impounded giant Lakes Agassiz and Missoula, whose outburst floods reshaped the continent and disrupted climate.',
   },
   'ベーリンジア陸橋（シベリア〜アラスカ）': {
     name: 'Beringia Land Bridge (Siberia–Alaska)',
-    desc: 'With sea levels ~120 m lower, the exposed Bering Strait forms a broad ice-free tundra bridge connecting Eurasia and North America.',
+    desc: 'Exposed green-tan tundra bridging Eurasia and North America with thin blue modern coastlines traced inside—an ice-free glacial steppe crossed by Ice Age wildlife and early peoples.',
   },
   'フェノスカンジア氷床（北欧・バルト海）': {
     name: 'Fennoscandian Ice Sheet (Northern Europe)',
-    desc: 'A thick white glacial dome covering Scandinavia, the Baltic basin, and northern Britain across northern Europe.',
+    desc: 'A thick white glacial dome covering Scandinavia, the Baltic basin, and northern Britain; depressed beneath its weight, Scandinavia’s crust is still rebounding upward by millimeters each year.',
   },
   'バレンツ・カラ氷床（北極圏ユーラシア）': {
     name: 'Barents–Kara Ice Sheet (Eurasian Arctic)',
-    desc: 'A vast marine-based ice sheet extending across the shallow Arctic shelves north of Eurasia, fused with the Fennoscandian dome.',
+    desc: 'A vast white marine-based ice sheet extending across Eurasia’s shallow Arctic shelves, damming northward-flowing Siberian rivers and impounding huge ice-dammed lakes inland.',
   },
   'ドッガーランド（北海陸橋・ブリテン諸島）': {
     name: 'Doggerland (North Sea Land Bridge)',
-    desc: 'Exposed by lower glacial sea levels, the dry North Sea and English Channel form a broad plain uniting Britain with mainland Europe.',
+    desc: 'Green exposed plains uniting Britain with mainland Europe, with the modern coastline outlined in thin blue across the dry North Sea—a rich prehistoric lowland later drowned by rising seas.',
   },
   'アルプス氷冠（中央ヨーロッパ）': {
     name: 'Alpine Ice Cap (Central Europe)',
-    desc: 'A bright white mountain ice cap crowning the Alps, standing out clearly amid the cool, dry glacial steppe of central Europe.',
+    desc: 'A crisp white oval ice cap crowning the Alps amid Central Europe’s green highlands—an independent mountain glacial network that carved deep U-shaped valleys and moraines.',
   },
-  'スンダランド（東南アジア大陸棚）': {
-    name: 'Sundaland (Southeast Asian Shelf)',
-    desc: 'Lower sea levels unite the Malay Peninsula, Sumatra, Java, and Borneo into one lush, green equatorial subcontinent.',
+  'アドリア海大平原（イタリア〜バルカン陸化）': {
+    name: 'Exposed Adriatic Plain (Italy–Balkans)',
+    desc: 'The entire northern Adriatic appears as green exposed land east of Italy with thin blue modern coasts inside—an extended Po River plain linking the Italian Peninsula closely to the Balkans.',
   },
-  'サフル大陸（オーストラリア〜ニューギニア）': {
-    name: 'Sahul Continent (Australia–New Guinea)',
-    desc: 'With the Arafura Sea and Torres Strait exposed as dry plains, Australia and New Guinea merge into a single vast southern landmass.',
+  '黒海（淡水湖化・ボスポラス遮断）': {
+    name: 'Black Sea Freshwater Lake',
+    desc: 'Shrunken behind a broad exposed green-tan northwestern shelf and cut off from the Mediterranean at the Bosphorus, the Ice Age Black Sea stood as a vast isolated freshwater lake.',
   },
-  'バス海峡陸橋（タスマニア接続）': {
-    name: 'Bassian Plain (Tasmania Land Bridge)',
-    desc: 'A wide exposed shelf at the southeastern tip of Sahul linking Tasmania directly to mainland Australia.',
-  },
-  '黄海・東シナ海大平原': {
-    name: 'Yellow & East China Sea Plain',
-    desc: 'The shallow seas between China and Korea lie completely exposed, pushing East Asia’s coastline far out into the Pacific.',
-  },
-  '宗谷・間宮陸橋（北海道〜大陸）': {
-    name: 'Sakhalin–Hokkaido Land Bridge',
-    desc: 'Exposed northern straits join Hokkaido and Sakhalin to Siberia, leaving the Sea of Japan nearly enclosed.',
+  '紅海（バブ・エル・マンデブ狭窄）': {
+    name: 'Narrowed Red Sea & Bab el-Mandeb',
+    desc: 'Flanked by exposed tan shelves between Arabia and East Africa, the Red Sea pinches to a hairline southern strait—turning hyper-saline while serving as a key coastal corridor out of Africa.',
   },
   'ペルシャ湾乾燥渓谷（メソポタミア延長）': {
     name: 'Exposed Persian Gulf Valley',
-    desc: 'The entire Persian Gulf is dry land, extending the Tigris–Euphrates river valley between Arabia and the Iranian Plateau.',
+    desc: 'Completely dry tan lowlands between Arabia and Iran traced by thin blue modern coasts, where the Tigris and Euphrates flowed all the way to the Strait of Hormuz.',
+  },
+  'スリランカ陸橋（インド南部大陸棚）': {
+    name: 'India–Sri Lanka Land Bridge',
+    desc: 'At India’s southern tip, exposed green shelf completely fuses Sri Lanka to the mainland across the dry Palk Strait, allowing South Asian flora and fauna to cross freely.',
+  },
+  'スンダランド（東南アジア大陸棚）': {
+    name: 'Sundaland (Southeast Asian Shelf)',
+    desc: 'Exposed green equatorial plains uniting the Malay Peninsula, Sumatra, Java, and Borneo with thin blue modern coasts inside—a vast subcontinent drained by giant paleo-river systems.',
+  },
+  'サフル大陸（オーストラリア〜ニューギニア）': {
+    name: 'Sahul Continent (Australia–New Guinea)',
+    desc: 'Dry green-tan plains across the Arafura Sea and Torres Strait fuse Australia and New Guinea into one southern landmass, still separated from Sundaland by the deep Wallace Line straits.',
+  },
+  'バス海峡陸橋（タスマニア接続）': {
+    name: 'Bassian Plain (Tasmania Land Bridge)',
+    desc: 'A broad exposed green shelf at Sahul’s southeastern corner linking Tasmania directly to mainland Australia before post-glacial sea-level rise isolated the island.',
+  },
+  'ニュージーランド統一陸塊・南アルプス氷河': {
+    name: 'Unified New Zealand & Southern Alps Glaciers',
+    desc: 'In the southwest Pacific, the dry Cook Strait fuses North and South Islands into one green landmass crowned by a bright white glacial spine along the Southern Alps.',
+  },
+  '黄海・東シナ海大平原': {
+    name: 'Yellow & East China Sea Plain',
+    desc: 'Broad green lowlands completely replace the shallow seas between China and Korea, pushing East Asia’s shoreline far past the thin blue modern outline toward the Okinawa Trough.',
+  },
+  '日本列島の陸化・乾いた瀬戸内海': {
+    name: 'Japanese Archipelago & Dry Seto Inland Sea',
+    desc: 'Honshu, Shikoku, and Kyushu merge into a single green landmass as the Seto Inland Sea dries and the Tsushima Strait narrows to a thin blue slit—a key Ice Age migration frontier.',
+  },
+  '宗谷・間宮陸橋（北海道〜大陸）': {
+    name: 'Sakhalin–Hokkaido Land Bridge',
+    desc: 'Exposed green land bridges join Hokkaido and Sakhalin to Siberia, leaving the Sea of Japan nearly enclosed and prone to strong stratification and low-oxygen deep waters.',
+  },
+  '東シベリア・ラプテフ陸棚（北極沿岸の陸化）': {
+    name: 'East Siberian & Laptev Exposed Shelf',
+    desc: 'A vast green-tan shelf juts hundreds of kilometers north of Siberia past the thin blue modern shoreline, linking the New Siberian Islands into the Arctic Mammoth Steppe.',
   },
   'チベット・ヒマラヤ氷河域': {
     name: 'Tibetan & Himalayan Glaciers',
-    desc: 'Expanded high-altitude white ice fields crowning the Himalayas and Tibetan Plateau across arid glacial Central Asia.',
-  },
-  'パタゴニア氷床・大陸棚': {
-    name: 'Patagonian Ice Sheet & Shelf',
-    desc: 'A long white glacial ribbon down the southern Andes paired with a vastly widened Atlantic shelf reaching the Falkland Islands.',
+    desc: 'An elongated bright white glacial belt across high-altitude Central Asia—expanded mountain ice fields linked to glacial cooling and a weakened Asian summer monsoon.',
   },
   'ユーラシア・マンモスステップ': {
     name: 'Eurasian Mammoth Steppe',
-    desc: 'An immense, cold, dry grassland stretching across ice-free Siberia—the signature Ice Age habitat of woolly mammoths.',
+    desc: 'An immense ice-free expanse of green-tan terrain across Siberia—cold, dry, productive grasslands that supported woolly mammoths, steppe bison, and Ice Age hunters.',
+  },
+  'フロリダ・ユカタン大陸棚の拡大': {
+    name: 'Expanded Florida & Yucatán Shelves',
+    desc: 'Broad exposed green shelves double the width of Florida and bulge north of Yucatán past their thin blue modern outlines, shrinking the Gulf of Mexico across dry carbonate banks.',
+  },
+  'グランドバンクスと北米大西洋陸棚': {
+    name: 'Exposed Grand Banks & Atlantic Shelf',
+    desc: 'Southeast of the white Laurentide Ice Sheet off Newfoundland, a wide green exposed shelf extends far into the North Atlantic—turning today’s prime fishing banks into coastal tundra.',
+  },
+  'パタゴニア氷床・フォークランド大陸棚': {
+    name: 'Patagonian Ice Sheet & Falkland Shelf',
+    desc: 'A slender white glacial ribbon down the southern Andes paired with a vastly widened tan-green Atlantic shelf reaching toward the Falkland Islands—the Southern Hemisphere’s largest mid-latitude ice sheet.',
   },
   'グリーンランド氷床・北大西洋海氷帯': {
     name: 'Greenland Ice Sheet & North Atlantic Sea Ice',
-    desc: 'A thickened Greenland Ice Sheet flanked by a wide fractured fringe of cold glacial sea ice across the North Atlantic.',
+    desc: 'A thickened white Greenland Ice Sheet bordered by wispy white pack ice across the dark-blue North Atlantic—reflecting sunlight and amplifying glacial cooling.',
   },
-  '拡大した南極氷床・海氷縁': {
-    name: 'Expanded Antarctic Ice Sheet & Sea Ice',
-    desc: 'An enlarged Antarctic Ice Sheet reaching the continental shelf edge, encircled by a broad ring of Southern Ocean pack ice.',
+  '拡大した南極氷床・南極海氷リング': {
+    name: 'Expanded Antarctic Ice Sheet & Sea Ice Ring',
+    desc: 'An enlarged bright white Antarctic Ice Sheet extending to the shelf edge, ringed completely by fractured white Southern Ocean sea ice that locked up massive global water volume.',
   },
-  // ================= EARTH_ICEFREE_LANDMARKS (13) =================
+
+  // ================= EARTH_ICEFREE_LANDMARKS (24) =================
   '氷解したグリーンランド内海': {
     name: 'Ice-Free Greenland & Central Sea',
-    desc: 'With its ice sheet completely melted, Greenland reveals green coastal highlands surrounding a vast central inland sea in its depressed bedrock basin.',
+    desc: 'Stripped of white ice, Greenland exposes green-brown coastal highlands encircling a vivid blue oval inland sea—seawater flooding the bedrock basin depressed below sea level by former ice weight.',
   },
   '緑と岩肌の東南極大陸': {
     name: 'Green & Rocky East Antarctica',
-    desc: 'Freed from kilometers of glacial ice, East Antarctica emerges as a rugged continent of mossy coastal plains and exposed mountain ranges.',
+    desc: 'With Earth’s largest ice sheet gone, East Antarctica reveals mossy green coastal plains and rocky ranges—melting this ice sheet alone accounts for over 50 m of global sea-level rise.',
   },
   '西南極多島海（アーキペラゴ）': {
     name: 'West Antarctic Archipelago',
-    desc: 'Because much of West Antarctica’s bedrock lies below sea level, melting its ice transforms Marie Byrd Land and the Peninsula into an island chain.',
+    desc: 'Deep blue seas carve across West Antarctica, turning the Antarctic Peninsula and Marie Byrd Land into a slender green-brown island chain because most of its bedrock lies below sea level.',
+  },
+  '拡大したハドソン湾と北極多島海': {
+    name: 'Expanded Hudson Bay & Ice-Free Arctic',
+    desc: 'Bright blue seawater swells Hudson Bay far across northern Canada’s flat lowlands, while the Canadian Arctic islands sit surrounded by completely ice-free open ocean.',
   },
   '水没したフロリダとミシシッピ内海': {
     name: 'Submerged Florida & Mississippi Embayment',
-    desc: 'A ~65–70 m sea-level rise completely submerges Florida and the U.S. Atlantic–Gulf coastal plain, driving a deep inland sea up the Mississippi valley.',
+    desc: 'A +65 m sea-level rise completely erases Florida and drives a wide bright-blue gulf from the Gulf of Mexico deep up the low-lying Mississippi River valley.',
+  },
+  '米大西洋岸低地の水没（チェサピーク〜カロライナ）': {
+    name: 'Submerged U.S. Atlantic Coastal Plain',
+    desc: 'A wide turquoise-blue coastal shelf eats inland along eastern North America from New York and Washington through the Carolinas, pushing the Atlantic shoreline back toward the Appalachian foothills.',
+  },
+  'オリノコ川デルタ水没低地（南米北東岸）': {
+    name: 'Flooded Orinoco Delta & Venezuelan Lowlands',
+    desc: 'Just north of the Amazon Inland Sea on South America’s northeastern shoulder, bright blue Atlantic waters flood deep into the flat Orinoco Delta and eastern Llanos.',
   },
   'アマゾン内海（南米低地）': {
     name: 'Amazon Inland Sea',
-    desc: 'Rising Atlantic waters flood deep into the low-lying Amazon Basin, turning the heart of South America into a vast tropical inland sea.',
+    desc: 'A huge east–west blue inland sea slices deep into South America’s green rainforest—Atlantic seawater surging thousands of kilometers up the ultra-flat Amazon Basin.',
   },
   'ラプラタ湾・パラナ内海': {
     name: 'Río de la Plata & Paraná Gulf',
-    desc: 'Flooded lowlands across Uruguay, Buenos Aires, and the Paraná valley carve a deep saltwater gulf into southeastern South America.',
+    desc: 'A sharp blue wedge cuts northward into southeastern South America, submerging Buenos Aires, Uruguay, and the broad low-lying Paraná–Pampas plains.',
   },
   '水没した北欧・北海沿岸低地': {
     name: 'Flooded Northern European Plain',
-    desc: 'The Netherlands, Denmark, London, and the northern German and Polish lowlands lie submerged beneath an expanded North and Baltic Sea.',
+    desc: 'Bright blue waters expand the North and Baltic Seas across the Netherlands, Denmark, London, and the northern German–Polish lowlands, dramatically reshaping northern Europe.',
+  },
+  'ポー川流域・アドリア海拡大（北イタリア）': {
+    name: 'Flooded Po Valley & Expanded Adriatic',
+    desc: 'At the northern end of Italy, the blue Adriatic stretches northwest across the flat Po River plain toward the Alps, submerging Venice and narrowing the Italian Peninsula.',
+  },
+  'ナイルデルタ水没湾（エジプト北岸）': {
+    name: 'Submerged Nile Delta Bay (Lower Egypt)',
+    desc: 'A crisp blue V-shaped bay bites southward from the Mediterranean into the tan Sahara edge, completely submerging Alexandria, Cairo, and the low-lying Nile Delta.',
+  },
+  '西アフリカ沿岸低地の水没（セネガル〜モーリタニア）': {
+    name: 'Submerged West African Coastal Lowlands',
+    desc: 'Along Africa’s westernmost bulge, turquoise shallow seas encroach inland across the flat coastal plains of Senegal, The Gambia, and Mauritania.',
   },
   '黒海・カスピ海・アラル大内海': {
     name: 'Merged Black–Caspian–Aral Sea',
-    desc: 'Rising waters link the Black Sea across the steppe to an expanded Caspian and Aral basin, forming a huge inland sea across western Eurasia.',
+    desc: 'Across western Central Eurasia’s dry plains, rising Mediterranean waters spill over to link the Black, Caspian, and Aral basins into one vast blue inland sea.',
+  },
+  'メソポタミア内海（ペルシャ湾拡大）': {
+    name: 'Flooded Mesopotamia & Persian Gulf',
+    desc: 'The blue Persian Gulf extends far northwest between Arabia and Iran into the tan Tigris–Euphrates floodplain, submerging Basra and the lowlands around Baghdad.',
   },
   '西シベリア内海（オビ湾拡大）': {
     name: 'West Siberian Inland Gulf',
-    desc: 'Arctic waters from the Kara Sea push far southward across the flat Ob lowlands, deeply indenting northern Siberia.',
+    desc: 'A broad rounded dark-blue gulf drives southward from the Kara Sea deep into northern Eurasia’s green lowlands, flooding much of the vast, flat Ob River basin.',
+  },
+  'インダス川デルタ水没湾（アラビア海北岸）': {
+    name: 'Flooded Indus River Basin',
+    desc: 'From the northern Arabian Sea, a slender blue gulf pushes northward into tan Pakistan, submerging Karachi and the low-lying Indus floodplain.',
   },
   '水没したバングラデシュ・ガンジスデルタ': {
     name: 'Submerged Bangladesh & Ganges Delta',
-    desc: 'Nearly all of Bangladesh and the low-lying Ganges–Brahmaputra delta disappear beneath an expanded Bay of Bengal.',
-  },
-  '華北平原内海と山東島': {
-    name: 'Flooded North China Plain & Shandong Island',
-    desc: 'Eastern China’s vast coastal plains around Beijing and Shanghai are flooded, leaving the highlands of Shandong as a standalone island.',
+    desc: 'A rounded blue bulge of the Bay of Bengal reaches almost to the Himalayan foothills, drowning nearly all of Bangladesh and the vast Ganges–Brahmaputra delta.',
   },
   'メコン・チャオプラヤ水没低地': {
     name: 'Flooded Mekong & Chao Phraya Deltas',
-    desc: 'Lowland river deltas across Bangkok, Cambodia, and southern Vietnam submerge beneath the South China Sea and Gulf of Thailand.',
+    desc: 'Bright turquoise waters carve deeply into southern Indochina, submerging Bangkok’s Chao Phraya plain, Cambodia, and Vietnam’s Mekong Delta until only narrow highland ridges remain.',
+  },
+  '華北平原内海と山東島': {
+    name: 'Flooded North China Plain & Shandong Island',
+    desc: 'Expanding blue waters from the Yellow Sea flood eastern China’s vast plains around Beijing and Shanghai, isolating the green highlands of Shandong as a standalone island.',
+  },
+  '関東平野・日本列島の沿岸水没': {
+    name: 'Submerged Kanto Plain & Japanese Coasts',
+    desc: 'Rimmed by bright turquoise shallows, Japan’s major coastal plains—including Tokyo’s Kanto, Nobi, and Osaka basins—submerge, leaving slender mountainous islands.',
+  },
+  'スンダ列島・ボルネオ低地の水没': {
+    name: 'Submerged Sumatra & Borneo Lowlands',
+    desc: 'Widened turquoise seas across equatorial Southeast Asia drown the flat peatlands of eastern Sumatra, southern Borneo, and northern Java, leaving only narrow green volcanic spines.',
+  },
+  'ニューギニア南部・カーペンタリア湾の拡大': {
+    name: 'Flooded Southern New Guinea & Carpentaria',
+    desc: 'Bright blue shallows widen between northern Australia and New Guinea as rising seas flood New Guinea’s flat Fly River lowlands and expand the Gulf of Carpentaria.',
   },
   'オーストラリア中央内海（エア湖盆地）': {
     name: 'Central Australian Inland Sea (Lake Eyre)',
-    desc: 'Seawater spills into the below-sea-level Lake Eyre Basin, creating a vivid blue inland sea in the heart of arid Australia.',
+    desc: 'In arid rust-orange Australia, seawater spills from the Southern Ocean into the below-sea-level Lake Eyre Basin and lower Murray plains, forming a vivid blue inland sea.',
   },
 };
 
@@ -1482,6 +1569,9 @@ export function getLocalizedLandmark(
   if (lang === 'en') {
     const en = LANDMARK_EN_BY_JA_NAME[lm.name];
     if (en) return en;
+  } else if (lang === 'fr') {
+    const fr = LANDMARK_FR_PART1[lm.name] ?? LANDMARK_FR_PART2[lm.name];
+    if (fr) return fr;
   }
   return { name: lm.name, desc: lm.desc };
 }
