@@ -64,13 +64,15 @@ export function onLanguageChange(cb: (lang: Language) => void): () => void {
 export function applyDocumentLanguage(lang: Language = currentLanguage): void {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = lang;
-  document.title = lang === 'en' ? 'Spherical Jigsaw Earth' : '球面ジグソー・アース';
+  document.title = lang === 'en' ? 'Spherical Jigsaw Puzzle' : '球面ジグソーパズル';
 }
 
 export interface MenuFeatureTip {
   badge: string;
   title: string;
   body: string;
+  linkUrl?: string;
+  linkLabel?: string;
 }
 
 export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip[]> = {
@@ -142,8 +144,8 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     },
     {
       badge: 'アシスト機能',
-      title: 'ヒント表示＆場所ヒント',
-      body: 'ヒントONなら正解エリア付近でピースがふわっと光ります。プレイ中は「場所ヒント」で正解方向へ自動回転します。',
+      title: 'ヒント表示＆正解の場所',
+      body: 'ヒントONなら正解エリア付近でピースがふわっと光ります。プレイ中は「正解の場所」で正解位置へ直接カメラを向けられます。',
     },
     {
       badge: '操作TIPS',
@@ -159,6 +161,18 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
       badge: 'サウンド',
       title: '多彩なBGMと音量調整',
       body: 'カフェ・ジャズ・宇宙・自然・ニュース・天気予報など全11曲のBGMと音量を、プレイ中もいつでも切り替えられます。',
+    },
+    {
+      badge: '制作メモ',
+      title: 'このゲームの作り方・公開ページ',
+      body: 'このゲームはPillowfort上で制作されました。制作ページ・プレイ用リンクはこちら：',
+      linkUrl: 'https://labs.google.com/pillowfort/game/94b00933-5276-44d6-86c4-ed7019abe6a0',
+      linkLabel: 'https://labs.google.com/pillowfort/game/94b00933-5276-44d6-86c4-ed7019abe6a0',
+    },
+    {
+      badge: 'ご注意',
+      title: 'マップ・テキスト・翻訳について',
+      body: 'マップ画像・解説テキスト・翻訳のほとんどはPillowfortとGeminiに任せて制作したそのままであり、正確性は保証しません。',
     },
   ],
   en: [
@@ -229,8 +243,8 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     },
     {
       badge: 'Assist Features',
-      title: 'Glow Hints & Locate',
-      body: 'With Hints ON, pieces glow near their target spot. Use Locate during play to rotate directly to a piece’s destination.',
+      title: 'Glow Hints & Show Answer',
+      body: 'With Hints ON, pieces glow near their target spot. Use Show Answer during play to rotate directly to a piece’s exact spot.',
     },
     {
       badge: 'Control Tips',
@@ -246,6 +260,18 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
       badge: 'Audio',
       title: '11 BGM Tracks & Volume',
       body: 'Choose from 11 tracks—Cafe, Jazz, Cosmos, Nature, News, and Weather—and adjust volume anytime during play.',
+    },
+    {
+      badge: 'About',
+      title: 'How It Was Made & Game Link',
+      body: 'This game was created on Pillowfort. Visit the game page here:',
+      linkUrl: 'https://labs.google.com/pillowfort/game/94b00933-5276-44d6-86c4-ed7019abe6a0',
+      linkLabel: 'https://labs.google.com/pillowfort/game/94b00933-5276-44d6-86c4-ed7019abe6a0',
+    },
+    {
+      badge: 'Disclaimer',
+      title: 'Maps, Texts & Translations',
+      body: 'Most maps, texts, and translations were created as-is by Pillowfort and Gemini; accuracy is not guaranteed.',
     },
   ],
 };
@@ -376,6 +402,8 @@ export const VARIATION_TEXTS: Record<
       antique: { label: '古地図', subtitle: '歴史探検航路' },
       atlas: { label: '地図帳', subtitle: 'イラスト海流' },
       thermohaline: { label: '熱塩循環', subtitle: '表層・深層海流' },
+      iceage: { label: '氷河期', subtitle: '最終氷期・陸橋' },
+      icefree: { label: '氷解後', subtitle: '海面+65m・無氷極地' },
     },
     moon: {
       standard: { label: '標準', subtitle: 'クレーター' },
@@ -413,6 +441,8 @@ export const VARIATION_TEXTS: Record<
       antique: { label: 'Antique', subtitle: 'Historic Voyages' },
       atlas: { label: 'Atlas', subtitle: 'Ocean Currents' },
       thermohaline: { label: 'Thermohaline', subtitle: 'Ocean Conveyor' },
+      iceage: { label: 'Ice Age', subtitle: 'Last Glacial Max' },
+      icefree: { label: 'Ice-Free Earth', subtitle: '+65m Sea · No Polar Ice' },
     },
     moon: {
       standard: { label: 'Standard', subtitle: 'Craters' },
@@ -648,6 +678,7 @@ export interface UiStrings {
   sectionSubdivision: string;
   sectionPieceCount: (methodLabel: string, methodSub: string) => string;
   pieceCountText: (count: number) => string;
+  sectionOptions: string;
   sectionGameMode: string;
   modeRelax: string;
   modeTimeAttack: string;
@@ -668,6 +699,12 @@ export interface UiStrings {
   infoTooltipCloseTitle: string;
   infoTooltipCloseText: string;
   pieceDropdownAria: string;
+  otherVariationsLabel: string;
+  otherVariationsSub: (count: number) => string;
+  otherVariationsDropdownAria: string;
+  otherSubdivisionsLabel: string;
+  otherSubdivisionsSub: (count: number) => string;
+  otherSubdivisionsDropdownAria: string;
   // HUD
   hudProgress: string;
   hudTimer: string;
@@ -677,6 +714,7 @@ export interface UiStrings {
   hudLevelNorth: string;
   hudLevelNorthTitle: string;
   hudFocus: string;
+  hudFocusTitle: string;
   hudHintOn: string;
   hudHintOff: string;
   hudBgmAria: string;
@@ -731,6 +769,9 @@ export interface UiStrings {
   pauseRotationOrbit: string;
   pauseRotationDescFree: string;
   pauseRotationDescOrbit: string;
+  pauseLevelNorth: string;
+  pauseHintLabel: string;
+  pauseUnderlayLabel: string;
   pauseBgmLabel: string;
   pauseBgmOffOption: string;
   pauseBgmVolumeLabel: string;
@@ -766,13 +807,14 @@ export interface UiStrings {
 
 const UI_STRINGS: Record<Language, UiStrings> = {
   ja: {
-    gameTitle: '球面ジグソー・アース',
+    gameTitle: '球面ジグソーパズル',
     gameSubtitle: '球面を四辺形に分割した立体ジグソーパズル。曲線ピースを球体へはめ込みましょう。',
-    sectionTheme: 'テーマ（天体・どうぶつ）',
-    sectionVariation: (themeLabel) => `バリエーション（${themeLabel}）`,
+    sectionTheme: 'テーマ',
+    sectionVariation: () => 'バリエーション',
     sectionSubdivision: '分割手法',
-    sectionPieceCount: (methodLabel, methodSub) => `ピース数（${methodLabel}・${methodSub}）`,
+    sectionPieceCount: () => 'ピース数',
     pieceCountText: (count) => `${count}ピース`,
+    sectionOptions: 'オプション',
     sectionGameMode: 'ゲームモード',
     modeRelax: 'リラックス',
     modeTimeAttack: 'タイムアタック',
@@ -793,6 +835,12 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     infoTooltipCloseTitle: 'タップで閉じる',
     infoTooltipCloseText: 'タップで閉じる ×',
     pieceDropdownAria: '上級ピース数を選択',
+    otherVariationsLabel: 'その他',
+    otherVariationsSub: (count) => `${count}種類`,
+    otherVariationsDropdownAria: 'その他の地球バリエーションを選択',
+    otherSubdivisionsLabel: 'その他',
+    otherSubdivisionsSub: (count) => `${count}種類`,
+    otherSubdivisionsDropdownAria: 'その他の分割手法を選択',
     hudProgress: '進捗',
     hudTimer: 'タイム',
     hudRotationTitle: '球体の回転操作を切り替え',
@@ -800,7 +848,8 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     hudRotationOrbit: '回転：極固定',
     hudLevelNorth: '北を上へ',
     hudLevelNorthTitle: '北を上に戻す',
-    hudFocus: '場所ヒント',
+    hudFocus: '正解の場所',
+    hudFocusTitle: '選択中ピースの正解位置へカメラを向けます',
     hudHintOn: 'ヒント ON',
     hudHintOff: 'ヒント OFF',
     hudBgmAria: 'BGM選択',
@@ -844,20 +893,23 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     completeStatTime: 'クリアタイム',
     completePlayAgain: 'もう一度あそぶ',
     completeChangeSettings: '設定をかえる',
-    pauseHeading: '一時停止',
+    pauseHeading: 'メニュー',
     pauseLanguageLabel: '言語 / Language',
     pauseRotationLabel: '回転操作モード',
     pauseRotationFree: '自由回転',
     pauseRotationOrbit: '極固定（北が上）',
     pauseRotationDescFree: '両極を越えて全方向へ自由に回転（Shift/右ドラッグ・Q/E・二本指ひねりで傾き調整）',
     pauseRotationDescOrbit: '北極を上にした安定操作（北極・南極付近で上下回転が止まります）',
+    pauseLevelNorth: '北を上へ戻す',
+    pauseHintLabel: 'ヒント表示',
+    pauseUnderlayLabel: '下絵の見た目調整',
     pauseBgmLabel: 'BGM',
     pauseBgmOffOption: 'OFF（消音）',
     pauseBgmVolumeLabel: 'BGM音量',
     pauseSeOn: '効果音（SE）：ON',
     pauseSeOff: '効果音（SE）：OFF',
     pauseResume: 'パズルをつづける',
-    pauseFocus: '場所ヒント（正解方向へ回転）',
+    pauseFocus: '正解の場所をみる（正解位置へ回転）',
     pauseRestart: '最初からやり直す',
     pauseBackTitle: 'タイトルへ戻る',
     toastBgmSelected: (label) => `♪ BGM：${label}`,
@@ -878,13 +930,14 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     },
   },
   en: {
-    gameTitle: 'Spherical Jigsaw Earth',
+    gameTitle: 'Spherical Jigsaw Puzzle',
     gameSubtitle: 'A 3D spherical jigsaw puzzle divided into curved quads. Snap pieces onto the globe.',
-    sectionTheme: 'Theme (Celestial & Animals)',
-    sectionVariation: (themeLabel) => `Variation (${themeLabel})`,
+    sectionTheme: 'Theme',
+    sectionVariation: () => 'Variation',
     sectionSubdivision: 'Subdivision',
-    sectionPieceCount: (methodLabel, methodSub) => `Pieces (${methodLabel} · ${methodSub})`,
+    sectionPieceCount: () => 'Pieces',
     pieceCountText: (count) => `${count} pcs`,
+    sectionOptions: 'Options',
     sectionGameMode: 'Game Mode',
     modeRelax: 'Relax',
     modeTimeAttack: 'Time Attack',
@@ -905,6 +958,12 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     infoTooltipCloseTitle: 'Tap to close',
     infoTooltipCloseText: 'Tap to close ×',
     pieceDropdownAria: 'Select advanced piece count',
+    otherVariationsLabel: 'Other',
+    otherVariationsSub: (count) => `${count} styles`,
+    otherVariationsDropdownAria: 'Select other Earth variations',
+    otherSubdivisionsLabel: 'Other',
+    otherSubdivisionsSub: (count) => `${count} methods`,
+    otherSubdivisionsDropdownAria: 'Select other subdivision methods',
     hudProgress: 'Progress',
     hudTimer: 'Time',
     hudRotationTitle: 'Toggle globe rotation mode',
@@ -912,7 +971,8 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     hudRotationOrbit: 'Rotate: Polar',
     hudLevelNorth: 'North Up',
     hudLevelNorthTitle: 'Align North Pole up',
-    hudFocus: 'Locate',
+    hudFocus: 'Show Answer',
+    hudFocusTitle: 'Rotate camera directly to the selected piece’s answer spot',
     hudHintOn: 'Hint ON',
     hudHintOff: 'Hint OFF',
     hudBgmAria: 'Select BGM',
@@ -956,20 +1016,23 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     completeStatTime: 'Clear Time',
     completePlayAgain: 'Play Again',
     completeChangeSettings: 'Change Settings',
-    pauseHeading: 'Paused',
+    pauseHeading: 'Menu',
     pauseLanguageLabel: 'Language / 言語',
     pauseRotationLabel: 'Rotation Mode',
     pauseRotationFree: 'Free Rotation',
     pauseRotationOrbit: 'Polar-Locked (North Up)',
     pauseRotationDescFree: 'Rotate freely over both poles (Shift/Right-drag, Q/E, or two-finger twist to roll)',
     pauseRotationDescOrbit: 'Keeps North Pole upright (vertical rotation stops near the poles)',
+    pauseLevelNorth: 'Align North Up',
+    pauseHintLabel: 'Hints',
+    pauseUnderlayLabel: 'Base Globe Appearance',
     pauseBgmLabel: 'BGM',
     pauseBgmOffOption: 'OFF (Muted)',
     pauseBgmVolumeLabel: 'BGM Volume',
     pauseSeOn: 'Sound Effects (SE): ON',
     pauseSeOff: 'Sound Effects (SE): OFF',
     pauseResume: 'Resume Puzzle',
-    pauseFocus: 'Locate Hint (Rotate to Target)',
+    pauseFocus: 'Show Answer (Rotate to Spot)',
     pauseRestart: 'Restart Puzzle',
     pauseBackTitle: 'Back to Title',
     toastBgmSelected: (label) => `♪ BGM: ${label}`,
@@ -980,7 +1043,7 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     toastHintOff: 'Hints disabled',
     toastSeOn: 'Sound effects enabled',
     toastSeOff: 'Sound effects disabled',
-    toastFocusHighlight: 'Target area highlighted on the globe',
+    toastFocusHighlight: 'Answer spot highlighted on the globe',
     langToggleTitle: 'Switch Language (日本語 / English)',
     langToggleAria: 'Switch Language',
     resumeSavedTitle: 'Continue Saved Puzzle',

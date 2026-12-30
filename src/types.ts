@@ -207,6 +207,8 @@ export type GlobeVariation =
   | 'antique'
   | 'atlas'
   | 'thermohaline'
+  | 'iceage'
+  | 'icefree'
   | 'elevation'
   | 'retro'
   | 'terraformed'

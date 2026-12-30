@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <meta name="pillowfort:mobile-ready" content="any">
-  <title>球面ジグソー・アース</title>
+  <title>球面ジグソーパズル</title>
   
   <script type="importmap">
   {"imports": {
@@ -302,6 +302,90 @@
       box-shadow: inset 0 0 0 1px rgba(125, 227, 181, 0.48);
     }
 
+    /* Single Toggle Buttons (Title Screen Game Options Row) */
+    .option-toggle-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .option-toggle-btn {
+      appearance: none;
+      border: 1.5px solid var(--border-soft);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-sub);
+      border-radius: 11px;
+      padding: 8px 10px;
+      min-height: 42px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
+    }
+
+    .option-toggle-btn:hover:not(.active) {
+      background: rgba(122, 214, 240, 0.11);
+      color: var(--text-main);
+    }
+
+    .option-toggle-btn:active {
+      transform: scale(0.98);
+    }
+
+    .option-toggle-label {
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: left;
+    }
+
+    .option-toggle-state {
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: 0.04em;
+      padding: 2.5px 7px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(174, 218, 245, 0.2);
+      color: var(--text-sub);
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .option-toggle-btn.active {
+      border-color: var(--accent-sky);
+      background: rgba(122, 214, 240, 0.2);
+      color: #ffffff;
+      box-shadow: inset 0 0 0 1px rgba(122, 214, 240, 0.36);
+    }
+
+    .option-toggle-btn.active .option-toggle-state {
+      background: var(--accent-sky);
+      border-color: transparent;
+      color: #0e2030;
+    }
+
+    .option-toggle-btn.option-toggle-hint.active {
+      border-color: var(--accent-mint);
+      background: rgba(125, 227, 181, 0.2);
+      color: #ffffff;
+      box-shadow: inset 0 0 0 1px rgba(125, 227, 181, 0.38);
+    }
+
+    .option-toggle-btn.option-toggle-hint.active .option-toggle-state {
+      background: var(--accent-mint);
+      border-color: transparent;
+      color: #0d221b;
+    }
+
     .seg-btn[data-lang-btn] {
       font-size: 18px;
       line-height: 1;
@@ -389,7 +473,15 @@
       padding: 0;
       cursor: help;
       z-index: 2;
+      touch-action: manipulation;
       transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+    }
+
+    .piece-info-btn::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+      border-radius: 50%;
     }
 
     .piece-info-btn:hover,
@@ -787,6 +879,20 @@
       overflow-wrap: break-word;
     }
 
+    .title-tip-link {
+      display: inline-block;
+      margin-top: 3px;
+      color: #8be0ff;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      word-break: break-all;
+      font-size: 11px;
+    }
+
+    .title-tip-link:hover {
+      color: #c2f0ff;
+    }
+
     .title-tip-footer {
       display: flex;
       justify-content: flex-end;
@@ -971,6 +1077,7 @@
 
     .hud-actions {
       pointer-events: auto;
+      margin-left: auto;
       display: flex;
       align-items: center;
       gap: 6px;
@@ -1392,25 +1499,29 @@
     }
 
     .variation-cards {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      max-height: 118px;
+      overflow-y: auto;
+      padding-right: 2px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(138, 214, 240, 0.35) transparent;
     }
 
     .variation-btn {
       appearance: none;
-      flex: 1 1 calc(33.333% - 5px);
-      min-width: 96px;
-      min-height: 38px;
+      min-width: 0;
+      min-height: 34px;
       border: 1.5px solid var(--border-soft);
       background: rgba(255, 255, 255, 0.05);
       color: var(--text-main);
-      border-radius: 11px;
-      padding: 4px 7px;
+      border-radius: 10px;
+      padding: 3px 6px;
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       text-align: left;
       font-family: var(--font-ui);
       transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
@@ -1430,6 +1541,74 @@
       box-shadow: 0 0 0 1px rgba(125, 227, 181, 0.35);
     }
 
+    .variation-btn.open {
+      border-color: var(--accent-sky);
+      background: rgba(122, 214, 240, 0.16);
+    }
+
+    .variation-btn.active.open {
+      border-color: var(--accent-mint);
+      background: rgba(125, 227, 181, 0.24);
+    }
+
+    .variation-btn-dropdown {
+      padding-right: 5px;
+    }
+
+    .variation-dropdown-arrow {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 11px;
+      height: 11px;
+      color: var(--text-sub);
+      flex-shrink: 0;
+      transition: transform 0.16s ease, color 0.14s ease;
+    }
+
+    .variation-btn.active .variation-dropdown-arrow,
+    .variation-btn.open .variation-dropdown-arrow {
+      color: var(--accent-mint);
+    }
+
+    .variation-btn.open .variation-dropdown-arrow {
+      transform: rotate(180deg);
+    }
+
+    .piece-dropdown-menu.variation-dropdown-menu {
+      max-height: min(420px, calc(100dvh - 24px));
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(138, 214, 240, 0.35) transparent;
+    }
+
+    .piece-dropdown-option.variation-dropdown-option {
+      justify-content: flex-start;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 10px;
+      min-height: 36px;
+    }
+
+    .variation-dropdown-option-text {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 0;
+      gap: 1px;
+    }
+
+    .piece-dropdown-option.variation-dropdown-option .piece-dropdown-option-num {
+      font-size: 12.5px;
+      line-height: 1.2;
+    }
+
+    .piece-dropdown-option.variation-dropdown-option .piece-dropdown-option-sub {
+      font-size: 10px;
+      line-height: 1.2;
+    }
+
     .variation-swatch {
       width: 15px;
       height: 15px;
@@ -1444,6 +1623,7 @@
       flex-direction: column;
       min-width: 0;
       gap: 1px;
+      flex: 1 1 auto;
     }
 
     .variation-name {
@@ -1494,6 +1674,27 @@
       right: 2px;
     }
 
+    .subdivision-cards .choice-card.choice-card-dropdown {
+      padding: 4px 5px 4px 7px;
+    }
+
+    .subdivision-cards .choice-card.choice-card-dropdown.has-info-badge {
+      padding: 4px 19px 4px 6px;
+    }
+
+    .subdivision-cards .choice-card.choice-card-dropdown .piece-info-btn {
+      top: 2px;
+      right: 2px;
+      left: auto;
+    }
+
+    .subdivision-cards .choice-card.choice-card-dropdown.has-info-badge .choice-dropdown-arrow {
+      position: absolute;
+      right: 4px;
+      bottom: 3px;
+      margin-left: 0;
+    }
+
     .piece-cards.cols-2 {
       grid-template-columns: repeat(2, 1fr);
     }
@@ -1508,22 +1709,40 @@
       background: rgba(125, 227, 181, 0.24);
     }
 
-    .choice-num-dropdown {
-      display: inline-flex;
+    .choice-card.choice-card-dropdown {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding-left: 8px;
+      padding-right: 6px;
+    }
+
+    .choice-dropdown-text {
+      display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 2px;
-      font-size: 13.5px;
-      padding-right: 4px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .choice-dropdown-text .choice-num,
+    .choice-dropdown-text .choice-sub {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
 
     .choice-dropdown-arrow {
+      margin-left: auto;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 10px;
-      height: 10px;
+      width: 11px;
+      height: 11px;
       color: var(--text-sub);
       flex-shrink: 0;
       transition: transform 0.16s ease, color 0.14s ease;
@@ -1536,6 +1755,55 @@
 
     .choice-card.open .choice-dropdown-arrow {
       transform: rotate(180deg);
+    }
+
+    .piece-dropdown-menu.subdivision-dropdown-menu {
+      max-height: min(360px, calc(100dvh - 24px));
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(138, 214, 240, 0.35) transparent;
+    }
+
+    .piece-dropdown-option.subdivision-dropdown-option {
+      position: relative;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 30px 6px 10px;
+      min-height: 40px;
+    }
+
+    .subdivision-dropdown-option-text {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 0;
+      gap: 1px;
+    }
+
+    .piece-dropdown-option.subdivision-dropdown-option .piece-dropdown-option-num {
+      font-size: 12.5px;
+      line-height: 1.2;
+    }
+
+    .piece-dropdown-option.subdivision-dropdown-option .piece-dropdown-option-sub {
+      font-size: 10px;
+      line-height: 1.2;
+    }
+
+    .piece-dropdown-option.subdivision-dropdown-option .piece-info-btn {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      left: auto;
+      width: 18px;
+      height: 18px;
+      font-size: 10px;
+      flex-shrink: 0;
+    }
+
+    .piece-dropdown-option.subdivision-dropdown-option .piece-info-btn::after {
+      inset: -8px;
     }
 
     .piece-dropdown-menu {
@@ -1670,15 +1938,37 @@
       white-space: nowrap;
     }
 
-    .tray-remaining {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--accent-sky);
-      background: rgba(122, 214, 240, 0.12);
+    .tray-progress {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      min-width: 74px;
+      padding: 4px 9px;
+      border-radius: 10px;
+      background: rgba(122, 214, 240, 0.1);
       border: 1px solid rgba(122, 214, 240, 0.28);
-      border-radius: 8px;
-      padding: 2px 7px;
+      flex-shrink: 0;
+    }
+
+    .tray-progress-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .tray-progress-num {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--text-main);
       white-space: nowrap;
+    }
+
+    .tray-progress-track {
+      height: 5px;
     }
 
     .tray-zoom-btn {
@@ -1864,10 +2154,13 @@
       color: var(--text-sub);
     }
 
-    .tray-remaining.is-complete {
-      color: var(--accent-gold);
+    .tray-progress.is-complete {
       background: rgba(255, 217, 125, 0.16);
       border-color: rgba(255, 217, 125, 0.45);
+    }
+
+    .tray-progress.is-complete .tray-progress-num {
+      color: var(--accent-gold);
     }
 
     .tray-complete-card {
@@ -1939,24 +2232,94 @@
 
     .modal-card {
       pointer-events: auto;
-      width: min(360px, calc(100vw - 32px));
+      width: min(400px, calc(100vw - 28px));
       max-height: calc(100dvh - 24px);
       overflow-y: auto;
-      padding: 20px 22px;
+      padding: 18px 20px;
       border-radius: 22px;
       background: var(--bg-panel-strong);
       border: 1px solid var(--border-soft);
       box-shadow: 0 18px 48px rgba(6, 12, 22, 0.56);
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
       text-align: center;
     }
 
     .modal-card h2 {
       margin: 0;
-      font-size: 22px;
+      font-size: 20px;
       color: var(--text-main);
+    }
+
+    .pause-sliders-box {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .pause-sliders-box .slider-row {
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pause-sliders-box .contrast-slider {
+      flex: 1 1 auto;
+      width: auto;
+      min-width: 100px;
+    }
+
+    .pause-level-north-btn {
+      margin-top: 4px;
+      width: 100%;
+    }
+
+    .hud-menu-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .hud-menu-icon {
+      display: none;
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    /* Narrow viewports (mobile portrait/landscape or compact panes):
+       move all in-game options into the unified Menu modal and show ONLY
+       a single square hamburger icon button on the HUD. */
+    @media (max-width: 959px), (orientation: portrait) {
+      .hud-actions > :not(#btn-hud-menu) {
+        display: none !important;
+      }
+
+      #globe-adjust-wrap {
+        display: none !important;
+      }
+
+      #btn-hud-menu.hud-menu-btn {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0;
+        border-radius: 12px;
+      }
+
+      #btn-hud-menu .hud-menu-icon {
+        display: block;
+      }
+
+      #btn-hud-menu .hud-menu-label {
+        display: none;
+      }
     }
 
     .victory-title {
@@ -2189,6 +2552,22 @@
         min-height: 32px;
         padding: 3px 4px;
       }
+      .subdivision-cards .choice-card.choice-card-dropdown {
+        padding: 3px 4px 3px 6px;
+      }
+      .subdivision-cards .choice-card.choice-card-dropdown.has-info-badge {
+        padding: 3px 17px 3px 5px;
+      }
+      .subdivision-cards .choice-card.choice-card-dropdown.has-info-badge .choice-dropdown-arrow {
+        right: 4px;
+        bottom: 2px;
+      }
+      .subdivision-cards .piece-info-btn::after {
+        inset: -4px;
+      }
+      .choice-card.choice-card-dropdown {
+        padding: 3px 5px 3px 6px;
+      }
       .subdivision-cards .choice-num {
         font-size: 11px;
       }
@@ -2214,6 +2593,18 @@
         min-height: 32px;
         padding: 4px 8px;
         font-size: 11.5px;
+      }
+      .setup-section-options {
+        grid-column: 1 / -1;
+      }
+      .option-toggle-btn {
+        min-height: 34px;
+        padding: 4px 9px;
+        font-size: 11.5px;
+      }
+      .option-toggle-state {
+        font-size: 9.5px;
+        padding: 1.5px 6px;
       }
       .best-time-tag {
         grid-column: 1 / -1;
@@ -2268,9 +2659,16 @@
       .tray-title-label {
         display: none;
       }
-      .tray-remaining {
+      .tray-progress {
+        min-width: 60px;
+        padding: 3px 7px;
+        gap: 2px;
+      }
+      .tray-progress-num {
         font-size: 11px;
-        padding: 2px 6px;
+      }
+      .tray-progress-track {
+        height: 4px;
       }
       .tray-zoom-btn,
       .filter-pill {
@@ -2472,9 +2870,18 @@
         display: none;
       }
 
-      .tray-remaining {
+      .tray-progress {
+        min-width: 60px;
+        padding: 3px 7px;
+        gap: 2px;
+      }
+
+      .tray-progress-num {
         font-size: 11px;
-        padding: 2px 6px;
+      }
+
+      .tray-progress-track {
+        height: 4px;
       }
 
       .tray-zoom-btn {
@@ -2515,18 +2922,6 @@
       <div id="hud-overlay" class="overlay hidden">
         <div class="hud-top">
           <div class="hud-stats">
-            <div class="hud-card">
-              <div class="progress-col">
-                <div class="progress-label">
-                  <span id="hud-progress-label" class="progress-label-title">進捗</span>
-                  <span id="hud-progress-text" class="progress-num">0 / 96</span>
-                </div>
-                <div class="progress-track">
-                  <div id="hud-progress-fill" class="progress-fill"></div>
-                </div>
-              </div>
-            </div>
-
             <div id="hud-timer-wrap" class="hud-card hidden">
               <span id="hud-timer-label" class="timer-label" style="font-size:12px;color:var(--text-sub);">タイム</span>
               <span id="hud-timer-text" class="timer-value">00:00.0</span>
@@ -2536,7 +2931,7 @@
           <div class="hud-actions">
             <button type="button" id="btn-hud-rotation" class="hud-btn hud-secondary active" title="球体の回転操作を切り替え">回転：自由</button>
             <button type="button" id="btn-hud-level-north" class="hud-btn" title="北を上に戻す">北を上へ</button>
-            <button type="button" id="btn-hud-focus" class="hud-btn hud-secondary">場所ヒント</button>
+            <button type="button" id="btn-hud-focus" class="hud-btn hud-secondary" title="選択中ピースの正解位置へカメラを向けます">正解の場所</button>
             <button type="button" id="btn-hud-hint" class="hud-btn active">ヒント ON</button>
             <select id="select-hud-bgm" class="hud-select hud-secondary muted" aria-label="BGM選択" title="BGMを選択">
               <option value="off" selected>BGM：OFF</option>
@@ -2561,7 +2956,14 @@
             <button type="button" id="btn-hud-lang" class="hud-btn hud-lang-btn" title="言語を切り替え (日本語 / English)" aria-label="言語を切り替え">
               <span class="lang-flag active" data-lang-flag="ja"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ffffff" /><circle cx="15" cy="10" r="6" fill="#bc002d" /></svg></span><span class="lang-slash">/</span><span class="lang-flag" data-lang-flag="en"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169" /><path d="M0,0 L30,20 M30,0 L0,20" stroke="#ffffff" stroke-width="4" /><polygon points="0,0 15,10 12.6,10 0,1.6" fill="#c8102e" /><polygon points="30,20 15,10 17.4,10 30,18.4" fill="#c8102e" /><polygon points="30,0 15,10 15,8.4 27.6,0" fill="#c8102e" /><polygon points="0,20 15,10 15,11.6 2.4,20" fill="#c8102e" /><path d="M15,0 V20 M0,10 H30" stroke="#ffffff" stroke-width="6.4" /><path d="M15,0 V20 M0,10 H30" stroke="#c8102e" stroke-width="3.8" /></svg></span>
             </button>
-            <button type="button" id="btn-hud-menu" class="hud-btn">メニュー</button>
+            <button type="button" id="btn-hud-menu" class="hud-btn hud-menu-btn" aria-label="メニュー" title="メニュー">
+              <svg class="hud-menu-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+                <line x1="4" y1="6.5" x2="20" y2="6.5"></line>
+                <line x1="4" y1="12" x2="20" y2="12"></line>
+                <line x1="4" y1="17.5" x2="20" y2="17.5"></line>
+              </svg>
+              <span id="hud-menu-label" class="hud-menu-label">メニュー</span>
+            </button>
           </div>
         </div>
 
@@ -2605,7 +3007,14 @@
       <div class="tray-header">
         <div class="tray-title-row">
           <span id="tray-title-label" class="tray-title-label">ピース</span>
-          <span id="tray-remaining" class="tray-remaining">残り 96</span>
+          <div id="tray-progress" class="tray-progress" title="進捗" aria-label="進捗">
+            <div class="tray-progress-row">
+              <span id="tray-remaining" class="tray-progress-num">0 / 96</span>
+            </div>
+            <div class="progress-track tray-progress-track">
+              <div id="hud-progress-fill" class="progress-fill"></div>
+            </div>
+          </div>
           <button type="button" id="btn-tray-zoom" class="tray-zoom-btn" aria-pressed="false" title="タイルの拡大表示を切り替え">🔍 拡大</button>
         </div>
         <div class="tray-filters">
@@ -2626,9 +3035,14 @@
     <!-- Title / Setup Overlay -->
     <div id="title-overlay" class="overlay">
       <div class="title-panel">
+        <button type="button" id="btn-resume-saved" class="resume-saved-btn hidden" data-gate="loading" disabled>
+          <span id="resume-saved-title" class="resume-saved-title">つづきから再開</span>
+          <span id="resume-saved-meta" class="resume-saved-meta"></span>
+        </button>
+
         <div class="title-header">
           <div class="title-header-top">
-            <h1 id="title-heading">球面ジグソー・アース</h1>
+            <h1 id="title-heading">球面ジグソーパズル</h1>
             <div class="lang-toggle" role="group" aria-label="言語を切り替え" title="言語を切り替え (日本語 / English)">
               <button type="button" class="lang-opt active" data-lang-btn="ja" aria-pressed="true" aria-label="日本語"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ffffff" /><circle cx="15" cy="10" r="6" fill="#bc002d" /></svg></button>
               <span class="lang-divider" aria-hidden="true"></span>
@@ -2639,7 +3053,7 @@
         </div>
 
         <div class="setup-section">
-          <div id="label-theme" class="setup-label">テーマ（天体・どうぶつ）</div>
+          <div id="label-theme" class="setup-label">テーマ</div>
           <div class="theme-cards">
             <button type="button" class="choice-card active" data-theme="earth">
               <span class="choice-num">地球</span>
@@ -2665,67 +3079,51 @@
         </div>
 
         <div class="setup-section" id="variation-section">
-          <div class="setup-label" id="variation-label">バリエーション（地球）</div>
+          <div class="setup-label" id="variation-label">バリエーション</div>
           <div id="variation-cards" class="variation-cards"></div>
         </div>
 
         <div class="setup-section">
           <div id="label-subdivision" class="setup-label">分割手法</div>
           <div class="subdivision-cards">
-            <button type="button" class="choice-card active" data-subdivision="octahedron">
-              <span class="choice-num">正八面体</span>
-              <span class="choice-sub">8面×3四角形</span>
-            </button>
-            <button type="button" class="choice-card" data-subdivision="cube">
-              <span class="choice-num">立方体</span>
-              <span class="choice-sub">6面グリッド</span>
-            </button>
             <button type="button" class="choice-card" data-subdivision="tetrahedron">
               <span class="choice-num">正四面体</span>
               <span class="choice-sub">4面×3四角形</span>
             </button>
-            <button type="button" class="choice-card" data-subdivision="triacontahedron">
-              <span class="choice-num">菱形三十面体</span>
-              <span class="choice-sub">30面の黄金菱形</span>
+            <button type="button" class="choice-card active" data-subdivision="octahedron">
+              <span class="choice-num">正八面体</span>
+              <span class="choice-sub">8面×3四角形</span>
             </button>
-            <button type="button" class="choice-card" data-subdivision="icosahedron">
-              <span class="choice-num">正二十面体</span>
-              <span class="choice-sub">20面×3四角形</span>
-            </button>
-            <button type="button" class="choice-card" data-subdivision="fullerene">
-              <span class="choice-num">C60フラーレン</span>
-              <span class="choice-sub">五角+六角分割</span>
+            <button type="button" id="btn-other-subdivisions" class="choice-card choice-card-dropdown" data-subdivision-dropdown-card="1" aria-haspopup="listbox" aria-expanded="false" aria-controls="subdivision-dropdown-menu">
+              <span class="choice-dropdown-text">
+                <span id="other-subdivisions-num" class="choice-num">その他</span>
+                <span id="other-subdivisions-sub" class="choice-sub">4種類</span>
+              </span>
+              <span class="choice-dropdown-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" width="11" height="11" fill="none"><path d="M2.5 4.25L6 7.75L9.5 4.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
             </button>
           </div>
         </div>
 
         <div class="setup-section">
-          <div class="setup-label" id="piece-count-label">ピース数（正八面体・8面×3四角形）</div>
+          <div class="setup-label" id="piece-count-label">ピース数</div>
           <div id="piece-cards" class="piece-cards"></div>
         </div>
 
-        <div class="setup-section">
-          <div id="label-game-mode" class="setup-label">ゲームモード</div>
-          <div class="segmented-toggle" role="group">
-            <button type="button" class="seg-btn active" data-mode="relax" aria-pressed="true">リラックス</button>
-            <button type="button" class="seg-btn" data-mode="timeattack" aria-pressed="false">タイムアタック</button>
-          </div>
-        </div>
-
-        <div class="setup-section">
-          <div id="label-hint-mode" class="setup-label">ヒント表示</div>
-          <div class="segmented-toggle" role="group">
-            <button type="button" class="seg-btn active" data-hint-mode="on" aria-pressed="true">ON</button>
-            <button type="button" class="seg-btn" data-hint-mode="off" aria-pressed="false">OFF</button>
+        <div class="setup-section setup-section-options">
+          <div id="label-game-options" class="setup-label">オプション</div>
+          <div class="option-toggle-row">
+            <button type="button" id="btn-toggle-timeattack" class="option-toggle-btn" aria-pressed="false">
+              <span class="option-toggle-label">タイムアタック</span>
+              <span class="option-toggle-state" aria-hidden="true">OFF</span>
+            </button>
+            <button type="button" id="btn-toggle-hint" class="option-toggle-btn option-toggle-hint active" aria-pressed="true">
+              <span class="option-toggle-label">ヒント表示</span>
+              <span class="option-toggle-state" aria-hidden="true">ON</span>
+            </button>
           </div>
         </div>
 
         <div id="title-best-time" class="best-time-tag hidden"></div>
-
-        <button type="button" id="btn-resume-saved" class="resume-saved-btn hidden" data-gate="loading" disabled>
-          <span id="resume-saved-title" class="resume-saved-title">つづきから再開</span>
-          <span id="resume-saved-meta" class="resume-saved-meta"></span>
-        </button>
 
         <button type="button" id="btn-start" class="cta-btn" data-gate="loading" disabled>
           球体を準備中...
@@ -2744,15 +3142,22 @@
       </div>
     </div>
 
-    <!-- Pause / Menu Modal -->
+    <!-- Unified In-Game Menu Modal (identical on desktop & mobile, contains all settings) -->
     <div id="pause-overlay" class="overlay modal-backdrop hidden">
       <div class="modal-card">
-        <h2 id="pause-heading">一時停止</h2>
+        <h2 id="pause-heading">メニュー</h2>
         <div class="setup-section" style="text-align:left;">
           <span id="pause-lang-label" class="setup-label">言語 / Language</span>
           <div class="segmented-toggle" role="group" aria-label="言語を切り替え">
             <button type="button" class="seg-btn active" data-lang-btn="ja" aria-pressed="true" aria-label="日本語" title="日本語"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ffffff" /><circle cx="15" cy="10" r="6" fill="#bc002d" /></svg></button>
             <button type="button" class="seg-btn" data-lang-btn="en" aria-pressed="false" aria-label="English" title="English"><svg class="flag-icon" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169" /><path d="M0,0 L30,20 M30,0 L0,20" stroke="#ffffff" stroke-width="4" /><polygon points="0,0 15,10 12.6,10 0,1.6" fill="#c8102e" /><polygon points="30,20 15,10 17.4,10 30,18.4" fill="#c8102e" /><polygon points="30,0 15,10 15,8.4 27.6,0" fill="#c8102e" /><polygon points="0,20 15,10 15,11.6 2.4,20" fill="#c8102e" /><path d="M15,0 V20 M0,10 H30" stroke="#ffffff" stroke-width="6.4" /><path d="M15,0 V20 M0,10 H30" stroke="#c8102e" stroke-width="3.8" /></svg></button>
+          </div>
+        </div>
+        <div class="setup-section" style="text-align:left;">
+          <span id="pause-hint-label" class="setup-label">ヒント表示</span>
+          <div class="segmented-toggle" role="group" aria-label="ヒント表示">
+            <button type="button" class="seg-btn active" data-pause-hint="on" aria-pressed="true">ON</button>
+            <button type="button" class="seg-btn" data-pause-hint="off" aria-pressed="false">OFF</button>
           </div>
         </div>
         <div class="setup-section" style="text-align:left;">
@@ -2763,6 +3168,27 @@
           </div>
           <div id="pause-rotation-desc" style="font-size:11.5px;color:var(--text-sub);line-height:1.45;margin-top:2px;">
             両極を越えて全方向へ自由に回転（Shift/右ドラッグ・二本指ひねりで傾き調整）
+          </div>
+          <button type="button" id="btn-pause-level-north" class="pill-btn pause-level-north-btn">北を上へ戻す</button>
+        </div>
+        <div class="setup-section" style="text-align:left;">
+          <span id="pause-underlay-label" class="setup-label">下絵の見た目調整</span>
+          <div class="pause-sliders-box">
+            <label class="slider-row" for="pause-contrast-slider">
+              <span id="pause-label-slider-contrast" class="contrast-label">コントラスト</span>
+              <input type="range" id="pause-contrast-slider" class="contrast-slider" min="0" max="100" step="1" value="50" aria-label="ベース球体のコントラスト">
+              <span id="pause-contrast-value" class="contrast-value">50%</span>
+            </label>
+            <label class="slider-row" for="pause-blur-slider">
+              <span id="pause-label-slider-blur" class="contrast-label">ぼかし</span>
+              <input type="range" id="pause-blur-slider" class="contrast-slider" min="0" max="100" step="1" value="50" aria-label="ベース球体のぼかし強度">
+              <span id="pause-blur-value" class="contrast-value">50%</span>
+            </label>
+            <label class="slider-row" for="pause-saturation-slider">
+              <span id="pause-label-slider-saturation" class="contrast-label">彩度</span>
+              <input type="range" id="pause-saturation-slider" class="contrast-slider" min="0" max="100" step="1" value="100" aria-label="ベース球体の彩度">
+              <span id="pause-saturation-value" class="contrast-value">100%</span>
+            </label>
           </div>
         </div>
         <div class="setup-section" style="text-align:left;">
@@ -2790,7 +3216,7 @@
         </div>
         <div class="modal-actions">
           <button type="button" id="btn-resume" class="cta-btn">パズルをつづける</button>
-          <button type="button" id="btn-pause-focus" class="pill-btn">場所ヒント（正解方向へ回転）</button>
+          <button type="button" id="btn-pause-focus" class="pill-btn">正解の場所をみる（正解位置へ回転）</button>
           <button type="button" id="btn-restart" class="pill-btn">最初からやり直す</button>
           <button type="button" id="btn-back-title" class="pill-btn">タイトルへ戻る</button>
         </div>
@@ -2798,6 +3224,10 @@
     </div>
     <!-- Floating custom dropdown menu for high piece counts -->
     <div id="piece-dropdown-menu" class="piece-dropdown-menu" role="listbox" aria-label="上級ピース数を選択" aria-hidden="true"></div>
+    <!-- Floating custom dropdown menu for grouped Earth "Other" variations -->
+    <div id="variation-dropdown-menu" class="piece-dropdown-menu variation-dropdown-menu" role="listbox" aria-label="その他の地球バリエーションを選択" aria-hidden="true"></div>
+    <!-- Floating custom dropdown menu for grouped "Other" subdivision methods -->
+    <div id="subdivision-dropdown-menu" class="piece-dropdown-menu subdivision-dropdown-menu" role="listbox" aria-label="その他の分割手法を選択" aria-hidden="true"></div>
     <!-- Floating tooltip for geometrically equivalent subdivisions -->
     <div id="subdiv-info-tooltip" class="info-tooltip" role="tooltip" aria-hidden="true" title="タップで閉じる">
       <figure id="subdiv-info-tooltip-fig" class="info-tooltip-figure hidden">

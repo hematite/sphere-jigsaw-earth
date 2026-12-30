@@ -1346,6 +1346,133 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
     name: 'Weddell Sea & South Georgia (Shackleton)',
     desc: 'A distinctive long-dashed triangular loop dipping into the icy Weddell Sea and returning via Elephant Island to the port ring at South Georgia.',
   },
+
+  // ================= EARTH_ICEAGE_LANDMARKS (18) =================
+  'ローレンタイド氷床（北米大陸）': {
+    name: 'Laurentide Ice Sheet (North America)',
+    desc: 'The largest ice dome of the Last Glacial Maximum, blanketing Hudson Bay, Canada, and the Great Lakes in kilometers of white ice.',
+  },
+  'コルディレラ氷床（北米西岸）': {
+    name: 'Cordilleran Ice Sheet (Western North America)',
+    desc: 'A massive mountain ice sheet spanning British Columbia and southern Alaska, merging eastward into the Laurentide Ice Sheet.',
+  },
+  'ベーリンジア陸橋（シベリア〜アラスカ）': {
+    name: 'Beringia Land Bridge (Siberia–Alaska)',
+    desc: 'With sea levels ~120 m lower, the exposed Bering Strait forms a broad ice-free tundra bridge connecting Eurasia and North America.',
+  },
+  'フェノスカンジア氷床（北欧・バルト海）': {
+    name: 'Fennoscandian Ice Sheet (Northern Europe)',
+    desc: 'A thick white glacial dome covering Scandinavia, the Baltic basin, and northern Britain across northern Europe.',
+  },
+  'バレンツ・カラ氷床（北極圏ユーラシア）': {
+    name: 'Barents–Kara Ice Sheet (Eurasian Arctic)',
+    desc: 'A vast marine-based ice sheet extending across the shallow Arctic shelves north of Eurasia, fused with the Fennoscandian dome.',
+  },
+  'ドッガーランド（北海陸橋・ブリテン諸島）': {
+    name: 'Doggerland (North Sea Land Bridge)',
+    desc: 'Exposed by lower glacial sea levels, the dry North Sea and English Channel form a broad plain uniting Britain with mainland Europe.',
+  },
+  'アルプス氷冠（中央ヨーロッパ）': {
+    name: 'Alpine Ice Cap (Central Europe)',
+    desc: 'A bright white mountain ice cap crowning the Alps, standing out clearly amid the cool, dry glacial steppe of central Europe.',
+  },
+  'スンダランド（東南アジア大陸棚）': {
+    name: 'Sundaland (Southeast Asian Shelf)',
+    desc: 'Lower sea levels unite the Malay Peninsula, Sumatra, Java, and Borneo into one lush, green equatorial subcontinent.',
+  },
+  'サフル大陸（オーストラリア〜ニューギニア）': {
+    name: 'Sahul Continent (Australia–New Guinea)',
+    desc: 'With the Arafura Sea and Torres Strait exposed as dry plains, Australia and New Guinea merge into a single vast southern landmass.',
+  },
+  'バス海峡陸橋（タスマニア接続）': {
+    name: 'Bassian Plain (Tasmania Land Bridge)',
+    desc: 'A wide exposed shelf at the southeastern tip of Sahul linking Tasmania directly to mainland Australia.',
+  },
+  '黄海・東シナ海大平原': {
+    name: 'Yellow & East China Sea Plain',
+    desc: 'The shallow seas between China and Korea lie completely exposed, pushing East Asia’s coastline far out into the Pacific.',
+  },
+  '宗谷・間宮陸橋（北海道〜大陸）': {
+    name: 'Sakhalin–Hokkaido Land Bridge',
+    desc: 'Exposed northern straits join Hokkaido and Sakhalin to Siberia, leaving the Sea of Japan nearly enclosed.',
+  },
+  'ペルシャ湾乾燥渓谷（メソポタミア延長）': {
+    name: 'Exposed Persian Gulf Valley',
+    desc: 'The entire Persian Gulf is dry land, extending the Tigris–Euphrates river valley between Arabia and the Iranian Plateau.',
+  },
+  'チベット・ヒマラヤ氷河域': {
+    name: 'Tibetan & Himalayan Glaciers',
+    desc: 'Expanded high-altitude white ice fields crowning the Himalayas and Tibetan Plateau across arid glacial Central Asia.',
+  },
+  'パタゴニア氷床・大陸棚': {
+    name: 'Patagonian Ice Sheet & Shelf',
+    desc: 'A long white glacial ribbon down the southern Andes paired with a vastly widened Atlantic shelf reaching the Falkland Islands.',
+  },
+  'ユーラシア・マンモスステップ': {
+    name: 'Eurasian Mammoth Steppe',
+    desc: 'An immense, cold, dry grassland stretching across ice-free Siberia—the signature Ice Age habitat of woolly mammoths.',
+  },
+  'グリーンランド氷床・北大西洋海氷帯': {
+    name: 'Greenland Ice Sheet & North Atlantic Sea Ice',
+    desc: 'A thickened Greenland Ice Sheet flanked by a wide fractured fringe of cold glacial sea ice across the North Atlantic.',
+  },
+  '拡大した南極氷床・海氷縁': {
+    name: 'Expanded Antarctic Ice Sheet & Sea Ice',
+    desc: 'An enlarged Antarctic Ice Sheet reaching the continental shelf edge, encircled by a broad ring of Southern Ocean pack ice.',
+  },
+  // ================= EARTH_ICEFREE_LANDMARKS (13) =================
+  '氷解したグリーンランド内海': {
+    name: 'Ice-Free Greenland & Central Sea',
+    desc: 'With its ice sheet completely melted, Greenland reveals green coastal highlands surrounding a vast central inland sea in its depressed bedrock basin.',
+  },
+  '緑と岩肌の東南極大陸': {
+    name: 'Green & Rocky East Antarctica',
+    desc: 'Freed from kilometers of glacial ice, East Antarctica emerges as a rugged continent of mossy coastal plains and exposed mountain ranges.',
+  },
+  '西南極多島海（アーキペラゴ）': {
+    name: 'West Antarctic Archipelago',
+    desc: 'Because much of West Antarctica’s bedrock lies below sea level, melting its ice transforms Marie Byrd Land and the Peninsula into an island chain.',
+  },
+  '水没したフロリダとミシシッピ内海': {
+    name: 'Submerged Florida & Mississippi Embayment',
+    desc: 'A ~65–70 m sea-level rise completely submerges Florida and the U.S. Atlantic–Gulf coastal plain, driving a deep inland sea up the Mississippi valley.',
+  },
+  'アマゾン内海（南米低地）': {
+    name: 'Amazon Inland Sea',
+    desc: 'Rising Atlantic waters flood deep into the low-lying Amazon Basin, turning the heart of South America into a vast tropical inland sea.',
+  },
+  'ラプラタ湾・パラナ内海': {
+    name: 'Río de la Plata & Paraná Gulf',
+    desc: 'Flooded lowlands across Uruguay, Buenos Aires, and the Paraná valley carve a deep saltwater gulf into southeastern South America.',
+  },
+  '水没した北欧・北海沿岸低地': {
+    name: 'Flooded Northern European Plain',
+    desc: 'The Netherlands, Denmark, London, and the northern German and Polish lowlands lie submerged beneath an expanded North and Baltic Sea.',
+  },
+  '黒海・カスピ海・アラル大内海': {
+    name: 'Merged Black–Caspian–Aral Sea',
+    desc: 'Rising waters link the Black Sea across the steppe to an expanded Caspian and Aral basin, forming a huge inland sea across western Eurasia.',
+  },
+  '西シベリア内海（オビ湾拡大）': {
+    name: 'West Siberian Inland Gulf',
+    desc: 'Arctic waters from the Kara Sea push far southward across the flat Ob lowlands, deeply indenting northern Siberia.',
+  },
+  '水没したバングラデシュ・ガンジスデルタ': {
+    name: 'Submerged Bangladesh & Ganges Delta',
+    desc: 'Nearly all of Bangladesh and the low-lying Ganges–Brahmaputra delta disappear beneath an expanded Bay of Bengal.',
+  },
+  '華北平原内海と山東島': {
+    name: 'Flooded North China Plain & Shandong Island',
+    desc: 'Eastern China’s vast coastal plains around Beijing and Shanghai are flooded, leaving the highlands of Shandong as a standalone island.',
+  },
+  'メコン・チャオプラヤ水没低地': {
+    name: 'Flooded Mekong & Chao Phraya Deltas',
+    desc: 'Lowland river deltas across Bangkok, Cambodia, and southern Vietnam submerge beneath the South China Sea and Gulf of Thailand.',
+  },
+  'オーストラリア中央内海（エア湖盆地）': {
+    name: 'Central Australian Inland Sea (Lake Eyre)',
+    desc: 'Seawater spills into the below-sea-level Lake Eyre Basin, creating a vivid blue inland sea in the heart of arid Australia.',
+  },
 };
 
 export function getLocalizedLandmark(

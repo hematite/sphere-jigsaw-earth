@@ -19,6 +19,7 @@ import {
   t,
   toggleLanguage,
   type Language,
+  type MenuFeatureTip,
 } from './i18n';
 import { getLocalizedLandmark } from './landmarksEn';
 import {
@@ -34,6 +35,12 @@ import {
 } from './types';
 
 const MENU_TIP_INTERVAL_MS = 30_000;
+const OTHER_SUBDIVISION_METHODS: readonly SubdivisionMethod[] = [
+  'cube',
+  'triacontahedron',
+  'icosahedron',
+  'fullerene',
+];
 
 function formatTime(seconds: number): string {
   const clamped = Math.max(0, seconds);
@@ -51,6 +58,7 @@ export class GameUI {
   private activeVariation: GlobeVariation = 'standard';
   private activeSubdivision: SubdivisionMethod | null = null;
   private renderedVariationTheme: GlobeTheme | null = null;
+  private renderedSubdivisionDropdownLang: Language | null = null;
   private lastDropdownPieceCount = new Map<SubdivisionMethod, PieceCount>();
   private trayZoomed = false;
   private wasCompleted = false;
@@ -80,13 +88,21 @@ export class GameUI {
   private bestTimePreview: HTMLElement;
   private variationLabelEl: HTMLElement;
   private variationCardsEl: HTMLElement;
+  private otherSubdivisionCardEl: HTMLButtonElement;
+  private otherSubdivisionNumEl: HTMLElement;
+  private otherSubdivisionSubEl: HTMLElement;
+  private otherSubdivisionInfoBadgeEl: HTMLSpanElement | null = null;
   private pieceCountLabelEl: HTMLElement;
   private pieceCardsEl: HTMLElement;
-  private hintModeButtons: NodeListOf<HTMLButtonElement>;
+  private timeAttackToggleBtn: HTMLButtonElement;
+  private timeAttackToggleLabelEl: HTMLElement;
+  private timeAttackToggleStateEl: HTMLElement;
+  private hintToggleBtn: HTMLButtonElement;
+  private hintToggleLabelEl: HTMLElement;
+  private hintToggleStateEl: HTMLElement;
   private langButtons: NodeListOf<HTMLButtonElement>;
   private hudLangBtn: HTMLButtonElement;
 
-  private hudProgressText: HTMLElement;
   private hudProgressBar: HTMLElement;
   private hudTimerWrap: HTMLElement;
   private hudTimerText: HTMLElement;
@@ -104,10 +120,19 @@ export class GameUI {
   private pauseBgmVolumeValue: HTMLElement;
   private pauseSeBtn: HTMLButtonElement;
   private pauseFocusBtn: HTMLButtonElement;
+  private pauseHintButtons: NodeListOf<HTMLButtonElement>;
+  private pauseLevelNorthBtn: HTMLButtonElement;
+  private pauseContrastSlider: HTMLInputElement;
+  private pauseContrastValue: HTMLElement;
+  private pauseBlurSlider: HTMLInputElement;
+  private pauseBlurValue: HTMLElement;
+  private pauseSaturationSlider: HTMLInputElement;
+  private pauseSaturationValue: HTMLElement;
   private pauseRotationButtons: NodeListOf<HTMLButtonElement>;
   private pauseRotationDesc: HTMLElement;
   private hudSeBtn: HTMLButtonElement;
   private hudMenuBtn: HTMLButtonElement;
+  private hudMenuLabelEl: HTMLElement;
   private globeAdjustWrap: HTMLElement;
   private globeSlidersPanel: HTMLElement;
   private hudAdjustBtn: HTMLButtonElement;
@@ -124,6 +149,7 @@ export class GameUI {
   private toastBodyEl: HTMLElement;
 
   private trayGrid: HTMLElement;
+  private trayProgressEl: HTMLElement;
   private trayCountEl: HTMLElement;
   private trayZoomBtn: HTMLButtonElement;
   private filterButtons: NodeListOf<HTMLButtonElement>;
@@ -143,6 +169,12 @@ export class GameUI {
   private pieceDropdownOpen = false;
   private pieceDropdownAnchor: HTMLButtonElement | null = null;
   private currentDropdownValue: PieceCount | null = null;
+  private variationDropdownMenuEl: HTMLElement;
+  private variationDropdownOpen = false;
+  private variationDropdownAnchor: HTMLButtonElement | null = null;
+  private subdivisionDropdownMenuEl: HTMLElement;
+  private subdivisionDropdownOpen = false;
+  private subdivisionDropdownAnchor: HTMLButtonElement | null = null;
   private titleTipStackEl: HTMLElement;
   private titleTipTickerEl: HTMLElement;
   private titleTipTickerBadgeEl: HTMLElement;
@@ -163,13 +195,20 @@ export class GameUI {
     this.bestTimePreview = document.getElementById('title-best-time')!;
     this.variationLabelEl = document.getElementById('variation-label')!;
     this.variationCardsEl = document.getElementById('variation-cards')!;
+    this.otherSubdivisionCardEl = document.getElementById('btn-other-subdivisions') as HTMLButtonElement;
+    this.otherSubdivisionNumEl = document.getElementById('other-subdivisions-num')!;
+    this.otherSubdivisionSubEl = document.getElementById('other-subdivisions-sub')!;
     this.pieceCountLabelEl = document.getElementById('piece-count-label')!;
     this.pieceCardsEl = document.getElementById('piece-cards')!;
-    this.hintModeButtons = document.querySelectorAll<HTMLButtonElement>('[data-hint-mode]');
+    this.timeAttackToggleBtn = document.getElementById('btn-toggle-timeattack') as HTMLButtonElement;
+    this.timeAttackToggleLabelEl = this.timeAttackToggleBtn.querySelector('.option-toggle-label')!;
+    this.timeAttackToggleStateEl = this.timeAttackToggleBtn.querySelector('.option-toggle-state')!;
+    this.hintToggleBtn = document.getElementById('btn-toggle-hint') as HTMLButtonElement;
+    this.hintToggleLabelEl = this.hintToggleBtn.querySelector('.option-toggle-label')!;
+    this.hintToggleStateEl = this.hintToggleBtn.querySelector('.option-toggle-state')!;
     this.langButtons = document.querySelectorAll<HTMLButtonElement>('[data-lang-btn]');
     this.hudLangBtn = document.getElementById('btn-hud-lang') as HTMLButtonElement;
 
-    this.hudProgressText = document.getElementById('hud-progress-text')!;
     this.hudProgressBar = document.getElementById('hud-progress-fill')!;
     this.hudTimerWrap = document.getElementById('hud-timer-wrap')!;
     this.hudTimerText = document.getElementById('hud-timer-text')!;
@@ -187,10 +226,19 @@ export class GameUI {
     this.pauseBgmVolumeValue = document.getElementById('pause-bgm-volume-value')!;
     this.pauseSeBtn = document.getElementById('btn-pause-se') as HTMLButtonElement;
     this.pauseFocusBtn = document.getElementById('btn-pause-focus') as HTMLButtonElement;
+    this.pauseHintButtons = document.querySelectorAll<HTMLButtonElement>('[data-pause-hint]');
+    this.pauseLevelNorthBtn = document.getElementById('btn-pause-level-north') as HTMLButtonElement;
+    this.pauseContrastSlider = document.getElementById('pause-contrast-slider') as HTMLInputElement;
+    this.pauseContrastValue = document.getElementById('pause-contrast-value')!;
+    this.pauseBlurSlider = document.getElementById('pause-blur-slider') as HTMLInputElement;
+    this.pauseBlurValue = document.getElementById('pause-blur-value')!;
+    this.pauseSaturationSlider = document.getElementById('pause-saturation-slider') as HTMLInputElement;
+    this.pauseSaturationValue = document.getElementById('pause-saturation-value')!;
     this.pauseRotationButtons = document.querySelectorAll<HTMLButtonElement>('[data-rotation-mode]');
     this.pauseRotationDesc = document.getElementById('pause-rotation-desc')!;
     this.hudSeBtn = document.getElementById('btn-hud-se') as HTMLButtonElement;
     this.hudMenuBtn = document.getElementById('btn-hud-menu') as HTMLButtonElement;
+    this.hudMenuLabelEl = document.getElementById('hud-menu-label')!;
     this.globeAdjustWrap = document.getElementById('globe-adjust-wrap')!;
     this.globeSlidersPanel = document.getElementById('globe-sliders-panel')!;
     this.hudAdjustBtn = document.getElementById('btn-hud-adjust') as HTMLButtonElement;
@@ -206,6 +254,7 @@ export class GameUI {
     this.toastBodyEl = document.getElementById('hud-toast-body')!;
 
     this.trayGrid = document.getElementById('tray-grid')!;
+    this.trayProgressEl = document.getElementById('tray-progress')!;
     this.trayCountEl = document.getElementById('tray-remaining')!;
     this.trayZoomBtn = document.getElementById('btn-tray-zoom') as HTMLButtonElement;
     this.filterButtons = document.querySelectorAll<HTMLButtonElement>('[data-filter]');
@@ -232,6 +281,8 @@ export class GameUI {
       }
     });
     this.pieceDropdownMenuEl = document.getElementById('piece-dropdown-menu')!;
+    this.variationDropdownMenuEl = document.getElementById('variation-dropdown-menu')!;
+    this.subdivisionDropdownMenuEl = document.getElementById('subdivision-dropdown-menu')!;
     this.titleTipStackEl = document.getElementById('title-tip-stack')!;
     this.titleTipTickerEl = document.getElementById('title-tip-ticker')!;
     this.titleTipTickerBadgeEl = document.getElementById('title-tip-ticker-badge')!;
@@ -282,8 +333,7 @@ export class GameUI {
     setText('title-subtitle', s.gameSubtitle);
     setText('label-theme', s.sectionTheme);
     setText('label-subdivision', s.sectionSubdivision);
-    setText('label-game-mode', s.sectionGameMode);
-    setText('label-hint-mode', s.sectionHint);
+    setText('label-game-options', s.sectionOptions);
     this.startBtn.textContent =
       this.startBtn.dataset.gate === 'loading' ? s.startLoading : s.startReady;
     this.renderResumeSavedButton();
@@ -314,31 +364,32 @@ export class GameUI {
       if (subEl) subEl.textContent = meta.subtitle;
       if (badgeEl) badgeEl.setAttribute('aria-label', s.infoBadgeAria);
     });
+    if (this.otherSubdivisionInfoBadgeEl) {
+      this.otherSubdivisionInfoBadgeEl.setAttribute('aria-label', s.infoBadgeAria);
+    }
 
-    // Game mode segmented buttons
-    const relaxBtn = document.querySelector<HTMLButtonElement>('[data-mode="relax"]');
-    const taBtn = document.querySelector<HTMLButtonElement>('[data-mode="timeattack"]');
-    if (relaxBtn) relaxBtn.textContent = s.modeRelax;
-    if (taBtn) taBtn.textContent = s.modeTimeAttack;
-
-    // Hint segmented buttons
-    const hintOnBtn = document.querySelector<HTMLButtonElement>('[data-hint-mode="on"]');
-    const hintOffBtn = document.querySelector<HTMLButtonElement>('[data-hint-mode="off"]');
-    if (hintOnBtn) hintOnBtn.textContent = s.hintOnShort;
-    if (hintOffBtn) hintOffBtn.textContent = s.hintOffShort;
+    // Game option single toggle buttons (Time Attack ON/OFF & Hints ON/OFF)
+    const snapForToggle = this.game.getSnapshot();
+    const isTimeAttack = snapForToggle.mode === 'timeattack';
+    this.timeAttackToggleLabelEl.textContent = s.modeTimeAttack;
+    this.timeAttackToggleStateEl.textContent = isTimeAttack ? s.hintOnShort : s.hintOffShort;
+    this.hintToggleLabelEl.textContent = s.sectionHint;
+    this.hintToggleStateEl.textContent = snapForToggle.hintEnabled ? s.hintOnShort : s.hintOffShort;
 
     // HUD static labels & titles
-    setText('hud-progress-label', s.hudProgress);
     setText('hud-timer-label', s.hudTimer);
     this.hudRotationBtn.title = s.hudRotationTitle;
     this.hudLevelNorthBtn.textContent = s.hudLevelNorth;
     this.hudLevelNorthBtn.title = s.hudLevelNorthTitle;
     this.hudFocusBtn.textContent = s.hudFocus;
+    this.hudFocusBtn.title = s.hudFocusTitle;
     this.hudBgmSelect.setAttribute('aria-label', s.hudBgmAria);
     this.hudBgmSelect.title = s.hudBgmTitle;
     this.hudBgmVolumeWrap.title = s.hudBgmVolTitle;
     this.hudBgmVolumeSlider.setAttribute('aria-label', s.hudBgmVolAria);
-    this.hudMenuBtn.textContent = s.hudMenu;
+    this.hudMenuLabelEl.textContent = s.hudMenu;
+    this.hudMenuBtn.setAttribute('aria-label', s.hudMenu);
+    this.hudMenuBtn.title = s.hudMenu;
     this.toastEl.title = s.hudToastCloseTitle;
 
     // BGM dropdown options (HUD & Pause)
@@ -371,18 +422,32 @@ export class GameUI {
 
     // Tray header
     this.pieceTrayEl.setAttribute('aria-label', s.trayAria);
+    this.trayProgressEl.title = s.hudProgress;
+    this.trayProgressEl.setAttribute('aria-label', s.hudProgress);
     setText('tray-title-label', s.trayTitle);
     this.trayZoomBtn.title = s.trayZoomTitle;
     this.updateTrayZoomUI();
 
-    // Pause modal
+    // Pause / Unified Menu modal
     setText('pause-heading', s.pauseHeading);
     setText('pause-lang-label', s.pauseLanguageLabel);
+    setText('pause-hint-label', s.pauseHintLabel);
+    this.pauseHintButtons.forEach((btn) => {
+      btn.textContent = btn.dataset.pauseHint === 'on' ? s.hintOnShort : s.hintOffShort;
+    });
     setText('pause-rotation-label', s.pauseRotationLabel);
     this.pauseRotationButtons.forEach((btn) => {
       btn.textContent =
         btn.dataset.rotationMode === 'orbit' ? s.pauseRotationOrbit : s.pauseRotationFree;
     });
+    this.pauseLevelNorthBtn.textContent = s.pauseLevelNorth;
+    setText('pause-underlay-label', s.pauseUnderlayLabel);
+    setText('pause-label-slider-contrast', s.sliderContrast);
+    setText('pause-label-slider-blur', s.sliderBlur);
+    setText('pause-label-slider-saturation', s.sliderSaturation);
+    this.pauseContrastSlider.setAttribute('aria-label', s.sliderContrastAria);
+    this.pauseBlurSlider.setAttribute('aria-label', s.sliderBlurAria);
+    this.pauseSaturationSlider.setAttribute('aria-label', s.sliderSaturationAria);
     setText('pause-bgm-label', s.pauseBgmLabel);
     this.pauseBgmSelect.setAttribute('aria-label', s.hudBgmAria);
     setText('pause-bgm-volume-label', s.pauseBgmVolumeLabel);
@@ -394,11 +459,14 @@ export class GameUI {
 
     // Floating dropdown & info tooltip
     this.pieceDropdownMenuEl.setAttribute('aria-label', s.pieceDropdownAria);
+    this.variationDropdownMenuEl.setAttribute('aria-label', s.otherVariationsDropdownAria);
+    this.subdivisionDropdownMenuEl.setAttribute('aria-label', s.otherSubdivisionsDropdownAria);
     this.infoTooltipEl.title = s.infoTooltipCloseTitle;
     setText('subdiv-info-tooltip-close', s.infoTooltipCloseText);
 
-    // Force rebuild of dynamic variation & piece cards in new language
+    // Force rebuild of dynamic variation, subdivision dropdown & piece cards in new language
     this.renderedVariationTheme = null;
+    this.renderedSubdivisionDropdownLang = null;
     this.activeSubdivision = null;
 
     // Re-localize any currently stacked title tips in place
@@ -415,7 +483,7 @@ export class GameUI {
       const pinBtn = child.querySelector<HTMLButtonElement>('.title-tip-pin');
       if (badgeEl) badgeEl.textContent = tip.badge;
       if (titleEl) titleEl.textContent = tip.title;
-      if (bodyEl) bodyEl.textContent = tip.body;
+      if (bodyEl instanceof HTMLElement) this.renderTipBody(bodyEl, tip);
       if (hintEl) hintEl.textContent = s.tipClickMore;
       if (pinBtn) {
         const isPinned = child.dataset.pinned === '1';
@@ -487,6 +555,27 @@ export class GameUI {
     const rect = anchor.getBoundingClientRect();
     const tipRect = this.infoTooltipEl.getBoundingClientRect();
     const pad = 10;
+
+    if (this.subdivisionDropdownMenuEl.contains(anchor)) {
+      const menuRect = this.subdivisionDropdownMenuEl.getBoundingClientRect();
+      if (menuRect.right + 8 + tipRect.width <= window.innerWidth - pad) {
+        const left = menuRect.right + 8;
+        let top = rect.top + rect.height * 0.5 - tipRect.height * 0.5;
+        top = Math.max(pad, Math.min(window.innerHeight - tipRect.height - pad, top));
+        this.infoTooltipEl.style.left = `${Math.round(left)}px`;
+        this.infoTooltipEl.style.top = `${Math.round(top)}px`;
+        return;
+      }
+      if (menuRect.left - 8 - tipRect.width >= pad) {
+        const left = menuRect.left - 8 - tipRect.width;
+        let top = rect.top + rect.height * 0.5 - tipRect.height * 0.5;
+        top = Math.max(pad, Math.min(window.innerHeight - tipRect.height - pad, top));
+        this.infoTooltipEl.style.left = `${Math.round(left)}px`;
+        this.infoTooltipEl.style.top = `${Math.round(top)}px`;
+        return;
+      }
+    }
+
     let left = rect.left + rect.width * 0.5 - tipRect.width * 0.5;
     left = Math.max(pad, Math.min(window.innerWidth - tipRect.width - pad, left));
     let top = rect.top - tipRect.height - 8;
@@ -532,8 +621,13 @@ export class GameUI {
     anchor: HTMLElement,
     getText: () => string | null,
     subdivisionMethod: SubdivisionMethod | null = null,
+    keepSubdivisionDropdown = false,
   ): void {
     this.closePieceDropdown();
+    this.closeVariationDropdown();
+    if (!keepSubdivisionDropdown) {
+      this.closeSubdivisionDropdown();
+    }
     const text = getText();
     if (!text) {
       this.hideInfoTooltip(undefined, true);
@@ -575,6 +669,8 @@ export class GameUI {
 
   private openPieceDropdown(anchor: HTMLButtonElement): void {
     this.hideInfoTooltip(undefined, true);
+    this.closeVariationDropdown();
+    this.closeSubdivisionDropdown();
     this.pieceDropdownAnchor = anchor;
     this.pieceDropdownOpen = true;
     anchor.classList.add('open');
@@ -605,10 +701,134 @@ export class GameUI {
     }
   }
 
+  private positionVariationDropdown(anchor: HTMLButtonElement): void {
+    const rect = anchor.getBoundingClientRect();
+    const minWidth = Math.max(Math.round(rect.width), 204);
+    this.variationDropdownMenuEl.style.minWidth = `${minWidth}px`;
+
+    const menuRect = this.variationDropdownMenuEl.getBoundingClientRect();
+    const pad = 10;
+    const menuWidth = Math.max(menuRect.width, minWidth);
+    const menuHeight = menuRect.height;
+
+    let left = rect.left;
+    if (left + menuWidth > window.innerWidth - pad) {
+      left = rect.right - menuWidth;
+    }
+    left = Math.max(pad, Math.min(window.innerWidth - menuWidth - pad, left));
+
+    let top = rect.bottom + 6;
+    if (top + menuHeight > window.innerHeight - pad && rect.top - 6 - menuHeight >= pad) {
+      top = rect.top - menuHeight - 6;
+    }
+    top = Math.max(pad, Math.min(window.innerHeight - menuHeight - pad, top));
+
+    this.variationDropdownMenuEl.style.left = `${Math.round(left)}px`;
+    this.variationDropdownMenuEl.style.top = `${Math.round(top)}px`;
+  }
+
+  private openVariationDropdown(anchor: HTMLButtonElement): void {
+    this.hideInfoTooltip(undefined, true);
+    this.closePieceDropdown();
+    this.closeSubdivisionDropdown();
+    this.variationDropdownAnchor = anchor;
+    this.variationDropdownOpen = true;
+    anchor.classList.add('open');
+    anchor.setAttribute('aria-expanded', 'true');
+    this.variationDropdownMenuEl.setAttribute('aria-hidden', 'false');
+    this.variationDropdownMenuEl.classList.add('visible');
+    this.positionVariationDropdown(anchor);
+  }
+
+  private closeVariationDropdown(): void {
+    if (!this.variationDropdownOpen && !this.variationDropdownMenuEl.classList.contains('visible')) {
+      return;
+    }
+    this.variationDropdownOpen = false;
+    if (this.variationDropdownAnchor) {
+      this.variationDropdownAnchor.classList.remove('open');
+      this.variationDropdownAnchor.setAttribute('aria-expanded', 'false');
+    }
+    this.variationDropdownMenuEl.classList.remove('visible');
+    this.variationDropdownMenuEl.setAttribute('aria-hidden', 'true');
+  }
+
+  private toggleVariationDropdown(anchor: HTMLButtonElement): void {
+    if (this.variationDropdownOpen && this.variationDropdownAnchor === anchor) {
+      this.closeVariationDropdown();
+    } else {
+      this.openVariationDropdown(anchor);
+    }
+  }
+
+  private positionSubdivisionDropdown(anchor: HTMLButtonElement): void {
+    const rect = anchor.getBoundingClientRect();
+    const minWidth = Math.max(Math.round(rect.width), 214);
+    this.subdivisionDropdownMenuEl.style.minWidth = `${minWidth}px`;
+
+    const menuRect = this.subdivisionDropdownMenuEl.getBoundingClientRect();
+    const pad = 10;
+    const menuWidth = Math.max(menuRect.width, minWidth);
+    const menuHeight = menuRect.height;
+
+    let left = rect.right - menuWidth;
+    left = Math.max(pad, Math.min(window.innerWidth - menuWidth - pad, left));
+
+    let top = rect.bottom + 6;
+    if (top + menuHeight > window.innerHeight - pad && rect.top - 6 - menuHeight >= pad) {
+      top = rect.top - menuHeight - 6;
+    }
+    top = Math.max(pad, Math.min(window.innerHeight - menuHeight - pad, top));
+
+    this.subdivisionDropdownMenuEl.style.left = `${Math.round(left)}px`;
+    this.subdivisionDropdownMenuEl.style.top = `${Math.round(top)}px`;
+  }
+
+  private openSubdivisionDropdown(anchor: HTMLButtonElement): void {
+    this.hideInfoTooltip(undefined, true);
+    this.closePieceDropdown();
+    this.closeVariationDropdown();
+    this.subdivisionDropdownAnchor = anchor;
+    this.subdivisionDropdownOpen = true;
+    anchor.classList.add('open');
+    anchor.setAttribute('aria-expanded', 'true');
+    this.subdivisionDropdownMenuEl.setAttribute('aria-hidden', 'false');
+    this.subdivisionDropdownMenuEl.classList.add('visible');
+    this.positionSubdivisionDropdown(anchor);
+  }
+
+  private closeSubdivisionDropdown(): void {
+    if (
+      !this.subdivisionDropdownOpen &&
+      !this.subdivisionDropdownMenuEl.classList.contains('visible')
+    ) {
+      return;
+    }
+    this.subdivisionDropdownOpen = false;
+    if (this.subdivisionDropdownAnchor) {
+      this.subdivisionDropdownAnchor.classList.remove('open');
+      this.subdivisionDropdownAnchor.setAttribute('aria-expanded', 'false');
+    }
+    this.subdivisionDropdownMenuEl.classList.remove('visible');
+    this.subdivisionDropdownMenuEl.setAttribute('aria-hidden', 'true');
+    if (this.activeInfoAnchor && this.subdivisionDropdownMenuEl.contains(this.activeInfoAnchor)) {
+      this.hideInfoTooltip(undefined, true);
+    }
+  }
+
+  private toggleSubdivisionDropdown(anchor: HTMLButtonElement): void {
+    if (this.subdivisionDropdownOpen && this.subdivisionDropdownAnchor === anchor) {
+      this.closeSubdivisionDropdown();
+    } else {
+      this.openSubdivisionDropdown(anchor);
+    }
+  }
+
   private createPieceInfoBadge(
     anchor: HTMLElement,
     getText: () => string | null,
-    subdivisionMethod: SubdivisionMethod | null = null,
+    subdivisionMethod: SubdivisionMethod | (() => SubdivisionMethod | null) | null = null,
+    keepSubdivisionDropdown = false,
   ): HTMLSpanElement {
     const badge = document.createElement('span');
     badge.className = 'piece-info-btn';
@@ -617,12 +837,18 @@ export class GameUI {
     badge.setAttribute('aria-label', t(this.currentLang).infoBadgeAria);
     badge.textContent = 'i';
 
+    const resolveMethod = (): SubdivisionMethod | null =>
+      typeof subdivisionMethod === 'function' ? subdivisionMethod() : subdivisionMethod;
+
     const showHover = () => {
       if (this.infoTooltipPinned) return;
       const txt = getText();
-      if (txt) this.showInfoTooltip(anchor, txt, false, getText, subdivisionMethod);
+      if (txt) this.showInfoTooltip(anchor, txt, false, getText, resolveMethod());
     };
 
+    badge.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
     badge.addEventListener('pointerenter', (e) => {
       if (e.pointerType !== 'mouse') return;
       showHover();
@@ -642,28 +868,219 @@ export class GameUI {
         e.preventDefault();
         e.stopPropagation();
         this.game.sound.playUi();
-        this.togglePinnedInfoTooltip(anchor, getText, subdivisionMethod);
+        this.togglePinnedInfoTooltip(anchor, getText, resolveMethod(), keepSubdivisionDropdown);
       }
     });
     badge.addEventListener('click', (e) => {
       e.stopPropagation();
       e.preventDefault();
       this.game.sound.playUi();
-      this.togglePinnedInfoTooltip(anchor, getText, subdivisionMethod);
+      this.togglePinnedInfoTooltip(anchor, getText, resolveMethod(), keepSubdivisionDropdown);
     });
     return badge;
   }
 
+  private renderSubdivisionDropdown(activeMethod: SubdivisionMethod): void {
+    const lang = this.currentLang;
+    const s = t(lang);
+    const isOtherActive = OTHER_SUBDIVISION_METHODS.includes(activeMethod);
+
+    if (this.renderedSubdivisionDropdownLang !== lang) {
+      this.renderedSubdivisionDropdownLang = lang;
+      this.closeSubdivisionDropdown();
+      this.subdivisionDropdownMenuEl.innerHTML = '';
+
+      for (const method of OTHER_SUBDIVISION_METHODS) {
+        const meta = SUBDIVISION_TEXTS[lang][method];
+        const optBtn = document.createElement('button');
+        optBtn.type = 'button';
+        optBtn.className = 'piece-dropdown-option subdivision-dropdown-option';
+        optBtn.setAttribute('role', 'option');
+        optBtn.setAttribute('aria-selected', 'false');
+        optBtn.dataset.subdivisionDropdownOption = method;
+
+        const optTextWrap = document.createElement('span');
+        optTextWrap.className = 'subdivision-dropdown-option-text';
+
+        const optName = document.createElement('span');
+        optName.className = 'piece-dropdown-option-num';
+        optName.textContent = meta.label;
+
+        const optSub = document.createElement('span');
+        optSub.className = 'piece-dropdown-option-sub';
+        optSub.textContent = meta.subtitle;
+
+        optTextWrap.appendChild(optName);
+        optTextWrap.appendChild(optSub);
+        optBtn.appendChild(optTextWrap);
+
+        const getDualInfo = () => getLocalizedSubdivisionDualInfo(method, this.currentLang);
+        if (getDualInfo()) {
+          optBtn.appendChild(this.createPieceInfoBadge(optBtn, getDualInfo, method, true));
+        }
+
+        optBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const wasActive = optBtn.classList.contains('active');
+          this.game.sound.playUi();
+          if (wasActive && getDualInfo()) {
+            this.togglePinnedInfoTooltip(optBtn, getDualInfo, method, true);
+            return;
+          }
+          this.closeSubdivisionDropdown();
+          this.hideInfoTooltip(undefined, true);
+          this.game.setConfig({ subdivisionMethod: method });
+        });
+
+        this.subdivisionDropdownMenuEl.appendChild(optBtn);
+      }
+    }
+
+    this.otherSubdivisionCardEl.classList.toggle('active', isOtherActive);
+    this.otherSubdivisionCardEl.classList.toggle('has-info-badge', isOtherActive);
+    if (isOtherActive) {
+      const activeText = SUBDIVISION_TEXTS[lang][activeMethod];
+      this.otherSubdivisionNumEl.textContent = activeText.label;
+      this.otherSubdivisionSubEl.textContent = s.otherSubdivisionsLabel;
+      if (this.otherSubdivisionInfoBadgeEl) {
+        this.otherSubdivisionInfoBadgeEl.classList.remove('hidden');
+        this.otherSubdivisionInfoBadgeEl.setAttribute('aria-label', s.infoBadgeAria);
+      }
+    } else {
+      this.otherSubdivisionNumEl.textContent = s.otherSubdivisionsLabel;
+      this.otherSubdivisionSubEl.textContent = s.otherSubdivisionsSub(OTHER_SUBDIVISION_METHODS.length);
+      if (this.otherSubdivisionInfoBadgeEl) {
+        this.otherSubdivisionInfoBadgeEl.classList.add('hidden');
+      }
+    }
+
+    this.subdivisionDropdownMenuEl
+      .querySelectorAll<HTMLButtonElement>('[data-subdivision-dropdown-option]')
+      .forEach((optBtn) => {
+        const isSelected =
+          isOtherActive && optBtn.dataset.subdivisionDropdownOption === activeMethod;
+        optBtn.classList.toggle('active', isSelected);
+        optBtn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      });
+  }
+
   private renderVariationCards(theme: GlobeTheme, activeVariation: GlobeVariation): void {
     const lang = this.currentLang;
+    const s = t(lang);
     const themeMeta = getLocalizedThemeText(theme, lang);
     const variations = GLOBE_VARIATIONS[theme] ?? GLOBE_VARIATIONS.earth;
-    this.variationLabelEl.textContent = t(lang).sectionVariation(themeMeta.label);
+    this.variationLabelEl.textContent = s.sectionVariation(themeMeta.label);
+
+    const earthAntiqueIndex =
+      theme === 'earth' ? variations.findIndex((v) => v.id === 'antique') : -1;
+    const otherVariations = earthAntiqueIndex >= 0 ? variations.slice(earthAntiqueIndex) : [];
+    const otherVariationSet = new Set<GlobeVariation>(otherVariations.map((v) => v.id));
+    const activeOtherVariation =
+      otherVariations.find((v) => v.id === activeVariation) ?? null;
+    const isOtherActive = activeOtherVariation !== null;
 
     if (this.renderedVariationTheme !== theme) {
       this.renderedVariationTheme = theme;
+      this.closeVariationDropdown();
+      this.variationDropdownAnchor = null;
       this.variationCardsEl.innerHTML = '';
+      this.variationDropdownMenuEl.innerHTML = '';
+
+      let otherGroupRendered = false;
+
       for (const vari of variations) {
+        if (otherVariationSet.has(vari.id)) {
+          if (otherGroupRendered) continue;
+          otherGroupRendered = true;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.id = 'btn-other-variations';
+          btn.className = 'variation-btn variation-btn-dropdown';
+          btn.dataset.variationDropdownCard = '1';
+          btn.setAttribute('aria-haspopup', 'listbox');
+          btn.setAttribute('aria-expanded', 'false');
+          btn.setAttribute('aria-controls', 'variation-dropdown-menu');
+
+          const swatch = document.createElement('span');
+          swatch.className = 'variation-swatch';
+          swatch.id = 'other-variations-swatch';
+
+          const textWrap = document.createElement('span');
+          textWrap.className = 'variation-text';
+
+          const nameEl = document.createElement('span');
+          nameEl.className = 'variation-name';
+          nameEl.id = 'other-variations-name';
+
+          const subEl = document.createElement('span');
+          subEl.className = 'variation-sub';
+          subEl.id = 'other-variations-sub';
+
+          const arrowEl = document.createElement('span');
+          arrowEl.className = 'variation-dropdown-arrow';
+          arrowEl.setAttribute('aria-hidden', 'true');
+          arrowEl.innerHTML =
+            '<svg viewBox="0 0 12 12" width="11" height="11" fill="none"><path d="M2.5 4.25L6 7.75L9.5 4.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+          textWrap.appendChild(nameEl);
+          textWrap.appendChild(subEl);
+          btn.appendChild(swatch);
+          btn.appendChild(textWrap);
+          btn.appendChild(arrowEl);
+
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.game.sound.playUi();
+            this.toggleVariationDropdown(btn);
+          });
+
+          this.variationDropdownAnchor = btn;
+          this.variationCardsEl.appendChild(btn);
+
+          // Populate dropdown menu with Antique and all subsequent Earth variations
+          for (const ov of otherVariations) {
+            const ovText = getLocalizedVariationText(theme, ov.id, lang);
+            const optBtn = document.createElement('button');
+            optBtn.type = 'button';
+            optBtn.className = 'piece-dropdown-option variation-dropdown-option';
+            optBtn.setAttribute('role', 'option');
+            optBtn.setAttribute('aria-selected', 'false');
+            optBtn.dataset.variationDropdownOption = ov.id;
+
+            const optSwatch = document.createElement('span');
+            optSwatch.className = 'variation-swatch';
+            optSwatch.style.background = `linear-gradient(135deg, ${ov.swatch[0]} 0%, ${ov.swatch[1]} 100%)`;
+
+            const optTextWrap = document.createElement('span');
+            optTextWrap.className = 'variation-dropdown-option-text';
+
+            const optName = document.createElement('span');
+            optName.className = 'piece-dropdown-option-num';
+            optName.textContent = ovText.label;
+
+            const optSub = document.createElement('span');
+            optSub.className = 'piece-dropdown-option-sub';
+            optSub.textContent = ovText.subtitle;
+
+            optTextWrap.appendChild(optName);
+            optTextWrap.appendChild(optSub);
+            optBtn.appendChild(optSwatch);
+            optBtn.appendChild(optTextWrap);
+
+            optBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              this.closeVariationDropdown();
+              this.hideInfoTooltip(undefined, true);
+              this.game.sound.playUi();
+              this.game.setConfig({ variation: ov.id });
+            });
+
+            this.variationDropdownMenuEl.appendChild(optBtn);
+          }
+          continue;
+        }
+
         const variText = getLocalizedVariationText(theme, vari.id, lang);
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -691,6 +1108,7 @@ export class GameUI {
         btn.appendChild(textWrap);
 
         btn.addEventListener('click', () => {
+          this.closeVariationDropdown();
           this.game.sound.playUi();
           this.game.setConfig({ variation: vari.id });
         });
@@ -702,6 +1120,36 @@ export class GameUI {
     this.variationCardsEl.querySelectorAll<HTMLButtonElement>('[data-variation]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.variation === activeVariation);
     });
+
+    const otherCard = this.variationCardsEl.querySelector<HTMLButtonElement>(
+      '[data-variation-dropdown-card]',
+    );
+    const otherSwatch = this.variationCardsEl.querySelector<HTMLElement>('#other-variations-swatch');
+    const otherName = this.variationCardsEl.querySelector<HTMLElement>('#other-variations-name');
+    const otherSub = this.variationCardsEl.querySelector<HTMLElement>('#other-variations-sub');
+    if (otherCard && otherSwatch && otherName && otherSub && otherVariations.length > 0) {
+      otherCard.classList.toggle('active', isOtherActive);
+      if (activeOtherVariation) {
+        const activeText = getLocalizedVariationText(theme, activeOtherVariation.id, lang);
+        otherSwatch.style.background = `linear-gradient(135deg, ${activeOtherVariation.swatch[0]} 0%, ${activeOtherVariation.swatch[1]} 100%)`;
+        otherName.textContent = activeText.label;
+        otherSub.textContent = s.otherVariationsLabel;
+      } else {
+        otherSwatch.style.background =
+          'conic-gradient(from 45deg, #dfd2b8 0deg 90deg, #34a8d4 90deg 180deg, #ef6f48 180deg 270deg, #e6f2fc 270deg 360deg)';
+        otherName.textContent = s.otherVariationsLabel;
+        otherSub.textContent = s.otherVariationsSub(otherVariations.length);
+      }
+
+      this.variationDropdownMenuEl
+        .querySelectorAll<HTMLButtonElement>('[data-variation-dropdown-option]')
+        .forEach((optBtn) => {
+          const isSelected =
+            isOtherActive && optBtn.dataset.variationDropdownOption === activeVariation;
+          optBtn.classList.toggle('active', isSelected);
+          optBtn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        });
+    }
   }
 
   private renderPieceCountCards(method: SubdivisionMethod, activeCount: PieceCount): void {
@@ -759,17 +1207,25 @@ export class GameUI {
         const cardBtn = document.createElement('button');
         cardBtn.type = 'button';
         cardBtn.id = 'btn-high-pieces';
-        cardBtn.className = 'choice-card';
+        cardBtn.className = 'choice-card choice-card-dropdown';
         cardBtn.dataset.pieceDropdownCard = '1';
         cardBtn.setAttribute('aria-haspopup', 'listbox');
         cardBtn.setAttribute('aria-expanded', 'false');
         cardBtn.setAttribute('aria-controls', 'piece-dropdown-menu');
 
-        const numRow = document.createElement('span');
-        numRow.className = 'choice-num choice-num-dropdown';
+        const textWrap = document.createElement('span');
+        textWrap.className = 'choice-dropdown-text';
 
         const numTextEl = document.createElement('span');
+        numTextEl.className = 'choice-num';
         numTextEl.id = 'high-pieces-num';
+
+        const subEl = document.createElement('span');
+        subEl.className = 'choice-sub';
+        subEl.id = 'high-pieces-sub';
+
+        textWrap.appendChild(numTextEl);
+        textWrap.appendChild(subEl);
 
         const arrowEl = document.createElement('span');
         arrowEl.className = 'choice-dropdown-arrow';
@@ -777,15 +1233,8 @@ export class GameUI {
         arrowEl.innerHTML =
           '<svg viewBox="0 0 12 12" width="11" height="11" fill="none"><path d="M2.5 4.25L6 7.75L9.5 4.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-        numRow.appendChild(numTextEl);
-        numRow.appendChild(arrowEl);
-
-        const subEl = document.createElement('span');
-        subEl.className = 'choice-sub';
-        subEl.id = 'high-pieces-sub';
-
-        cardBtn.appendChild(numRow);
-        cardBtn.appendChild(subEl);
+        cardBtn.appendChild(textWrap);
+        cardBtn.appendChild(arrowEl);
 
         cardBtn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -992,7 +1441,7 @@ export class GameUI {
       });
     });
 
-    // Subdivision method selector cards
+    // Subdivision method selector cards (direct buttons + "Other" dropdown)
     document.querySelectorAll<HTMLButtonElement>('[data-subdivision]').forEach((btn) => {
       const subdivisionMethod = btn.dataset.subdivision as SubdivisionMethod;
       const getDualInfo = () => getLocalizedSubdivisionDualInfo(subdivisionMethod, this.currentLang);
@@ -1001,6 +1450,7 @@ export class GameUI {
       }
       btn.addEventListener('click', () => {
         const wasActive = btn.classList.contains('active');
+        this.closeSubdivisionDropdown();
         this.game.sound.playUi();
         if (wasActive && getDualInfo()) {
           this.togglePinnedInfoTooltip(btn, getDualInfo, subdivisionMethod);
@@ -1011,22 +1461,42 @@ export class GameUI {
       });
     });
 
-    // Game mode segmented toggle
-    document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const mode = btn.dataset.mode as GameMode;
-        this.game.sound.playUi();
-        this.game.setConfig({ mode });
-      });
+    const getActiveOtherSubdivision = (): SubdivisionMethod | null => {
+      const current = this.game.getSnapshot().subdivisionMethod;
+      return OTHER_SUBDIVISION_METHODS.includes(current) ? current : null;
+    };
+    const getActiveOtherDualInfo = (): string | null => {
+      const method = getActiveOtherSubdivision();
+      return method ? getLocalizedSubdivisionDualInfo(method, this.currentLang) : null;
+    };
+    const otherBadge = this.createPieceInfoBadge(
+      this.otherSubdivisionCardEl,
+      getActiveOtherDualInfo,
+      getActiveOtherSubdivision,
+    );
+    otherBadge.id = 'other-subdivisions-info-btn';
+    otherBadge.classList.add('hidden');
+    this.otherSubdivisionInfoBadgeEl = otherBadge;
+    this.otherSubdivisionCardEl.appendChild(otherBadge);
+
+    this.otherSubdivisionCardEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.game.sound.playUi();
+      this.toggleSubdivisionDropdown(this.otherSubdivisionCardEl);
     });
 
-    // Title hint segmented toggle (ON / OFF)
-    this.hintModeButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const nextEnabled = btn.dataset.hintMode === 'on';
-        this.game.sound.playUi();
-        this.game.setConfig({ hintEnabled: nextEnabled });
-      });
+    // Game option single toggle buttons (Time Attack ON/OFF & Hints ON/OFF)
+    this.timeAttackToggleBtn.addEventListener('click', () => {
+      const snap = this.game.getSnapshot();
+      const nextMode: GameMode = snap.mode === 'timeattack' ? 'relax' : 'timeattack';
+      this.game.sound.playUi();
+      this.game.setConfig({ mode: nextMode });
+    });
+
+    this.hintToggleBtn.addEventListener('click', () => {
+      const snap = this.game.getSnapshot();
+      this.game.sound.playUi();
+      this.game.setConfig({ hintEnabled: !snap.hintEnabled });
     });
 
     // Start CTA
@@ -1113,6 +1583,24 @@ export class GameUI {
       this.game.focusHintForSelected();
     });
 
+    this.pauseHintButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextEnabled = btn.dataset.pauseHint === 'on';
+        const snap = this.game.getSnapshot();
+        if (snap.hintEnabled === nextEnabled) return;
+        this.game.sound.playUi();
+        const enabled = this.game.toggleHint();
+        const s = t(this.currentLang);
+        this.showToast(enabled ? s.toastHintOn : s.toastHintOff);
+      });
+    });
+
+    this.pauseLevelNorthBtn.addEventListener('click', () => {
+      this.game.sound.playUi();
+      this.game.resume();
+      this.game.levelNorth();
+    });
+
     this.hudMenuBtn.addEventListener('click', () => {
       this.closeAdjustPanel();
       this.game.sound.playUi();
@@ -1129,40 +1617,70 @@ export class GameUI {
       this.toggleAdjustPanel();
     });
 
-    // Real-time base globe contrast slider
-    this.hudContrastSlider.addEventListener('input', () => {
-      const pct = Math.max(0, Math.min(100, Math.round(Number(this.hudContrastSlider.value))));
+    // Real-time base globe contrast slider (HUD & unified Menu)
+    const handleContrastInput = (rawValue: string, persist: boolean) => {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(rawValue))));
+      this.hudContrastSlider.value = String(pct);
       this.hudContrastValue.textContent = `${pct}%`;
-      this.game.setBaseContrast(pct / 100, false);
+      this.pauseContrastSlider.value = String(pct);
+      this.pauseContrastValue.textContent = `${pct}%`;
+      this.game.setBaseContrast(pct / 100, persist);
+    };
+    this.hudContrastSlider.addEventListener('input', () => {
+      handleContrastInput(this.hudContrastSlider.value, false);
     });
     this.hudContrastSlider.addEventListener('change', () => {
-      const pct = Math.max(0, Math.min(100, Math.round(Number(this.hudContrastSlider.value))));
-      this.hudContrastValue.textContent = `${pct}%`;
-      this.game.setBaseContrast(pct / 100, true);
+      handleContrastInput(this.hudContrastSlider.value, true);
+    });
+    this.pauseContrastSlider.addEventListener('input', () => {
+      handleContrastInput(this.pauseContrastSlider.value, false);
+    });
+    this.pauseContrastSlider.addEventListener('change', () => {
+      handleContrastInput(this.pauseContrastSlider.value, true);
     });
 
-    // Real-time base globe blur slider
-    this.hudBlurSlider.addEventListener('input', () => {
-      const pct = Math.max(0, Math.min(100, Math.round(Number(this.hudBlurSlider.value))));
+    // Real-time base globe blur slider (HUD & unified Menu)
+    const handleBlurInput = (rawValue: string, persist: boolean) => {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(rawValue))));
+      this.hudBlurSlider.value = String(pct);
       this.hudBlurValue.textContent = `${pct}%`;
-      this.game.setBaseBlur(pct / 100, false);
+      this.pauseBlurSlider.value = String(pct);
+      this.pauseBlurValue.textContent = `${pct}%`;
+      this.game.setBaseBlur(pct / 100, persist);
+    };
+    this.hudBlurSlider.addEventListener('input', () => {
+      handleBlurInput(this.hudBlurSlider.value, false);
     });
     this.hudBlurSlider.addEventListener('change', () => {
-      const pct = Math.max(0, Math.min(100, Math.round(Number(this.hudBlurSlider.value))));
-      this.hudBlurValue.textContent = `${pct}%`;
-      this.game.setBaseBlur(pct / 100, true);
+      handleBlurInput(this.hudBlurSlider.value, true);
+    });
+    this.pauseBlurSlider.addEventListener('input', () => {
+      handleBlurInput(this.pauseBlurSlider.value, false);
+    });
+    this.pauseBlurSlider.addEventListener('change', () => {
+      handleBlurInput(this.pauseBlurSlider.value, true);
     });
 
-    // Real-time base globe saturation slider (0% grayscale .. 100% full color)
-    this.hudSaturationSlider.addEventListener('input', () => {
-      const pct = Math.max(0, Math.min(100, Math.round(Number(this.hudSaturationSlider.value))));
+    // Real-time base globe saturation slider (HUD & unified Menu)
+    const handleSaturationInput = (rawValue: string, persist: boolean) => {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(rawValue))));
+      this.hudSaturationSlider.value = String(pct);
       this.hudSaturationValue.textContent = `${pct}%`;
-      this.game.setBaseSaturation(pct / 100, false);
+      this.pauseSaturationSlider.value = String(pct);
+      this.pauseSaturationValue.textContent = `${pct}%`;
+      this.game.setBaseSaturation(pct / 100, persist);
+    };
+    this.hudSaturationSlider.addEventListener('input', () => {
+      handleSaturationInput(this.hudSaturationSlider.value, false);
     });
     this.hudSaturationSlider.addEventListener('change', () => {
-      const pct = Math.max(0, Math.min(100, Math.round(Number(this.hudSaturationSlider.value))));
-      this.hudSaturationValue.textContent = `${pct}%`;
-      this.game.setBaseSaturation(pct / 100, true);
+      handleSaturationInput(this.hudSaturationSlider.value, true);
+    });
+    this.pauseSaturationSlider.addEventListener('input', () => {
+      handleSaturationInput(this.pauseSaturationSlider.value, false);
+    });
+    this.pauseSaturationSlider.addEventListener('change', () => {
+      handleSaturationInput(this.pauseSaturationSlider.value, true);
     });
 
     // Tray zoom toggle button
@@ -1217,8 +1735,14 @@ export class GameUI {
       this.hideInfoTooltip(undefined, true);
     });
 
-    // Prevent pointerdown inside piece dropdown menu from bubbling to canvas
+    // Prevent pointerdown inside dropdown menus from bubbling to canvas
     this.pieceDropdownMenuEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    this.variationDropdownMenuEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    this.subdivisionDropdownMenuEl.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
     });
 
@@ -1231,7 +1755,7 @@ export class GameUI {
       }
     });
 
-    // Close pinned info tooltip and piece dropdown when tapping/clicking elsewhere
+    // Close pinned info tooltip and dropdowns when tapping/clicking elsewhere
     document.addEventListener('click', (e) => {
       const target = e.target as Node | null;
       if (this.pieceDropdownOpen) {
@@ -1240,6 +1764,24 @@ export class GameUI {
           (!this.pieceDropdownMenuEl.contains(target) && !this.pieceDropdownAnchor?.contains(target))
         ) {
           this.closePieceDropdown();
+        }
+      }
+      if (this.variationDropdownOpen) {
+        if (
+          !target ||
+          (!this.variationDropdownMenuEl.contains(target) &&
+            !this.variationDropdownAnchor?.contains(target))
+        ) {
+          this.closeVariationDropdown();
+        }
+      }
+      if (this.subdivisionDropdownOpen) {
+        if (
+          !target ||
+          (!this.subdivisionDropdownMenuEl.contains(target) &&
+            !this.subdivisionDropdownAnchor?.contains(target))
+        ) {
+          this.closeSubdivisionDropdown();
         }
       }
       if (!this.infoTooltipPinned || !this.infoTooltipEl.classList.contains('visible')) return;
@@ -1254,6 +1796,12 @@ export class GameUI {
       () => {
         if (this.pieceDropdownOpen) {
           this.closePieceDropdown();
+        }
+        if (this.variationDropdownOpen) {
+          this.closeVariationDropdown();
+        }
+        if (this.subdivisionDropdownOpen) {
+          this.closeSubdivisionDropdown();
         }
         if (this.infoTooltipEl.classList.contains('visible')) {
           this.hideInfoTooltip(undefined, true);
@@ -1278,6 +1826,12 @@ export class GameUI {
       if (this.pieceDropdownOpen) {
         this.closePieceDropdown();
       }
+      if (this.variationDropdownOpen) {
+        this.closeVariationDropdown();
+      }
+      if (this.subdivisionDropdownOpen) {
+        this.closeSubdivisionDropdown();
+      }
       if (this.infoTooltipEl.classList.contains('visible')) {
         this.hideInfoTooltip(undefined, true);
       }
@@ -1295,13 +1849,23 @@ export class GameUI {
           this.hudAdjustBtn.focus();
           return;
         }
+        if (this.infoTooltipEl.classList.contains('visible')) {
+          this.hideInfoTooltip(undefined, true);
+          return;
+        }
         if (this.pieceDropdownOpen) {
           this.closePieceDropdown();
           this.pieceDropdownAnchor?.focus();
           return;
         }
-        if (this.infoTooltipEl.classList.contains('visible')) {
-          this.hideInfoTooltip(undefined, true);
+        if (this.variationDropdownOpen) {
+          this.closeVariationDropdown();
+          this.variationDropdownAnchor?.focus();
+          return;
+        }
+        if (this.subdivisionDropdownOpen) {
+          this.closeSubdivisionDropdown();
+          this.subdivisionDropdownAnchor?.focus();
           return;
         }
         const snap = this.game.getSnapshot();
@@ -1396,6 +1960,8 @@ export class GameUI {
       this.startTitleTips();
     } else {
       this.closePieceDropdown();
+      this.closeVariationDropdown();
+      this.closeSubdivisionDropdown();
       this.hideInfoTooltip(undefined, true);
       this.stopTitleTips();
     }
@@ -1434,20 +2000,18 @@ export class GameUI {
     document.querySelectorAll<HTMLButtonElement>('[data-subdivision]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.subdivision === snap.subdivisionMethod);
     });
+    this.renderSubdivisionDropdown(snap.subdivisionMethod);
 
     this.renderPieceCountCards(snap.subdivisionMethod, snap.pieceCount);
 
-    document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
-      const isActive = btn.dataset.mode === snap.mode;
-      btn.classList.toggle('active', isActive);
-      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-    });
+    const isTimeAttack = snap.mode === 'timeattack';
+    this.timeAttackToggleBtn.classList.toggle('active', isTimeAttack);
+    this.timeAttackToggleBtn.setAttribute('aria-pressed', isTimeAttack ? 'true' : 'false');
+    this.timeAttackToggleStateEl.textContent = isTimeAttack ? s.hintOnShort : s.hintOffShort;
 
-    this.hintModeButtons.forEach((btn) => {
-      const isActive = (btn.dataset.hintMode === 'on') === snap.hintEnabled;
-      btn.classList.toggle('active', isActive);
-      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-    });
+    this.hintToggleBtn.classList.toggle('active', snap.hintEnabled);
+    this.hintToggleBtn.setAttribute('aria-pressed', snap.hintEnabled ? 'true' : 'false');
+    this.hintToggleStateEl.textContent = snap.hintEnabled ? s.hintOnShort : s.hintOffShort;
 
     if (snap.bestTimeSeconds !== null) {
       this.bestTimePreview.textContent = s.bestTimePreview(
@@ -1460,8 +2024,12 @@ export class GameUI {
       this.bestTimePreview.classList.add('hidden');
     }
 
-    // Sync HUD progress
-    this.hudProgressText.textContent = `${snap.placedCount} / ${snap.totalPieces}`;
+    // Sync integrated tray progress
+    const isComplete = snap.completed || (snap.totalPieces > 0 && snap.placedCount >= snap.totalPieces);
+    this.trayCountEl.textContent = isComplete
+      ? s.trayComplete
+      : `${snap.placedCount} / ${snap.totalPieces}`;
+    this.trayProgressEl.classList.toggle('is-complete', isComplete);
     const pct = snap.totalPieces > 0 ? (snap.placedCount / snap.totalPieces) * 100 : 0;
     this.hudProgressBar.style.width = `${pct.toFixed(1)}%`;
 
@@ -1474,6 +2042,7 @@ export class GameUI {
       snap.rotationMode === 'free' ? s.hudRotationFree : s.hudRotationOrbit;
     this.hudRotationBtn.classList.toggle('active', snap.rotationMode === 'free');
     this.hudLevelNorthBtn.classList.toggle('hidden', snap.rotationMode !== 'free');
+    this.pauseLevelNorthBtn.classList.toggle('hidden', snap.rotationMode !== 'free');
 
     this.pauseRotationButtons.forEach((btn) => {
       const isActive = btn.dataset.rotationMode === snap.rotationMode;
@@ -1496,6 +2065,11 @@ export class GameUI {
 
     this.hudHintBtn.classList.toggle('active', snap.hintEnabled);
     this.hudHintBtn.textContent = snap.hintEnabled ? s.hudHintOn : s.hudHintOff;
+    this.pauseHintButtons.forEach((btn) => {
+      const isActive = (btn.dataset.pauseHint === 'on') === snap.hintEnabled;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
     this.hudFocusBtn.classList.toggle('hidden', !snap.hintEnabled || snap.completed);
     this.pauseFocusBtn.classList.toggle('hidden', !snap.hintEnabled || snap.completed);
 
@@ -1504,18 +2078,30 @@ export class GameUI {
       this.hudContrastSlider.value = String(contrastPct);
     }
     this.hudContrastValue.textContent = `${contrastPct}%`;
+    if (this.pauseContrastSlider.value !== String(contrastPct)) {
+      this.pauseContrastSlider.value = String(contrastPct);
+    }
+    this.pauseContrastValue.textContent = `${contrastPct}%`;
 
     const blurPct = Math.round(Math.max(0, Math.min(1, snap.baseBlur)) * 100);
     if (this.hudBlurSlider.value !== String(blurPct)) {
       this.hudBlurSlider.value = String(blurPct);
     }
     this.hudBlurValue.textContent = `${blurPct}%`;
+    if (this.pauseBlurSlider.value !== String(blurPct)) {
+      this.pauseBlurSlider.value = String(blurPct);
+    }
+    this.pauseBlurValue.textContent = `${blurPct}%`;
 
     const satPct = Math.round(Math.max(0, Math.min(1, snap.baseSaturation)) * 100);
     if (this.hudSaturationSlider.value !== String(satPct)) {
       this.hudSaturationSlider.value = String(satPct);
     }
     this.hudSaturationValue.textContent = `${satPct}%`;
+    if (this.pauseSaturationSlider.value !== String(satPct)) {
+      this.pauseSaturationSlider.value = String(satPct);
+    }
+    this.pauseSaturationValue.textContent = `${satPct}%`;
 
     // Highlight selected piece card in tray
     this.trayGrid.querySelectorAll<HTMLElement>('.piece-card').forEach((card) => {
@@ -1612,8 +2198,12 @@ export class GameUI {
     const remaining = this.allPieces.filter((p) => !p.placed);
     const snap = this.game.getSnapshot();
     const isComplete = remaining.length === 0 && this.allPieces.length > 0;
-    this.trayCountEl.textContent = isComplete ? s.trayComplete : s.trayRemaining(remaining.length);
-    this.trayCountEl.classList.toggle('is-complete', isComplete);
+    const totalCount = this.allPieces.length > 0 ? this.allPieces.length : snap.totalPieces;
+    const placedCount = this.allPieces.length > 0 ? this.allPieces.length - remaining.length : snap.placedCount;
+    this.trayCountEl.textContent = isComplete ? s.trayComplete : `${placedCount} / ${totalCount}`;
+    this.trayProgressEl.classList.toggle('is-complete', isComplete);
+    const pct = totalCount > 0 ? (placedCount / totalCount) * 100 : 0;
+    this.hudProgressBar.style.width = `${pct.toFixed(1)}%`;
 
     const filtered =
       this.activeFilter === 'all'
@@ -1796,6 +2386,27 @@ export class GameUI {
     return nextIdx;
   }
 
+  private renderTipBody(container: HTMLElement, tip: MenuFeatureTip): void {
+    container.innerHTML = '';
+    container.appendChild(document.createTextNode(tip.body));
+    if (tip.linkUrl) {
+      const a = document.createElement('a');
+      a.className = 'title-tip-link';
+      a.href = tip.linkUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = tip.linkLabel ?? tip.linkUrl;
+      a.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+      a.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+      container.appendChild(document.createElement('br'));
+      container.appendChild(a);
+    }
+  }
+
   private createTitleTipElement(tipIndex: number): HTMLElement {
     const s = t(this.currentLang);
     const tipsList = MENU_FEATURE_TIPS_BY_LANG[this.currentLang];
@@ -1831,7 +2442,7 @@ export class GameUI {
 
     const bodyEl = document.createElement('div');
     bodyEl.className = 'title-tip-body';
-    bodyEl.textContent = tip.body;
+    this.renderTipBody(bodyEl, tip);
 
     const footer = document.createElement('div');
     footer.className = 'title-tip-footer';
@@ -1917,6 +2528,22 @@ export class GameUI {
     strong.textContent = tip.title;
     this.titleTipTickerTextEl.appendChild(strong);
     this.titleTipTickerTextEl.appendChild(document.createTextNode(tip.body));
+    if (tip.linkUrl) {
+      this.titleTipTickerTextEl.appendChild(document.createTextNode(' '));
+      const a = document.createElement('a');
+      a.className = 'title-tip-link';
+      a.href = tip.linkUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = tip.linkLabel ?? tip.linkUrl;
+      a.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+      a.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+      this.titleTipTickerTextEl.appendChild(a);
+    }
     if (restartAnimation) {
       this.titleTipTickerTextEl.style.animation = 'none';
       void this.titleTipTickerTextEl.offsetWidth;

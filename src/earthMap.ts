@@ -179,11 +179,31 @@ export const GLOBE_VARIATIONS: Record<GlobeTheme, GlobeVariationMeta[]> = {
       id: 'thermohaline',
       label: '熱塩循環',
       subtitle: '表層・深層海流',
-      textureUrl: 'assets/textures/earth_thermohaline.png',
-      swatch: ['#f0544f', '#1c8ae8'],
-      atmosphereColor: '#5cb8ff',
-      sideColor: 0x1f2d44,
-      gridColor: 0x7ac4f5,
+      textureUrl: 'assets/textures/earth_thermohaline6_1.png',
+      swatch: ['#ef6f48', '#526070'],
+      atmosphereColor: '#6ec6f5',
+      sideColor: 0x243246,
+      gridColor: 0x8cc8ef,
+    },
+    {
+      id: 'iceage',
+      label: '氷河期',
+      subtitle: '最終氷期・陸橋',
+      textureUrl: 'assets/textures/earth_iceage.png',
+      swatch: ['#e6f2fc', '#245880'],
+      atmosphereColor: '#a8d8f8',
+      sideColor: 0xeaf2f8,
+      gridColor: 0x9cd4f5,
+    },
+    {
+      id: 'icefree',
+      label: '氷解後',
+      subtitle: '海面+65m・無氷極地',
+      textureUrl: 'assets/textures/earth_icefree.png',
+      swatch: ['#2d7fb8', '#5e8c47'],
+      atmosphereColor: '#74c6f5',
+      sideColor: 0xe6f0e8,
+      gridColor: 0x8cc8ef,
     },
   ],
   moon: [
@@ -297,12 +317,23 @@ export function isValidVariation(theme: GlobeTheme, v: unknown): v is GlobeVaria
   return Array.isArray(list) && list.some((item) => item.id === v);
 }
 
+export function isThermohalineVariation(v: unknown): boolean {
+  return v === 'thermohaline';
+}
+
 export function normalizeVariation(theme: GlobeTheme, v: unknown): GlobeVariation {
   let migrated = v;
   if (theme === 'earth' && v === 'topo') {
     migrated = 'standard';
   } else if (theme === 'earth' && v === 'antique2') {
     migrated = 'antique';
+  } else if (
+    theme === 'earth' &&
+    typeof v === 'string' &&
+    v.startsWith('thermohaline') &&
+    !isValidVariation(theme, v)
+  ) {
+    migrated = 'thermohaline';
   } else if (theme === 'moon' && (v === 'terraformed2' || v === 'terraformed3')) {
     migrated = 'terraformed';
   }
@@ -315,7 +346,8 @@ export function getGlobeVariationMeta(
   variation: GlobeVariation = 'standard',
 ): GlobeVariationMeta {
   const list = GLOBE_VARIATIONS[theme] ?? GLOBE_VARIATIONS.earth;
-  return list.find((v) => v.id === variation) ?? list[0];
+  const normalized = normalizeVariation(theme, variation);
+  return list.find((v) => v.id === normalized) ?? list[0];
 }
 
 export function getResolvedGlobeStyle(
@@ -435,13 +467,13 @@ function classifyThemePixel(
   }
 
   // Earth variations
-  if (variation === 'thermohaline') {
+  if (isThermohalineVariation(variation)) {
     const isPolar = absLat > 66;
     const maxC = r > g ? (r > b ? r : b) : g > b ? g : b;
     const minC = r < g ? (r < b ? r : b) : g < b ? g : b;
     const sat = maxC - minC;
-    // Sleek neutral-slate gray continents: low saturation, mid-tone luminance, subtle cool tint
-    const isGrayLand = sat < 34 && lum >= 95 && lum <= 202 && b >= r && b - r <= 30;
+    // Light neutral-gray continents (RGB ~188-206) separated cleanly from darker/cooler gray deep currents
+    const isGrayLand = sat < 18 && lum >= 175 && lum <= 215;
     return {
       isLand: isGrayLand,
       isPolar,
@@ -643,7 +675,7 @@ function buildBlurredCoreTextures(
   const highData = highImgData.data;
 
   const isNightEarth = theme === 'earth' && variation === 'night';
-  const isThermohaline = theme === 'earth' && variation === 'thermohaline';
+  const isThermohaline = theme === 'earth' && isThermohalineVariation(variation);
   const isAntiqueStyle = variation === 'antique' || variation === 'retro';
 
   for (let p = 0; p < coreW * coreH; p++) {
