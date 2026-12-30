@@ -1083,6 +1083,14 @@ export interface UiStrings {
   pauseRotationDescOrbit: string;
   pauseLevelNorth: string;
   pauseHintLabel: string;
+  pauseLandmarkLabel: string;
+  pauseLandmarkAll: string;
+  pauseLandmarkSingle: string;
+  pauseLandmarkOff: string;
+  pauseLandmarkFontLabel: string;
+  pauseLandmarkFontSmall: string;
+  pauseLandmarkFontMedium: string;
+  pauseLandmarkFontLarge: string;
   pauseUnderlayLabel: string;
   pauseBgmLabel: string;
   pauseBgmOffOption: string;
@@ -1214,6 +1222,14 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     pauseRotationDescOrbit: '北極を上にした安定操作（北極・南極付近で上下回転が止まります）',
     pauseLevelNorth: '北を上へ戻す',
     pauseHintLabel: 'ヒント表示',
+    pauseLandmarkLabel: 'ランドマーク解説',
+    pauseLandmarkAll: 'すべて表示',
+    pauseLandmarkSingle: '1つに制限',
+    pauseLandmarkOff: '出さない',
+    pauseLandmarkFontLabel: '解説の文字サイズ',
+    pauseLandmarkFontSmall: '小',
+    pauseLandmarkFontMedium: '中',
+    pauseLandmarkFontLarge: '大',
     pauseUnderlayLabel: '下絵の見た目調整',
     pauseBgmLabel: 'BGM',
     pauseBgmOffOption: 'OFF（消音）',
@@ -1337,6 +1353,14 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     pauseRotationDescOrbit: 'Keeps North Pole upright (vertical rotation stops near the poles)',
     pauseLevelNorth: 'Align North Up',
     pauseHintLabel: 'Hints',
+    pauseLandmarkLabel: 'Landmark Info',
+    pauseLandmarkAll: 'All',
+    pauseLandmarkSingle: 'Limit to 1',
+    pauseLandmarkOff: 'OFF',
+    pauseLandmarkFontLabel: 'Info Text Size',
+    pauseLandmarkFontSmall: 'Small',
+    pauseLandmarkFontMedium: 'Medium',
+    pauseLandmarkFontLarge: 'Large',
     pauseUnderlayLabel: 'Base Globe Appearance',
     pauseBgmLabel: 'BGM',
     pauseBgmOffOption: 'OFF (Muted)',
@@ -1460,6 +1484,14 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     pauseRotationDescOrbit: 'Garde le pôle Nord en haut (la rotation verticale s’arrête près des pôles)',
     pauseLevelNorth: 'Remettre le Nord en haut',
     pauseHintLabel: 'Indices',
+    pauseLandmarkLabel: 'Infos repères',
+    pauseLandmarkAll: 'Tout',
+    pauseLandmarkSingle: '1 max',
+    pauseLandmarkOff: 'OFF',
+    pauseLandmarkFontLabel: 'Taille du texte',
+    pauseLandmarkFontSmall: 'Petit',
+    pauseLandmarkFontMedium: 'Moyen',
+    pauseLandmarkFontLarge: 'Grand',
     pauseUnderlayLabel: 'Apparence du fond de globe',
     pauseBgmLabel: 'BGM',
     pauseBgmOffOption: 'OFF (Muet)',

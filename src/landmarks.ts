@@ -2,7 +2,25 @@ import * as THREE from 'three';
 import type { GlobeTheme, GlobeVariation } from './types';
 
 export const LANDMARK_RADIUS_RAD = 0.17;
-export const LANDMARK_COVERAGE_THRESHOLD = 0.75;
+export const LANDMARK_COVERAGE_THRESHOLD_MIN = 0.72;
+export const LANDMARK_COVERAGE_THRESHOLD_MAX = 0.92;
+
+/**
+ * Dynamically compute the landmark disk coverage threshold from landmark density D = L / N.
+ * Clamped to [0.72, 0.92]:
+ * - High density (e.g. Geoid L=24, N=24 -> D=1.0): 0.91 (91%) to reduce simultaneous overlaps
+ * - Medium density (e.g. L=40, N=96 -> D≈0.42): ~0.80 (80%)
+ * - Low density (e.g. N=216+ -> D<=0.2): ~0.72–0.76 (72–76%) for brisk pacing
+ */
+export function getLandmarkCoverageThreshold(landmarkCount: number, totalPieces: number): number {
+  if (totalPieces <= 0 || landmarkCount <= 0) return LANDMARK_COVERAGE_THRESHOLD_MIN;
+  const density = landmarkCount / totalPieces;
+  const raw = LANDMARK_COVERAGE_THRESHOLD_MIN + 0.19 * density;
+  return Math.max(
+    LANDMARK_COVERAGE_THRESHOLD_MIN,
+    Math.min(LANDMARK_COVERAGE_THRESHOLD_MAX, raw),
+  );
+}
 
 export interface GlobeLandmark {
   name: string;
@@ -2480,9 +2498,10 @@ export function getPieceCircleRadiusRad(totalPieces: number): number {
 
 /**
  * Find all unshown landmarks for the current theme and variation whose spherical disk
- * (radius R_L) is covered at least LANDMARK_COVERAGE_THRESHOLD (>= 75%) by the union of all
- * currently placed pieces' equivalent circles (radius R_P), and touched by the newly placed piece.
- * Results are ordered by highest coverage first, then closest angular distance to newlyPlacedDir.
+ * (radius R_L) is covered at least the dynamic density-based threshold (72%–92%) by the union of
+ * all currently placed pieces' equivalent circles (radius R_P), and touched by the newly placed
+ * piece. Results are ordered by highest coverage first, then closest angular distance to
+ * newlyPlacedDir.
  */
 export function findNewlyCoveredLandmarks(
   theme: GlobeTheme,
@@ -2501,6 +2520,7 @@ export function findNewlyCoveredLandmarks(
   const pieceRadiusRad = Math.min(Math.PI, getPieceCircleRadiusRad(totalPieces) * 1.28);
   const cosPieceRadius = Math.cos(pieceRadiusRad);
   const maxReachAngle = pieceRadiusRad + LANDMARK_RADIUS_RAD + 1e-4;
+  const coverageThreshold = getLandmarkCoverageThreshold(list.length, totalPieces);
 
   const matched: Array<{ landmark: GlobeLandmark; coverage: number; angleToNew: number }> = [];
 
@@ -2533,7 +2553,7 @@ export function findNewlyCoveredLandmarks(
     if (!touchedByNew) continue;
 
     const coverage = coveredCount / samples.length;
-    if (coverage < LANDMARK_COVERAGE_THRESHOLD) continue;
+    if (coverage < coverageThreshold) continue;
 
     matched.push({ landmark: lm, coverage, angleToNew });
   }

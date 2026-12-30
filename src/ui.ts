@@ -30,6 +30,8 @@ import {
   type GameStateSnapshot,
   type GlobeTheme,
   type GlobeVariation,
+  type LandmarkFontSize,
+  type LandmarkToastMode,
   type PieceCount,
   type PieceInfo,
   type SubdivisionMethod,
@@ -125,6 +127,9 @@ export class GameUI {
   private pauseSeBtn: HTMLButtonElement;
   private pauseFocusBtn: HTMLButtonElement;
   private pauseHintButtons: NodeListOf<HTMLButtonElement>;
+  private pauseLandmarkModeButtons: NodeListOf<HTMLButtonElement>;
+  private pauseLandmarkFontWrap: HTMLElement;
+  private pauseLandmarkFontButtons: NodeListOf<HTMLButtonElement>;
   private pauseLevelNorthBtn: HTMLButtonElement;
   private pauseContrastSlider: HTMLInputElement;
   private pauseContrastValue: HTMLElement;
@@ -244,6 +249,13 @@ export class GameUI {
     this.pauseSeBtn = document.getElementById('btn-pause-se') as HTMLButtonElement;
     this.pauseFocusBtn = document.getElementById('btn-pause-focus') as HTMLButtonElement;
     this.pauseHintButtons = document.querySelectorAll<HTMLButtonElement>('[data-pause-hint]');
+    this.pauseLandmarkModeButtons = document.querySelectorAll<HTMLButtonElement>(
+      '[data-landmark-mode]',
+    );
+    this.pauseLandmarkFontWrap = document.getElementById('pause-landmark-font-wrap')!;
+    this.pauseLandmarkFontButtons = document.querySelectorAll<HTMLButtonElement>(
+      '[data-landmark-font]',
+    );
     this.pauseLevelNorthBtn = document.getElementById('btn-pause-level-north') as HTMLButtonElement;
     this.pauseContrastSlider = document.getElementById('pause-contrast-slider') as HTMLInputElement;
     this.pauseContrastValue = document.getElementById('pause-contrast-value')!;
@@ -455,6 +467,26 @@ export class GameUI {
     setText('pause-hint-label', s.pauseHintLabel);
     this.pauseHintButtons.forEach((btn) => {
       btn.textContent = btn.dataset.pauseHint === 'on' ? s.hintOnShort : s.hintOffShort;
+    });
+    setText('pause-landmark-label', s.pauseLandmarkLabel);
+    this.pauseLandmarkModeButtons.forEach((btn) => {
+      const m = btn.dataset.landmarkMode;
+      btn.textContent =
+        m === 'single'
+          ? s.pauseLandmarkSingle
+          : m === 'off'
+            ? s.pauseLandmarkOff
+            : s.pauseLandmarkAll;
+    });
+    setText('pause-landmark-font-label', s.pauseLandmarkFontLabel);
+    this.pauseLandmarkFontButtons.forEach((btn) => {
+      const f = btn.dataset.landmarkFont;
+      btn.textContent =
+        f === 'small'
+          ? s.pauseLandmarkFontSmall
+          : f === 'large'
+            ? s.pauseLandmarkFontLarge
+            : s.pauseLandmarkFontMedium;
     });
     setText('pause-rotation-label', s.pauseRotationLabel);
     this.pauseRotationButtons.forEach((btn) => {
@@ -1612,6 +1644,30 @@ export class GameUI {
       });
     });
 
+    this.pauseLandmarkModeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = btn.dataset.landmarkMode;
+        const mode: LandmarkToastMode =
+          raw === 'all' || raw === 'off' ? raw : 'single';
+        const snap = this.game.getSnapshot();
+        if (snap.landmarkToastMode === mode) return;
+        this.game.sound.playUi();
+        this.game.setLandmarkToastMode(mode);
+      });
+    });
+
+    this.pauseLandmarkFontButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = btn.dataset.landmarkFont;
+        const size: LandmarkFontSize =
+          raw === 'small' || raw === 'large' ? raw : 'medium';
+        const snap = this.game.getSnapshot();
+        if (snap.landmarkFontSize === size) return;
+        this.game.sound.playUi();
+        this.game.setLandmarkFontSize(size);
+      });
+    });
+
     this.pauseLevelNorthBtn.addEventListener('click', () => {
       this.game.sound.playUi();
       this.game.resume();
@@ -2093,6 +2149,18 @@ export class GameUI {
       btn.classList.toggle('active', isActive);
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
+    this.pauseLandmarkModeButtons.forEach((btn) => {
+      const isActive = btn.dataset.landmarkMode === snap.landmarkToastMode;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+    this.pauseLandmarkFontWrap.classList.toggle('hidden', snap.landmarkToastMode === 'off');
+    this.pauseLandmarkFontButtons.forEach((btn) => {
+      const isActive = btn.dataset.landmarkFont === snap.landmarkFontSize;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+    this.landmarkToastListEl.dataset.fontSize = snap.landmarkFontSize;
     this.hudFocusBtn.classList.toggle('hidden', !snap.hintEnabled || snap.completed);
     this.pauseFocusBtn.classList.toggle('hidden', !snap.hintEnabled || snap.completed);
 

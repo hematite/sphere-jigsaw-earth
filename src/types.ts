@@ -218,6 +218,8 @@ export function getSubdivisionEquivalenceInfo(
 
 export type GameMode = 'relax' | 'timeattack';
 export type RotationMode = 'free' | 'orbit';
+export type LandmarkToastMode = 'all' | 'single' | 'off';
+export type LandmarkFontSize = 'small' | 'medium' | 'large';
 export type GlobeTheme = 'earth' | 'moon' | 'mars' | 'celestial' | 'animal';
 export type GlobeVariation =
   | 'standard'
@@ -252,11 +254,18 @@ export interface GameConfig {
   baseBlur: number; // 0.0 (sharp) .. 1.0 (heavy blur), default 0.5
   baseSaturation: number; // 0.0 (grayscale) .. 1.0 (full color), default 1.0
   rotationMode: RotationMode; // 'free' (trackball) | 'orbit' (north-up clamped)
+  landmarkToastMode: LandmarkToastMode; // 'all' | 'single' | 'off'
+  landmarkFontSize: LandmarkFontSize; // 'small' | 'medium' | 'large'
 }
 
 export type PersistedConfig = Omit<
   GameConfig,
-  'baseContrast' | 'baseBlur' | 'baseSaturation' | 'rotationMode'
+  | 'baseContrast'
+  | 'baseBlur'
+  | 'baseSaturation'
+  | 'rotationMode'
+  | 'landmarkToastMode'
+  | 'landmarkFontSize'
 >;
 
 export interface PersistedRecords {
@@ -305,6 +314,8 @@ export interface GameStateSnapshot {
   baseBlur: number;
   baseSaturation: number;
   rotationMode: RotationMode;
+  landmarkToastMode: LandmarkToastMode;
+  landmarkFontSize: LandmarkFontSize;
   referenceLinesVisible: boolean;
   elapsedSeconds: number;
   selectedPieceId: number | null;
@@ -336,6 +347,8 @@ export interface GameHandle {
   setBaseBlur(blur: number): void;
   setBaseSaturation(saturation: number): void;
   setRotationMode(mode: RotationMode): void;
+  setLandmarkToastMode(mode: LandmarkToastMode): void;
+  setLandmarkFontSize(size: LandmarkFontSize): void;
   setLanguage(lang: 'ja' | 'en' | 'fr'): void;
   levelNorth(): void;
   snapPiece(pieceId?: number): boolean;

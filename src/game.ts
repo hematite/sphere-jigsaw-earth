@@ -33,6 +33,8 @@ import {
   type GameStateSnapshot,
   type GlobeTheme,
   type GlobeVariation,
+  type LandmarkFontSize,
+  type LandmarkToastMode,
   type PersistedConfig,
   type PersistedRecords,
   type PieceCount,
@@ -44,6 +46,47 @@ import {
 
 const STORAGE_KEY = 'spherical_jigsaw_earth_records_v1';
 const PROGRESS_STORAGE_KEY = 'spherical_jigsaw_earth_progress_v1';
+const LANDMARK_PREFS_STORAGE_KEY = 'spherical_jigsaw_landmark_prefs_v1';
+
+function loadLandmarkPrefs(): {
+  landmarkToastMode: LandmarkToastMode;
+  landmarkFontSize: LandmarkFontSize;
+} {
+  try {
+    const raw = window.localStorage?.getItem(LANDMARK_PREFS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<{
+        landmarkToastMode: unknown;
+        landmarkFontSize: unknown;
+      }>;
+      const mode: LandmarkToastMode =
+        parsed.landmarkToastMode === 'all' || parsed.landmarkToastMode === 'off'
+          ? parsed.landmarkToastMode
+          : 'single';
+      const fontSize: LandmarkFontSize =
+        parsed.landmarkFontSize === 'small' || parsed.landmarkFontSize === 'large'
+          ? parsed.landmarkFontSize
+          : 'medium';
+      return { landmarkToastMode: mode, landmarkFontSize: fontSize };
+    }
+  } catch {
+    // Ignore storage access failures
+  }
+  return { landmarkToastMode: 'single', landmarkFontSize: 'medium' };
+}
+
+function saveLandmarkPrefs(mode: LandmarkToastMode, fontSize: LandmarkFontSize): void {
+  try {
+    window.localStorage?.setItem(
+      LANDMARK_PREFS_STORAGE_KEY,
+      JSON.stringify({ landmarkToastMode: mode, landmarkFontSize: fontSize }),
+    );
+  } catch {
+    // Ignore storage access failures
+  }
+}
+
+const INITIAL_LANDMARK_PREFS = loadLandmarkPrefs();
 
 const DEFAULT_CONFIG: GameConfig = {
   pieceCount: 96,
@@ -56,6 +99,8 @@ const DEFAULT_CONFIG: GameConfig = {
   baseBlur: 0.5,
   baseSaturation: 1.0,
   rotationMode: 'free',
+  landmarkToastMode: INITIAL_LANDMARK_PREFS.landmarkToastMode,
+  landmarkFontSize: INITIAL_LANDMARK_PREFS.landmarkFontSize,
 };
 
 function toPersistedConfig(config: GameConfig): PersistedConfig {
@@ -2646,8 +2691,39 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     }
   }
 
+  setLandmarkToastMode(mode: LandmarkToastMode): void {
+    const nextMode: LandmarkToastMode =
+      mode === 'all' || mode === 'off' ? mode : 'single';
+    if (this.config.landmarkToastMode === nextMode) return;
+    this.config.landmarkToastMode = nextMode;
+    saveLandmarkPrefs(this.config.landmarkToastMode, this.config.landmarkFontSize);
+    if (nextMode === 'off') {
+      this.clearLandmarkMarkers();
+      this.emit('dismissLandmarkToast');
+    } else if (nextMode === 'single' && this.activeLandmarkMarkers.length > 1) {
+      while (this.activeLandmarkMarkers.length > 1) {
+        const removed = this.activeLandmarkMarkers.pop()!;
+        this.landmarkMarkersContainer.remove(removed.rootGroup);
+      }
+      this.emit('landmarkToasts', [this.activeLandmarkMarkers[0].landmark]);
+    }
+    this.emitState();
+  }
+
+  setLandmarkFontSize(size: LandmarkFontSize): void {
+    const nextSize: LandmarkFontSize =
+      size === 'small' || size === 'large' ? size : 'medium';
+    if (this.config.landmarkFontSize === nextSize) return;
+    this.config.landmarkFontSize = nextSize;
+    saveLandmarkPrefs(this.config.landmarkToastMode, this.config.landmarkFontSize);
+    this.emitState();
+  }
+
   private checkAndShowLandmarks(placedDir: THREE.Vector3): boolean {
-    // Show landmark toasts & 3D red arrows for ALL unshown landmarks whose disk is covered >= 75%
+    if (this.config.landmarkToastMode === 'off') {
+      return false;
+    }
+    // Show landmark toasts & 3D red arrows for unshown landmarks meeting the dynamic coverage threshold (72%–92%)
     const placedCenterDirs: THREE.Vector3[] = [];
     for (const piece of this.pieces) {
       if (piece.placed) {
@@ -2662,13 +2738,15 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       this.shownLandmarks,
       this.config.variation,
     );
-    if (landmarks.length > 0) {
-      for (const lm of landmarks) {
+    const toShow =
+      this.config.landmarkToastMode === 'single' ? landmarks.slice(0, 1) : landmarks;
+    if (toShow.length > 0) {
+      for (const lm of toShow) {
         this.shownLandmarks.add(lm.name);
       }
-      this.showLandmarkMarkers(landmarks);
+      this.showLandmarkMarkers(toShow);
       this.sound.playLandmark();
-      this.emit('landmarkToasts', landmarks);
+      this.emit('landmarkToasts', toShow);
       return true;
     }
     return false;
@@ -3164,6 +3242,8 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       baseBlur: this.config.baseBlur,
       baseSaturation: this.config.baseSaturation,
       rotationMode: this.config.rotationMode,
+      landmarkToastMode: this.config.landmarkToastMode,
+      landmarkFontSize: this.config.landmarkFontSize,
       referenceLinesVisible: this.referenceLinesGroup.visible,
       elapsedSeconds: this.elapsedSeconds,
       selectedPieceId: this.selectedPieceId,
@@ -3222,6 +3302,8 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       setBaseBlur: (blur) => this.setBaseBlur(blur, true),
       setBaseSaturation: (saturation) => this.setBaseSaturation(saturation, true),
       setRotationMode: (mode) => this.setRotationMode(mode),
+      setLandmarkToastMode: (mode) => this.setLandmarkToastMode(mode),
+      setLandmarkFontSize: (size) => this.setLandmarkFontSize(size),
       setLanguage: (lang) => {
         setLanguage(lang);
         this.syncHandleState();
