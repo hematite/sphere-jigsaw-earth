@@ -23,6 +23,7 @@ import {
 } from './i18n';
 import type { GlobeLandmark } from './landmarks';
 import { getLocalizedLandmark } from './landmarksEn';
+import { getLandmarkLink } from './landmarkLinks';
 import {
   SUBDIVISION_METHODS,
   type GameMode,
@@ -155,7 +156,11 @@ export class GameUI {
     landmark: GlobeLandmark;
     el: HTMLElement;
     titleEl: HTMLElement;
+    linkEl: HTMLAnchorElement;
+    linkTextEl: HTMLElement;
+    linkBadgeEl: HTMLElement;
     bodyEl: HTMLElement;
+    closeBtnEl: HTMLButtonElement;
   }> = [];
 
   private trayGrid: HTMLElement;
@@ -522,10 +527,7 @@ export class GameUI {
 
     // Re-localize all currently visible landmark toasts if open
     for (const item of this.activeLandmarkToasts) {
-      const loc = getLocalizedLandmark(item.landmark, lang);
-      item.titleEl.textContent = `📍 ${loc.name}`;
-      item.bodyEl.textContent = loc.desc;
-      item.el.title = s.hudToastCloseTitle;
+      this.updateLandmarkToastContent(item, lang);
     }
 
     this.updateAudioButtons();
@@ -955,7 +957,7 @@ export class GameUI {
     if (isOtherActive) {
       const activeText = SUBDIVISION_TEXTS[lang][activeMethod];
       this.otherSubdivisionNumEl.textContent = activeText.label;
-      this.otherSubdivisionSubEl.textContent = s.otherSubdivisionsLabel;
+      this.otherSubdivisionSubEl.textContent = activeText.subtitle;
       if (this.otherSubdivisionInfoBadgeEl) {
         this.otherSubdivisionInfoBadgeEl.classList.remove('hidden');
         this.otherSubdivisionInfoBadgeEl.setAttribute('aria-label', s.infoBadgeAria);
@@ -1147,7 +1149,7 @@ export class GameUI {
         const activeText = getLocalizedVariationText(theme, activeOtherVariation.id, lang);
         otherSwatch.style.background = `linear-gradient(135deg, ${activeOtherVariation.swatch[0]} 0%, ${activeOtherVariation.swatch[1]} 100%)`;
         otherName.textContent = activeText.label;
-        otherSub.textContent = s.otherVariationsLabel;
+        otherSub.textContent = activeText.subtitle;
       } else {
         otherSwatch.style.background =
           'conic-gradient(from 45deg, #dfd2b8 0deg 90deg, #34a8d4 90deg 180deg, #ef6f48 180deg 270deg, #e6f2fc 270deg 360deg)';
@@ -2350,51 +2352,111 @@ export class GameUI {
     this.trayGrid.scrollTop = prevScrollTop;
   }
 
+  private updateLandmarkToastContent(
+    item: {
+      landmark: GlobeLandmark;
+      linkEl: HTMLAnchorElement;
+      linkTextEl: HTMLElement;
+      linkBadgeEl: HTMLElement;
+      bodyEl: HTMLElement;
+      closeBtnEl: HTMLButtonElement;
+    },
+    lang: Language,
+  ): void {
+    const loc = getLocalizedLandmark(item.landmark, lang, this.activeVariation);
+    const link = getLandmarkLink(item.landmark, lang);
+    const closeTitle = t(lang).hudToastCloseTitle;
+
+    item.linkEl.href = link.url;
+    item.linkTextEl.textContent = `📍 ${loc.name}`;
+    item.linkBadgeEl.textContent = link.kind === 'wikipedia' ? 'Wikipedia ↗' : 'Google ↗';
+    item.linkEl.title =
+      link.kind === 'wikipedia'
+        ? lang === 'ja'
+          ? `Wikipediaで「${link.label}」を開く`
+          : lang === 'fr'
+            ? `Ouvrir « ${link.label} » sur Wikipédia`
+            : `Open "${link.label}" on Wikipedia`
+        : lang === 'ja'
+          ? `Googleで「${link.label}」を検索`
+          : lang === 'fr'
+            ? `Rechercher « ${link.label} » sur Google`
+            : `Search "${link.label}" on Google`;
+    item.bodyEl.textContent = loc.desc;
+    item.closeBtnEl.title = closeTitle;
+    item.closeBtnEl.setAttribute('aria-label', closeTitle);
+  }
+
   private showLandmarkToasts(landmarks: GlobeLandmark[]): void {
     this.clearLandmarkToasts();
     if (landmarks.length === 0) return;
 
     const lang = this.currentLang;
-    const closeTitle = t(lang).hudToastCloseTitle;
     this.landmarkToastListEl.classList.toggle('is-multi', landmarks.length > 1);
 
     const frag = document.createDocumentFragment();
     for (const landmark of landmarks) {
-      const loc = getLocalizedLandmark(landmark, lang);
-
       const el = document.createElement('div');
       el.className = 'hud-toast is-landmark visible';
       el.setAttribute('role', 'status');
       el.dataset.landmarkName = landmark.name;
-      el.title = closeTitle;
 
-      const closeEl = document.createElement('span');
-      closeEl.className = 'hud-toast-close';
-      closeEl.setAttribute('aria-hidden', 'true');
-      closeEl.textContent = '×';
-
-      const titleEl = document.createElement('div');
-      titleEl.className = 'hud-toast-title';
-      titleEl.textContent = `📍 ${loc.name}`;
-
-      const bodyEl = document.createElement('div');
-      bodyEl.className = 'hud-toast-body';
-      bodyEl.textContent = loc.desc;
-
-      el.appendChild(closeEl);
-      el.appendChild(titleEl);
-      el.appendChild(bodyEl);
-
-      el.addEventListener('pointerdown', (e) => {
+      const closeBtnEl = document.createElement('button');
+      closeBtnEl.type = 'button';
+      closeBtnEl.className = 'hud-toast-close';
+      closeBtnEl.textContent = '×';
+      closeBtnEl.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
       });
-      el.addEventListener('click', (e) => {
+      closeBtnEl.addEventListener('click', (e) => {
         e.stopPropagation();
         this.game.sound.playUi();
         this.dismissSingleLandmarkToast(landmark.name);
       });
 
-      this.activeLandmarkToasts.push({ landmark, el, titleEl, bodyEl });
+      const titleEl = document.createElement('div');
+      titleEl.className = 'hud-toast-title';
+
+      const linkEl = document.createElement('a');
+      linkEl.className = 'hud-toast-link';
+      linkEl.target = '_blank';
+      linkEl.rel = 'noopener noreferrer';
+      linkEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+      linkEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+
+      const linkTextEl = document.createElement('span');
+      linkTextEl.className = 'hud-toast-link-text';
+
+      const linkBadgeEl = document.createElement('span');
+      linkBadgeEl.className = 'hud-toast-link-badge';
+
+      linkEl.appendChild(linkTextEl);
+      linkEl.appendChild(linkBadgeEl);
+      titleEl.appendChild(linkEl);
+
+      const bodyEl = document.createElement('div');
+      bodyEl.className = 'hud-toast-body';
+
+      el.appendChild(closeBtnEl);
+      el.appendChild(titleEl);
+      el.appendChild(bodyEl);
+
+      // Prevent pointer/click events on the toast body from passing through to the 3D globe;
+      // dismissal is handled exclusively by the close button so links can be clicked safely.
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+
+      const item = { landmark, el, titleEl, linkEl, linkTextEl, linkBadgeEl, bodyEl, closeBtnEl };
+      this.updateLandmarkToastContent(item, lang);
+      this.activeLandmarkToasts.push(item);
       frag.appendChild(el);
     }
 

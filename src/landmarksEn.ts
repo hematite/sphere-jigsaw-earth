@@ -1,5 +1,6 @@
 import type { Language } from './i18n';
 import type { GlobeLandmark } from './landmarks';
+import type { GlobeVariation } from './types';
 import { LANDMARK_FR_PART1 } from './landmarksFrPart1';
 import { LANDMARK_FR_PART2 } from './landmarksFrPart2';
 
@@ -1560,11 +1561,110 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
     name: 'Central Australian Inland Sea (Lake Eyre)',
     desc: 'In arid rust-orange Australia, seawater spills from the Southern Ocean into the below-sea-level Lake Eyre Basin and lower Murray plains, forming a vivid blue inland sea.',
   },
+
+  // ================= EARTH_GEOID_LANDMARKS (24) =================
+  'インド洋ジオイド低異常（IOGL）': {
+    name: 'Indian Ocean Geoid Low (IOGL)',
+    desc: 'Earth’s deepest gravity depression (~−106 m), plunging into a deep indigo basin just south of Sri Lanka—linked to ancient subducted Tethys slabs and buoyant lower-mantle plumes.',
+  },
+  '西太平洋・ニューギニア高重力帯': {
+    name: 'West Pacific & New Guinea Geoid High',
+    desc: 'Earth’s tallest geoid bulge (~+85 m), glowing vivid red over New Guinea and Melanesia where dense subducted Pacific slabs concentrate mass beneath the western Pacific.',
+  },
+  '北大西洋・アイスランド高重力帯': {
+    name: 'North Atlantic & Iceland Geoid High',
+    desc: 'A broad crimson-orange swell (~+68 m) spanning Iceland, Britain, and the North Atlantic, shaped by the Mid-Atlantic Ridge and dynamic mantle structure beneath the Iceland hotspot.',
+  },
+  'アンデス山脈・南米西岸高重力帯': {
+    name: 'Andes & Western South America Geoid High',
+    desc: 'An elongated orange-red ridge (~+46 m) tracing South America’s Pacific coast, driven by Nazca plate subduction and the massive crustal root of the Andes.',
+  },
+  'ロス海・西南極ジオイド低異常': {
+    name: 'Ross Sea & West Antarctica Geoid Low',
+    desc: 'A deep blue depression (~−62 m) over the Ross Sea and Marie Byrd Land, reflecting West Antarctica’s thin rifted crust, warm upper mantle, and ice-sheet history.',
+  },
+  'ハドソン湾・氷河後隆起低異常': {
+    name: 'Hudson Bay Post-Glacial Gravity Low',
+    desc: 'A prominent blue gravity trough (~−46 m) centered on Canada’s Hudson Bay—a lingering imprint of the massive Laurentide Ice Sheet, from which the crust is still rebounding.',
+  },
+  '西大西洋・プエルトリコ海溝低異常': {
+    name: 'Western Atlantic & Puerto Rico Low',
+    desc: 'A sharp deep-blue basin (~−50 m) northeast of the Caribbean near Bermuda and the Puerto Rico Trench, combining trench tectonics with regional mantle density deficits.',
+  },
+  '東太平洋・バハ沖低重力帯': {
+    name: 'Eastern Pacific Geoid Low (Off Baja)',
+    desc: 'A broad rounded blue depression (~−38 m) in the eastern Pacific west of Mexico, where hot, low-density upper mantle beneath the East Pacific Rise pulls the geoid inward.',
+  },
+  '日本・マリアナ沈み込み高重力帯': {
+    name: 'Japan & Mariana Subduction Geoid High',
+    desc: 'An orange-red northern wing (~+40 m) stretching from Japan along the Izu–Bonin and Mariana arcs, where cold, dense Pacific lithosphere sinks deep into the mantle.',
+  },
+  '中央アジア・シベリア低重力帯': {
+    name: 'Central Asia & Siberia Geoid Low',
+    desc: 'A wide cyan-to-blue continental gravity trough (~−45 m) across southern Siberia and Kazakhstan, extending northward from the Indian Ocean Geoid Low.',
+  },
+  '南大西洋・クローゼ高重力帯': {
+    name: 'South Atlantic & Crozet Geoid High',
+    desc: 'A wide golden-orange swell (~+38 m) south of Africa across the Southwest Indian Ridge, tied to deep-mantle superplume buoyancy beneath southern Africa.',
+  },
+  '西欧・地中海高重力帯': {
+    name: 'Western Europe & Mediterranean Geoid High',
+    desc: 'A warm yellow-orange positive anomaly (~+35 m) across Western Europe and the western Mediterranean, reflecting Alpine collision and Mediterranean slab remnants.',
+  },
+  'ケルゲレン海台高重力帯': {
+    name: 'Kerguelen Plateau Geoid High',
+    desc: 'A distinct golden-orange rise (~+34 m) in the southern Indian Ocean above the Kerguelen Large Igneous Province—a thick basaltic plateau forged by hotspot volcanism.',
+  },
+  'ウェッデル海・南極縁辺低重力帯': {
+    name: 'Weddell Sea & Antarctic Margin Low',
+    desc: 'A cool blue gravity trough (~−35 m) along the Weddell Sea east of the Antarctic Peninsula, forming part of the negative geoid belt ringing Antarctica.',
+  },
+  '中央インド洋・チャゴス低重力域': {
+    name: 'Central Indian Ocean & Chagos Gravity Trough',
+    desc: 'The broad deep-blue basin extending south from the Indian Ocean Geoid Low across the Chagos–Laccadive Ridge, depressing sea level across the heart of the Indian Ocean.',
+  },
+  'アラビア海・アデン湾低重力帯': {
+    name: 'Arabian Sea & Gulf of Aden Geoid Low',
+    desc: 'A blue negative anomaly forming the northwestern wing of the Indian Ocean Geoid Low, shaped by the Gulf of Aden spreading ridge and warm upper mantle.',
+  },
+  'スマトラ・ジャワ海溝ジオイド急変帯': {
+    name: 'Sumatra–Java Trench Geoid Gradient',
+    desc: 'One of Earth’s steepest geoid slopes, surging from the deep-blue Indian Ocean trough up into the crimson West Pacific bulge along the Sunda subduction zone.',
+  },
+  '大西洋中央海嶺・アゾレス高重力帯': {
+    name: 'Mid-Atlantic Ridge & Azores Geoid High',
+    desc: 'A golden-orange swell (~+26 m) around the Azores in the North Atlantic, buoyed by the Mid-Atlantic triple junction and the Azores hotspot plume.',
+  },
+  '北部アンデス・コロンビア高重力帯': {
+    name: 'Northern Andes & Colombia Geoid High',
+    desc: 'A warm orange-red positive anomaly (~+34 m) over Colombia and Ecuador, reflecting dense subducted slabs and crustal thickening along the Northern Andes.',
+  },
+  '南東太平洋・ベリングスハウゼン低重力帯': {
+    name: 'Southeast Pacific & Bellingshausen Low',
+    desc: 'A cool blue gravity depression (~−30 m) in the Southeast Pacific off southern South America, linking smoothly into the circum-Antarctic negative geoid belt.',
+  },
+  '南太平洋・ポリネシア高重力帯': {
+    name: 'South Pacific & Polynesia Geoid High',
+    desc: 'A broad yellow-orange swell (~+26 m) across French Polynesia, driven by deep mantle upwelling associated with the South Pacific Superswell.',
+  },
+  'アリューシャン弧高重力帯': {
+    name: 'Aleutian Arc Geoid High',
+    desc: 'An elongated yellow-orange ridge (~+22 m) tracing the Aleutian Islands in the North Pacific, aligned with Pacific Plate subduction beneath North America.',
+  },
+  'ヒマラヤ・チベット重力勾配帯': {
+    name: 'Himalaya–Tibet Gravity Transition Zone',
+    desc: 'A dramatic continental gravity transition linking the Indian Ocean Low to the Central Asian trough, shaped by the thick crust of the India–Eurasia collision.',
+  },
+  '赤道膨らみと極扁平（回転楕円体）': {
+    name: 'Equatorial Bulge & Polar Flattening',
+    desc: 'Earth’s rotation bulges the equator outward by ~21 km relative to the poles; the 3D Geoid layers regional gravity undulations atop this oblate spheroid.',
+  },
 };
 
 export function getLocalizedLandmark(
   lm: GlobeLandmark,
   lang: Language,
+  _variation?: GlobeVariation,
 ): LocalizedLandmarkText {
   if (lang === 'en') {
     const en = LANDMARK_EN_BY_JA_NAME[lm.name];

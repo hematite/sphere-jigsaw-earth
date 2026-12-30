@@ -17,11 +17,19 @@ export type PieceCount =
   | 432
   | 480
   | 540
+  | 588
   | 600
   | 720
   | 750
+  | 768
   | 864
-  | 960;
+  | 960
+  | 972
+  | 1080
+  | 1176
+  | 1200
+  | 1500
+  | 1620;
 
 export type SubdivisionMethod =
   | 'octahedron'
@@ -56,14 +64,15 @@ export const SUBDIVISION_METHODS: Record<SubdivisionMethod, SubdivisionMethodMet
     baseQuadCount: 24,
     defaultPieceCount: 96,
     quickOptions: [
-      { count: 24, subLabel: '各面 3分割' },
-      { count: 96, subLabel: '各面 12分割' },
+      { count: 24, subLabel: '2分割/辺' },
+      { count: 96, subLabel: '4分割/辺' },
     ],
     dropdownOptions: [
-      { count: 216, subLabel: '各面 27分割' },
-      { count: 384, subLabel: '各面 48分割' },
-      { count: 600, subLabel: '各面 75分割' },
-      { count: 864, subLabel: '各面 108分割' },
+      { count: 216, subLabel: '6分割/辺' },
+      { count: 384, subLabel: '8分割/辺' },
+      { count: 600, subLabel: '10分割/辺' },
+      { count: 864, subLabel: '12分割/辺' },
+      { count: 1176, subLabel: '14分割/辺' },
     ],
   },
   cube: {
@@ -74,14 +83,15 @@ export const SUBDIVISION_METHODS: Record<SubdivisionMethod, SubdivisionMethodMet
     baseQuadCount: 6,
     defaultPieceCount: 96,
     quickOptions: [
-      { count: 24, subLabel: '各面 4分割' },
-      { count: 96, subLabel: '各面 16分割' },
+      { count: 24, subLabel: '2分割/辺' },
+      { count: 96, subLabel: '4分割/辺' },
     ],
     dropdownOptions: [
-      { count: 216, subLabel: '各面 36分割' },
-      { count: 384, subLabel: '各面 64分割' },
-      { count: 600, subLabel: '各面 100分割' },
-      { count: 864, subLabel: '各面 144分割' },
+      { count: 216, subLabel: '6分割/辺' },
+      { count: 384, subLabel: '8分割/辺' },
+      { count: 600, subLabel: '10分割/辺' },
+      { count: 864, subLabel: '12分割/辺' },
+      { count: 1176, subLabel: '14分割/辺' },
     ],
   },
   tetrahedron: {
@@ -92,14 +102,18 @@ export const SUBDIVISION_METHODS: Record<SubdivisionMethod, SubdivisionMethodMet
     baseQuadCount: 12,
     defaultPieceCount: 48,
     quickOptions: [
-      { count: 12, subLabel: '各面 3分割' },
-      { count: 48, subLabel: '各面 12分割' },
+      { count: 12, subLabel: '2分割/辺' },
+      { count: 48, subLabel: '4分割/辺' },
     ],
     dropdownOptions: [
-      { count: 108, subLabel: '各面 27分割' },
-      { count: 192, subLabel: '各面 48分割' },
-      { count: 300, subLabel: '各面 75分割' },
-      { count: 432, subLabel: '各面 108分割' },
+      { count: 108, subLabel: '6分割/辺' },
+      { count: 192, subLabel: '8分割/辺' },
+      { count: 300, subLabel: '10分割/辺' },
+      { count: 432, subLabel: '12分割/辺' },
+      { count: 588, subLabel: '14分割/辺' },
+      { count: 768, subLabel: '16分割/辺' },
+      { count: 972, subLabel: '18分割/辺' },
+      { count: 1200, subLabel: '20分割/辺' },
     ],
   },
   triacontahedron: {
@@ -110,13 +124,14 @@ export const SUBDIVISION_METHODS: Record<SubdivisionMethod, SubdivisionMethodMet
     baseQuadCount: 30,
     defaultPieceCount: 120,
     quickOptions: [
-      { count: 30, subLabel: '各面 1分割' },
-      { count: 120, subLabel: '各面 4分割' },
+      { count: 30, subLabel: '1分割/辺' },
+      { count: 120, subLabel: '2分割/辺' },
     ],
     dropdownOptions: [
-      { count: 270, subLabel: '各面 9分割' },
-      { count: 480, subLabel: '各面 16分割' },
-      { count: 750, subLabel: '各面 25分割' },
+      { count: 270, subLabel: '3分割/辺' },
+      { count: 480, subLabel: '4分割/辺' },
+      { count: 750, subLabel: '5分割/辺' },
+      { count: 1080, subLabel: '6分割/辺' },
     ],
   },
   icosahedron: {
@@ -127,12 +142,13 @@ export const SUBDIVISION_METHODS: Record<SubdivisionMethod, SubdivisionMethodMet
     baseQuadCount: 60,
     defaultPieceCount: 240,
     quickOptions: [
-      { count: 60, subLabel: '各面 3分割' },
-      { count: 240, subLabel: '各面 12分割' },
+      { count: 60, subLabel: '2分割/辺' },
+      { count: 240, subLabel: '4分割/辺' },
     ],
     dropdownOptions: [
-      { count: 540, subLabel: '各面 27分割' },
-      { count: 960, subLabel: '各面 48分割' },
+      { count: 540, subLabel: '6分割/辺' },
+      { count: 960, subLabel: '8分割/辺' },
+      { count: 1500, subLabel: '10分割/辺' },
     ],
   },
   fullerene: {
@@ -143,10 +159,12 @@ export const SUBDIVISION_METHODS: Record<SubdivisionMethod, SubdivisionMethodMet
     baseQuadCount: 180,
     defaultPieceCount: 180,
     quickOptions: [
-      { count: 180, subLabel: '五角5・六角6分割' },
-      { count: 720, subLabel: '五角20・六角24分割' },
+      { count: 180, subLabel: '2分割/辺' },
+      { count: 720, subLabel: '4分割/辺' },
     ],
-    dropdownOptions: [],
+    dropdownOptions: [
+      { count: 1620, subLabel: '6分割/辺' },
+    ],
   },
 };
 
@@ -209,6 +227,7 @@ export type GlobeVariation =
   | 'thermohaline'
   | 'iceage'
   | 'icefree'
+  | 'geoid'
   | 'elevation'
   | 'retro'
   | 'terraformed'

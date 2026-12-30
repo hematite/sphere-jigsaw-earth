@@ -628,13 +628,15 @@ function buildTriacontahedronBaseQuads(): Quad4[] {
 
 /**
  * Build a complete spherical jigsaw puzzle for any supported subdivision method:
- *  - octahedron:      24 base quads × (N×N) -> 24, 96, 216, 384, 600, 864
- *  - cube:             6 base quads × (N×N) -> 24, 96, 216, 384, 600, 864
- *  - tetrahedron:     12 base quads × (N×N) -> 12, 48, 108, 192, 300, 432
- *  - triacontahedron: 30 base quads × (N×N) -> 30, 120, 270, 480, 750
- *  - icosahedron:     60 base quads × (N×N) -> 60, 240, 540, 960
- *  - fullerene:      180 base quads × (N×N) -> 180, 720
+ *  - octahedron:      24 base quads × (N×N) -> 24, 96, 216, 384, 600, 864, 1176
+ *  - cube:             6 base quads × (N×N) -> 24, 96, 216, 384, 600, 864, 1176
+ *  - tetrahedron:     12 base quads × (N×N) -> 12, 48, 108, 192, 300, 432, 588, 768, 972, 1200
+ *  - triacontahedron: 30 base quads × (N×N) -> 30, 120, 270, 480, 750, 1080
+ *  - icosahedron:     60 base quads × (N×N) -> 60, 240, 540, 960, 1500
+ *  - fullerene:      180 base quads × (N×N) -> 180, 720, 1620
  */
+export type SurfaceRadiusFn = (nx: number, ny: number, nz: number) => number;
+
 export function buildSphericalJigsaw(
   pieceCount: PieceCount,
   earthSampler: EarthMapSampler,
@@ -642,7 +644,12 @@ export function buildSphericalJigsaw(
   method: SubdivisionMethod = 'octahedron',
   generateThumbnails = true,
   includePreviewLines = false,
+  radiusFn?: SurfaceRadiusFn,
 ): SphericalPuzzleBuild {
+  const evalR: SurfaceRadiusFn = radiusFn ?? (() => OUTER_RADIUS);
+  const gridRadiusOffset = OUTER_RADIUS - GRID_LINE_RADIUS;
+  const innerRadiusOffset = OUTER_RADIUS - INNER_RADIUS;
+  const slotRadiusOffset = OUTER_RADIUS - SLOT_RADIUS;
   const baseQuads =
     method === 'cube'
       ? buildCubeBaseQuads()
@@ -667,7 +674,7 @@ export function buildSphericalJigsaw(
           : pieceCount <= 400
             ? 8
             : 6;
-  const thumbSize = pieceCount <= 240 ? 160 : pieceCount <= 400 ? 120 : 96;
+  const thumbSize = pieceCount <= 240 ? 160 : pieceCount <= 400 ? 120 : pieceCount <= 1000 ? 96 : 80;
   const thumbScratch = generateThumbnails ? createThumbnailScratch(thumbSize) : null;
 
   // Step 3 & 4: Subdivide each base quad into N x N sub-quads and canonicalize vertices
@@ -832,13 +839,15 @@ export function buildSphericalJigsaw(
       for (let s = 0; s < pts.length - 1; s++) {
         const a = pts[s];
         const b = pts[s + 1];
+        const ra = evalR(a.x, a.y, a.z) - gridRadiusOffset;
+        const rb = evalR(b.x, b.y, b.z) - gridRadiusOffset;
         gridLinePositions.push(
-          a.x * GRID_LINE_RADIUS,
-          a.y * GRID_LINE_RADIUS,
-          a.z * GRID_LINE_RADIUS,
-          b.x * GRID_LINE_RADIUS,
-          b.y * GRID_LINE_RADIUS,
-          b.z * GRID_LINE_RADIUS,
+          a.x * ra,
+          a.y * ra,
+          a.z * ra,
+          b.x * rb,
+          b.y * rb,
+          b.z * rb,
         );
       }
 
@@ -848,7 +857,8 @@ export function buildSphericalJigsaw(
         for (let s = 0; s < nPts; s++) {
           const p = pts[s];
           const sample = earthSampler.sampleAtDir(p.x, p.y, p.z);
-          edgeRadii[s] = OUTER_RADIUS + (sample.isLand ? 0.005 : 0) + PREVIEW_LINE_CLEARANCE;
+          const edgeElev = sample.isLand && sample.elevation > 0 ? 0.005 : 0;
+          edgeRadii[s] = evalR(p.x, p.y, p.z) + edgeElev + PREVIEW_LINE_CLEARANCE;
         }
         const baseVertIdx = previewRibbonPositions.length / 3;
         const capExtend = previewRibbonHalfWidth * 0.5;
@@ -932,22 +942,26 @@ export function buildSphericalJigsaw(
     let polarSamples = 0;
     let totalSamples = 0;
     const elevGrid: number[][] = [];
+    const baseRadiusGrid: number[][] = [];
 
     for (let iv = 0; iv <= edgeSegments; iv++) {
       const elevRow: number[] = [];
+      const radRow: number[] = [];
       for (let iu = 0; iu <= edgeSegments; iu++) {
         const d = grid[iv][iu];
         const s = earthSampler.sampleAtDir(d.x, d.y, d.z);
         // Subtle low-poly elevation on continents (0 on ocean, up to 0.016 on mountains)
         // Fade elevation to 0 right at the boundary so adjacent piece rims meet smoothly
         const isEdge = iu === 0 || iu === edgeSegments || iv === 0 || iv === edgeSegments;
-        const elev = isEdge ? (s.isLand ? 0.005 : 0) : s.elevation * 0.017;
+        const elev = isEdge ? (s.isLand && s.elevation > 0 ? 0.005 : 0) : s.elevation * 0.017;
         elevRow.push(elev);
+        radRow.push(evalR(d.x, d.y, d.z));
         if (s.isLand) landSamples++;
         if (s.isPolar) polarSamples++;
         totalSamples++;
       }
       elevGrid.push(elevRow);
+      baseRadiusGrid.push(radRow);
     }
 
     let category: PieceCategory = 'ocean';
@@ -972,7 +986,7 @@ export function buildSphericalJigsaw(
     for (let iv = 0; iv <= edgeSegments; iv++) {
       for (let iu = 0; iu <= edgeSegments; iu++) {
         const d = grid[iv][iu];
-        const r = OUTER_RADIUS + elevGrid[iv][iu];
+        const r = baseRadiusGrid[iv][iu] + elevGrid[iv][iu];
         positions.push(d.x * r, d.y * r, d.z * r);
         normals.push(d.x, d.y, d.z);
 
@@ -999,7 +1013,8 @@ export function buildSphericalJigsaw(
     for (let iv = 0; iv <= edgeSegments; iv++) {
       for (let iu = 0; iu <= edgeSegments; iu++) {
         const d = grid[iv][iu];
-        positions.push(d.x * INNER_RADIUS, d.y * INNER_RADIUS, d.z * INNER_RADIUS);
+        const rIn = baseRadiusGrid[iv][iu] - innerRadiusOffset;
+        positions.push(d.x * rIn, d.y * rIn, d.z * rIn);
         normals.push(-d.x, -d.y, -d.z);
         uvs.push(0.5, 0.5);
       }
@@ -1017,18 +1032,26 @@ export function buildSphericalJigsaw(
     }
 
     // 3) Side wall ribbon along the 4 CCW boundary edges
-    const boundaryDirs: { dir: THREE.Vector3; elev: number }[] = [];
+    const boundaryDirs: { dir: THREE.Vector3; baseR: number; elev: number }[] = [];
     for (let iu = 0; iu <= edgeSegments; iu++) {
-      boundaryDirs.push({ dir: grid[0][iu], elev: elevGrid[0][iu] });
+      boundaryDirs.push({ dir: grid[0][iu], baseR: baseRadiusGrid[0][iu], elev: elevGrid[0][iu] });
     }
     for (let iv = 1; iv <= edgeSegments; iv++) {
-      boundaryDirs.push({ dir: grid[iv][edgeSegments], elev: elevGrid[iv][edgeSegments] });
+      boundaryDirs.push({
+        dir: grid[iv][edgeSegments],
+        baseR: baseRadiusGrid[iv][edgeSegments],
+        elev: elevGrid[iv][edgeSegments],
+      });
     }
     for (let iu = edgeSegments - 1; iu >= 0; iu--) {
-      boundaryDirs.push({ dir: grid[edgeSegments][iu], elev: elevGrid[edgeSegments][iu] });
+      boundaryDirs.push({
+        dir: grid[edgeSegments][iu],
+        baseR: baseRadiusGrid[edgeSegments][iu],
+        elev: elevGrid[edgeSegments][iu],
+      });
     }
     for (let iv = edgeSegments - 1; iv >= 1; iv--) {
-      boundaryDirs.push({ dir: grid[iv][0], elev: elevGrid[iv][0] });
+      boundaryDirs.push({ dir: grid[iv][0], baseR: baseRadiusGrid[iv][0], elev: elevGrid[iv][0] });
     }
 
     let innerRadiusRad = Math.PI;
@@ -1040,10 +1063,10 @@ export function buildSphericalJigsaw(
     for (let i = 0; i < nB; i++) {
       const curr = boundaryDirs[i];
       const next = boundaryDirs[(i + 1) % nB];
-      const pTop0 = curr.dir.clone().multiplyScalar(OUTER_RADIUS + curr.elev);
-      const pTop1 = next.dir.clone().multiplyScalar(OUTER_RADIUS + next.elev);
-      const pBot0 = curr.dir.clone().multiplyScalar(INNER_RADIUS);
-      const pBot1 = next.dir.clone().multiplyScalar(INNER_RADIUS);
+      const pTop0 = curr.dir.clone().multiplyScalar(curr.baseR + curr.elev);
+      const pTop1 = next.dir.clone().multiplyScalar(next.baseR + next.elev);
+      const pBot0 = curr.dir.clone().multiplyScalar(curr.baseR - innerRadiusOffset);
+      const pBot1 = next.dir.clone().multiplyScalar(next.baseR - innerRadiusOffset);
 
       const e1 = new THREE.Vector3().subVectors(pTop1, pTop0);
       const e2 = new THREE.Vector3().subVectors(pBot0, pTop0);
@@ -1083,7 +1106,8 @@ export function buildSphericalJigsaw(
     for (let iv = 0; iv <= edgeSegments; iv++) {
       for (let iu = 0; iu <= edgeSegments; iu++) {
         const d = grid[iv][iu];
-        slotPositions.push(d.x * SLOT_RADIUS, d.y * SLOT_RADIUS, d.z * SLOT_RADIUS);
+        const rSlot = baseRadiusGrid[iv][iu] - slotRadiusOffset;
+        slotPositions.push(d.x * rSlot, d.y * rSlot, d.z * rSlot);
         slotNormals.push(d.x, d.y, d.z);
       }
     }
@@ -1091,6 +1115,9 @@ export function buildSphericalJigsaw(
     slotGeometry.setAttribute('position', new THREE.Float32BufferAttribute(slotPositions, 3));
     slotGeometry.setAttribute('normal', new THREE.Float32BufferAttribute(slotNormals, 3));
     slotGeometry.setIndex(topIndices);
+    if (radiusFn) {
+      slotGeometry.computeVertexNormals();
+    }
     slotGeometry.computeBoundingSphere();
 
     const { east, north } = computePieceTangentBasis(centerDir);

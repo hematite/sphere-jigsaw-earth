@@ -100,6 +100,11 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
       body: '赤〜オレンジの表層暖流と青〜シアンの深層寒流が地球を巡るグローバル・コンベアベルトを手がかりに組み立てられます。',
     },
     {
+      badge: 'テーマ・地球',
+      title: '非球面ジオイド＆重力異常マップ',
+      body: 'インド洋の深い凹みと西太平洋・アイスランドの膨らみを3D形状と重力異常カラー・くっきりした海岸線で再現した「ジオイド」を遊べます。',
+    },
+    {
       badge: 'テーマ・月面',
       title: '地球地図風の月「テラフォーム」',
       body: 'クレーターが並ぶ標準月面に加え、月海に青い海と緑の大地・海岸線が広がる地球地図風の「テラフォーム」も遊べます。',
@@ -121,13 +126,13 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     },
     {
       badge: '分割手法',
-      title: '正四面体（12〜432ピース）',
-      body: '最もシンプルな正多面体ベース。気軽に遊べる12ピースから432ピースまで、独特の3回対称な曲面分割が楽しめます。',
+      title: '正四面体分割',
+      body: '最もシンプルな正多面体ベース。気軽に遊べる12ピースから細かい分割まで、独特の3回対称な曲面分割が楽しめます。',
     },
     {
       badge: '分割手法',
-      title: '菱形三十面体（30〜750ピース）',
-      body: '30枚の黄金菱形で球面を覆う美しい分割手法。30・120・270・480・750ピースの菱形ピースが心地よく噛み合います。',
+      title: '菱形三十面体分割',
+      body: '30枚の黄金菱形で球面を覆う美しい分割手法。30ピースから細かな菱形グリッドまで心地よく噛み合います。',
     },
     {
       badge: '分割手法',
@@ -137,12 +142,12 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     {
       badge: '分割手法',
       title: 'C60フラーレン分割',
-      body: 'サッカーボール状の五角形と六角形をベースにした特殊分割。180・720ピースの歯ごたえある構成です。',
+      body: 'サッカーボール状の五角形と六角形をベースにした特殊分割。歯ごたえのある多角形ベースの球面パズルを楽しめます。',
     },
     {
       badge: '分割手法',
-      title: '正二十面体（最大960ピース）',
-      body: '球面に最も均一に近い20面体ベースの分割。60ピースから最大960ピースまで緻密な形状を楽しめます。',
+      title: '正二十面体分割',
+      body: '球面に最も均一に近い20面体ベースの分割。60ピースから緻密な細分割まで均一な形状を楽しめます。',
     },
     {
       badge: 'ゲームモード',
@@ -168,6 +173,16 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
       badge: 'サウンド',
       title: '多彩なBGMと音量調整',
       body: 'カフェ・ジャズ・宇宙・自然・ニュース・天気予報など全11曲のBGMと音量を、プレイ中もいつでも切り替えられます。',
+    },
+    {
+      badge: '自動保存',
+      title: 'パズル進行の自動保存',
+      body: 'はめたピース・経過時間・ピース形状は自動で保存されます。いつでもタイトルの「つづきから再開」から途中再開できます。',
+    },
+    {
+      badge: '自動保存',
+      title: '設定オプションの自動保存',
+      body: 'テーマ・バリエーション・分割手法・ピース数・BGM/SE設定・言語は自動保存されます。回転モードと下絵スライダーは再読込時に初期値へ戻ります。',
     },
     {
       badge: '制作メモ',
@@ -199,6 +214,11 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
       body: 'Follow the global ocean conveyor belt—warm coral surface currents and cool cyan deep flows—against crisp gray continents.',
     },
     {
+      badge: 'Earth Theme',
+      title: 'Non-Spherical Geoid & Gravity Map',
+      body: 'Explore Earth’s sculpted 3D Geoid—featuring the Indian Ocean Gravity Low, West Pacific bulge, bold coastlines, and gravity anomaly colors.',
+    },
+    {
       badge: 'Moon Theme',
       title: 'Earth-Style Terraformed Moon',
       body: 'Beyond classic craters, explore a Terraformed Moon with deep blue seas, turquoise coasts, and lush green highlands.',
@@ -220,13 +240,13 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     },
     {
       badge: 'Subdivision',
-      title: 'Tetrahedron (12–432 pcs)',
-      body: 'Built on the simplest Platonic solid—enjoy a breezy 12-piece warm-up up to 432 pieces with 3-fold spherical symmetry.',
+      title: 'Tetrahedron Split',
+      body: 'Built on the simplest Platonic solid—enjoy a breezy 12-piece warm-up up to intricate meshes with 3-fold spherical symmetry.',
     },
     {
       badge: 'Subdivision',
-      title: 'Rhombic Triacontahedron (30–750 pcs)',
-      body: '30 golden rhombic faces tiling the sphere—offering uniquely balanced 30, 120, 270, 480, and 750-piece puzzles.',
+      title: 'Rhombic Triacontahedron',
+      body: '30 golden rhombic faces tiling the sphere—offering uniquely balanced rhombic puzzles from 30 pieces to fine grids.',
     },
     {
       badge: 'Subdivision',
@@ -236,12 +256,12 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     {
       badge: 'Subdivision',
       title: 'C60 Fullerene Split',
-      body: 'A soccer-ball pentagon-and-hexagon topology offering uniquely shaped 180- and 720-piece puzzles.',
+      body: 'A soccer-ball pentagon-and-hexagon topology offering uniquely shaped, challenging polyhedral puzzles.',
     },
     {
       badge: 'Subdivision',
-      title: 'Icosahedron (up to 960 pcs)',
-      body: 'Near-uniform 20-face spherical subdivision scaling from 60 pieces all the way up to 960 intricate pieces.',
+      title: 'Icosahedron Split',
+      body: 'Near-uniform 20-face spherical subdivision scaling from 60 pieces to finely detailed spherical grids.',
     },
     {
       badge: 'Game Modes',
@@ -267,6 +287,16 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
       badge: 'Audio',
       title: '11 BGM Tracks & Volume',
       body: 'Choose from 11 tracks—Cafe, Jazz, Cosmos, Nature, News, and Weather—and adjust volume anytime during play.',
+    },
+    {
+      badge: 'Auto-Save',
+      title: 'Puzzle Progress Auto-Save',
+      body: 'Placed pieces, elapsed time, and piece shapes are saved automatically so you can resume anytime from "Continue Saved Puzzle".',
+    },
+    {
+      badge: 'Auto-Save',
+      title: 'Options Auto-Save',
+      body: 'Theme, variation, split method, piece count, BGM/SE settings, and language are saved automatically, while rotation mode and visual sliders reset to defaults on reload.',
     },
     {
       badge: 'About',
@@ -298,6 +328,11 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
       body: 'Suivez le grand tapis roulant océanique — courants chauds corail en surface et flux froids cyan en profondeur — sur des continents gris.',
     },
     {
+      badge: 'Thème Terre',
+      title: 'Géoïde 3D & Anomalies de gravité',
+      body: 'Découvrez le Géoïde non sphérique de la Terre : creux de l’océan Indien, bosse du Pacifique Ouest, côtes marquées et carte gravimétrique.',
+    },
+    {
       badge: 'Thème Lune',
       title: 'Lune terraformée façon Terre',
       body: 'Au-delà des cratères classiques, explorez une Lune terraformée aux mers bleues, côtes turquoise et hauts plateaux verdoyants.',
@@ -319,13 +354,13 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     },
     {
       badge: 'Subdivision',
-      title: 'Tétraèdre (12–432 pcs)',
-      body: 'Basé sur le plus simple solide de Platon : de 12 pièces détente jusqu’à 432 pièces à symétrie sphérique d’ordre 3.',
+      title: 'Subdivision Tétraèdre',
+      body: 'Basé sur le plus simple solide de Platon : d’un échauffement détente à 12 pièces jusqu’aux maillages fins à symétrie d’ordre 3.',
     },
     {
       badge: 'Subdivision',
-      title: 'Triacontaèdre rhombique (30–750 pcs)',
-      body: '30 losanges d’or pavant la sphère pour des puzzles équilibrés de 30, 120, 270, 480 et 750 pièces.',
+      title: 'Triacontaèdre rhombique',
+      body: '30 losanges d’or pavant la sphère pour des puzzles équilibrés, de 30 pièces jusqu’aux grilles losangées très fines.',
     },
     {
       badge: 'Subdivision',
@@ -335,12 +370,12 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     {
       badge: 'Subdivision',
       title: 'Découpage Fullerène C60',
-      body: 'Une topologie ballon de football à pentagones et hexagones offrant des puzzles originaux de 180 et 720 pièces.',
+      body: 'Une topologie ballon de football à pentagones et hexagones offrant des puzzles polyédriques originaux et exigeants.',
     },
     {
       badge: 'Subdivision',
-      title: 'Icosaèdre (jusqu’à 960 pcs)',
-      body: 'Subdivision quasi uniforme à 20 faces, allant de 60 pièces jusqu’à un défi minutieux de 960 pièces.',
+      title: 'Subdivision Icosaèdre',
+      body: 'Subdivision quasi uniforme à 20 faces, allant de 60 pièces jusqu’aux défis sphériques très détaillés.',
     },
     {
       badge: 'Modes de jeu',
@@ -366,6 +401,16 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
       badge: 'Audio',
       title: '11 musiques BGM & Volume',
       body: 'Choisissez parmi 11 pistes — Café, Jazz, Cosmos, Nature, Actu et Météo — et réglez le volume à tout moment.',
+    },
+    {
+      badge: 'Sauvegarde',
+      title: 'Sauvegarde auto de la partie',
+      body: 'Les pièces placées, le temps écoulé et la forme des pièces sont sauvegardés automatiquement pour reprendre à tout moment via « Reprendre la partie sauvegardée ».',
+    },
+    {
+      badge: 'Sauvegarde',
+      title: 'Sauvegarde auto des options',
+      body: 'Le thème, la variante, la subdivision, le nombre de pièces, l’audio BGM/SE et la langue sont sauvegardés ; le mode de rotation et les curseurs visuels reviennent par défaut au rechargement.',
     },
     {
       badge: 'À propos',
@@ -544,6 +589,13 @@ const TERRAFORM_BADGES_EN: Record<PieceCategory, string> = { land: 'Land', ocean
 const TERRAFORM_FILTERS_FR: Record<TrayFilter, string> = { all: 'Tout', land: 'Terre', ocean: 'Mer', polar: 'Calottes' };
 const TERRAFORM_BADGES_FR: Record<PieceCategory, string> = { land: 'Terre', ocean: 'Mer', polar: 'Pôle' };
 
+const GEOID_FILTERS_JA: Record<TrayFilter, string> = { all: 'すべて', land: '高重力', ocean: '低重力', polar: '極' };
+const GEOID_BADGES_JA: Record<PieceCategory, string> = { land: '高', ocean: '低', polar: '極' };
+const GEOID_FILTERS_EN: Record<TrayFilter, string> = { all: 'All', land: 'High', ocean: 'Low', polar: 'Polar' };
+const GEOID_BADGES_EN: Record<PieceCategory, string> = { land: 'High', ocean: 'Low', polar: 'Pol' };
+const GEOID_FILTERS_FR: Record<TrayFilter, string> = { all: 'Tout', land: 'Positif', ocean: 'Négatif', polar: 'Pôles' };
+const GEOID_BADGES_FR: Record<PieceCategory, string> = { land: 'Haut', ocean: 'Bas', polar: 'Pôle' };
+
 export const VARIATION_TEXTS: Record<
   Language,
   Record<GlobeTheme, Partial<Record<GlobeVariation, VariationTextMeta>>>
@@ -557,6 +609,12 @@ export const VARIATION_TEXTS: Record<
       thermohaline: { label: '熱塩循環', subtitle: '表層・深層海流' },
       iceage: { label: '氷河期', subtitle: '最終氷期・陸橋' },
       icefree: { label: '氷解後', subtitle: '海面+65m・無氷極地' },
+      geoid: {
+        label: 'ジオイド',
+        subtitle: '重力異常・非球面',
+        filterLabels: GEOID_FILTERS_JA,
+        badgeLabels: GEOID_BADGES_JA,
+      },
     },
     moon: {
       standard: { label: '標準', subtitle: 'クレーター' },
@@ -596,6 +654,12 @@ export const VARIATION_TEXTS: Record<
       thermohaline: { label: 'Thermohaline', subtitle: 'Ocean Conveyor' },
       iceage: { label: 'Ice Age', subtitle: 'Last Glacial Max' },
       icefree: { label: 'Ice-Free Earth', subtitle: '+65m Sea · No Polar Ice' },
+      geoid: {
+        label: 'Geoid',
+        subtitle: 'Gravity Anomaly · 3D',
+        filterLabels: GEOID_FILTERS_EN,
+        badgeLabels: GEOID_BADGES_EN,
+      },
     },
     moon: {
       standard: { label: 'Standard', subtitle: 'Craters' },
@@ -635,6 +699,12 @@ export const VARIATION_TEXTS: Record<
       thermohaline: { label: 'Thermohaline', subtitle: 'Courants profonds' },
       iceage: { label: 'Âge glaciaire', subtitle: 'Dernier glaciaire' },
       icefree: { label: 'Sans glace', subtitle: 'Mer +65 m · Sans pôles' },
+      geoid: {
+        label: 'Géoïde',
+        subtitle: 'Anomalie de gravité',
+        filterLabels: GEOID_FILTERS_FR,
+        badgeLabels: GEOID_BADGES_FR,
+      },
     },
     moon: {
       standard: { label: 'Standard', subtitle: 'Cratères' },
@@ -699,34 +769,45 @@ export const SUBDIVISION_TEXTS: Record<Language, Record<SubdivisionMethod, Subdi
   },
 };
 
-const POLYHEDRON_FACE_COUNTS: Record<SubdivisionMethod, number> = {
-  octahedron: 8,
+const POLYHEDRON_BASE_QUAD_COUNTS: Record<SubdivisionMethod, number> = {
+  octahedron: 24,
   cube: 6,
-  tetrahedron: 4,
+  tetrahedron: 12,
   triacontahedron: 30,
-  icosahedron: 20,
-  fullerene: 32,
+  icosahedron: 60,
+  fullerene: 180,
 };
 
 /**
- * Returns the localized per-face division count label for a piece count button/dropdown item.
- * e.g., Octahedron 24 pcs -> "各面 3分割" / "3 / face"
- *       C60 Fullerene 180 pcs -> "五角5・六角6分割" / "5/pent · 6/hex"
+ * Number of base-quad edges along one polyhedron face edge:
+ * - Quad-face polyhedra (cube, rhombic triacontahedron): 1 base-quad edge per face edge.
+ * - Triangular / pentagonal / hexagonal-face polyhedra (octahedron, tetrahedron, icosahedron,
+ *   C60 fullerene): each face edge is split at its midpoint into 2 base-quad edges.
+ */
+const POLYHEDRON_EDGE_QUAD_FACTOR: Record<SubdivisionMethod, number> = {
+  octahedron: 2,
+  cube: 1,
+  tetrahedron: 2,
+  triacontahedron: 1,
+  icosahedron: 2,
+  fullerene: 2,
+};
+
+/**
+ * Returns the localized pieces-per-edge label for a piece count button/dropdown item.
+ * e.g., Octahedron 96 pcs -> "4分割/辺" / "4 per edge" / "4 par arête"
  */
 export function getPerFaceSplitLabel(
   method: SubdivisionMethod,
   count: PieceCount,
   lang: Language = currentLanguage,
 ): string {
-  if (method === 'fullerene') {
-    const mult = Math.max(1, Math.round(count / 180));
-    const pent = 5 * mult;
-    const hex = 6 * mult;
-    return lang === 'ja' ? `五角${pent}・六角${hex}分割` : `${pent}/pent · ${hex}/hex`;
-  }
-  const faces = POLYHEDRON_FACE_COUNTS[method] ?? 8;
-  const perFace = Math.max(1, Math.round(count / faces));
-  return lang === 'ja' ? `各面 ${perFace}分割` : `${perFace} / face`;
+  const baseQuads = POLYHEDRON_BASE_QUAD_COUNTS[method] ?? 24;
+  const subdivisions = Math.max(1, Math.round(Math.sqrt(count / baseQuads)));
+  const edgePieces = subdivisions * (POLYHEDRON_EDGE_QUAD_FACTOR[method] ?? 1);
+  if (lang === 'ja') return `${edgePieces}分割/辺`;
+  if (lang === 'fr') return `${edgePieces} par arête`;
+  return `${edgePieces} per edge`;
 }
 
 export function getLocalizedSubdivisionDualInfo(
@@ -736,9 +817,9 @@ export function getLocalizedSubdivisionDualInfo(
   if (lang === 'fr') {
     switch (method) {
       case 'octahedron':
-        return 'Polyèdre dual : Cube. Géométriquement identique au Cube dans ce jeu pour tous les nombres de pièces communs (24–864 pcs) — diviser chaque face de l’octaèdre en 3 quadrilatères produit exactement le même maillage sphérique de 24 quadrilatères qu’un découpage 2×2 par face du cube.';
+        return 'Polyèdre dual : Cube. Géométriquement identique au Cube dans ce jeu pour tous les nombres de pièces communs — diviser chaque face de l’octaèdre en 3 quadrilatères produit exactement le même maillage sphérique de 24 quadrilatères qu’un découpage 2×2 par face du cube.';
       case 'cube':
-        return 'Polyèdre dual : Octaèdre. Géométriquement identique à l’Octaèdre dans ce jeu pour tous les nombres de pièces communs (24–864 pcs) — un découpage 2×2 par face du cube produit exactement le même maillage sphérique de 24 quadrilatères que la division de chaque face de l’octaèdre en 3 quadrilatères.';
+        return 'Polyèdre dual : Octaèdre. Géométriquement identique à l’Octaèdre dans ce jeu pour tous les nombres de pièces communs — un découpage 2×2 par face du cube produit exactement le même maillage sphérique de 24 quadrilatères que la division de chaque face de l’octaèdre en 3 quadrilatères.';
       case 'tetrahedron':
         return 'Polyèdre dual : Tétraèdre (auto-dual). Avec 4 sommets et 4 faces, échanger faces et sommets redonne un tétraèdre régulier — le seul solide de Platon auto-dual.';
       case 'triacontahedron':
@@ -752,9 +833,9 @@ export function getLocalizedSubdivisionDualInfo(
   if (lang === 'en') {
     switch (method) {
       case 'octahedron':
-        return 'Dual polyhedron: Cube. Geometrically identical to Cube in this game at all matching piece counts (24–864 pcs)—splitting each octahedron face into 3 quads produces the exact same 24-quad spherical mesh as a 2×2 split per cube face.';
+        return 'Dual polyhedron: Cube. Geometrically identical to Cube in this game at all matching piece counts—splitting each octahedron face into 3 quads produces the exact same 24-quad spherical mesh as a 2×2 split per cube face.';
       case 'cube':
-        return 'Dual polyhedron: Octahedron. Geometrically identical to Octahedron in this game at all matching piece counts (24–864 pcs)—a 2×2 split per cube face produces the exact same 24-quad spherical mesh as splitting each octahedron face into 3 quads.';
+        return 'Dual polyhedron: Octahedron. Geometrically identical to Octahedron in this game at all matching piece counts—a 2×2 split per cube face produces the exact same 24-quad spherical mesh as splitting each octahedron face into 3 quads.';
       case 'tetrahedron':
         return 'Dual polyhedron: Tetrahedron (self-dual). With 4 vertices and 4 faces, swapping faces and vertices produces another regular tetrahedron—the only self-dual Platonic solid.';
       case 'triacontahedron':
@@ -768,9 +849,9 @@ export function getLocalizedSubdivisionDualInfo(
 
   switch (method) {
     case 'octahedron':
-      return '双対多面体：立方体（正六面体）。このゲーム内の「立方体」と全ピース数（24〜864ピース）で幾何学的に同一の分割になります。正八面体の各面3分割（24四角形）と立方体の各面2×2分割が完全に一致します。';
+      return '双対多面体：立方体（正六面体）。このゲーム内の「立方体」と全ピース数で幾何学的に同一の分割になります。正八面体の各面3分割（24四角形）と立方体の各面2×2分割が完全に一致します。';
     case 'cube':
-      return '双対多面体：正八面体。このゲーム内の「正八面体」と全ピース数（24〜864ピース）で幾何学的に同一の分割になります。立方体の各面2×2分割と正八面体の各面3分割（24四角形）が完全に一致します。';
+      return '双対多面体：正八面体。このゲーム内の「正八面体」と全ピース数で幾何学的に同一の分割になります。立方体の各面2×2分割と正八面体の各面3分割（24四角形）が完全に一致します。';
     case 'tetrahedron':
       return '双対多面体：正四面体（自己双対）。頂点と面がどちらも4つずつあり、面と頂点を入れ替えても再び同じ正四面体になる唯一のプラトン立体です。';
     case 'triacontahedron':

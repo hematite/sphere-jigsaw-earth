@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GlobeTheme, GlobeVariation } from './types';
+import { getGeoidHeightNormalized, isGeoidVariation } from './geoid';
 
 export interface EarthSample {
   isLand: boolean;
@@ -205,6 +206,18 @@ export const GLOBE_VARIATIONS: Record<GlobeTheme, GlobeVariationMeta[]> = {
       sideColor: 0xe6f0e8,
       gridColor: 0x8cc8ef,
     },
+    {
+      id: 'geoid',
+      label: 'ジオイド',
+      subtitle: '重力異常・非球面',
+      textureUrl: 'assets/textures/earth_geoid_v7_1.png',
+      swatch: ['#3450cc', '#dc4e3e'],
+      atmosphereColor: '#7de2f5',
+      sideColor: 0xf4f2eb,
+      gridColor: 0xa4e2f8,
+      filterLabels: { all: 'すべて', land: '高重力', ocean: '低重力', polar: '極' },
+      badgeLabels: { land: '高', ocean: '低', polar: '極' },
+    },
   ],
   moon: [
     {
@@ -334,6 +347,13 @@ export function normalizeVariation(theme: GlobeTheme, v: unknown): GlobeVariatio
     !isValidVariation(theme, v)
   ) {
     migrated = 'thermohaline';
+  } else if (
+    theme === 'earth' &&
+    typeof v === 'string' &&
+    v.startsWith('geoid') &&
+    !isValidVariation(theme, v)
+  ) {
+    migrated = 'geoid';
   } else if (theme === 'moon' && (v === 'terraformed2' || v === 'terraformed3')) {
     migrated = 'terraformed';
   }
@@ -502,6 +522,15 @@ function classifyThemePixel(
     return { isLand: true, isPolar, elevation: elev };
   }
 
+  if (isGeoidVariation(theme, variation)) {
+    const isPolar = absLat > 66;
+    // Positive anomalies are warm (red/orange: r significantly higher than g and b),
+    // negative anomalies are royal/indigo blue on the Atlas base.
+    // Keep artificial elevation at 0 so the true 3D geoid radius function defines surface relief cleanly.
+    const isPositiveAnomaly = r > g + 14 && r > b + 14;
+    return { isLand: isPositiveAnomaly, isPolar, elevation: 0 };
+  }
+
   // Standard, Topographic, and Illustrated Atlas Earth
   const maxC = r > g ? (r > b ? r : b) : g > b ? g : b;
   const minC = r < g ? (r < b ? r : b) : g < b ? g : b;
@@ -597,6 +626,17 @@ function createSamplerFromPixels(
     const latDeg = (latRad * 180) / Math.PI;
 
     const [r, g, b] = sampleRgbAtUV(u, v);
+    if (isGeoidVariation(theme, variation)) {
+      const h = getGeoidHeightNormalized(nx, ny, nz);
+      return {
+        isLand: h >= 0,
+        isPolar: Math.abs(latDeg) > 66,
+        elevation: 0,
+        r,
+        g,
+        b,
+      };
+    }
     const cls = classifyThemePixel(r, g, b, latDeg, theme, variation);
     return {
       isLand: cls.isLand,
@@ -676,6 +716,7 @@ function buildBlurredCoreTextures(
 
   const isNightEarth = theme === 'earth' && variation === 'night';
   const isThermohaline = theme === 'earth' && isThermohalineVariation(variation);
+  const isGeoid = isGeoidVariation(theme, variation);
   const isAntiqueStyle = variation === 'antique' || variation === 'retro';
 
   for (let p = 0; p < coreW * coreH; p++) {
@@ -702,6 +743,15 @@ function buildBlurredCoreTextures(
       src[i] = Math.round(desatR * 0.62 + 12);
       src[i + 1] = Math.round(desatG * 0.62 + 18);
       src[i + 2] = Math.round(desatB * 0.66 + 28);
+      src[i + 3] = 255;
+    } else if (isGeoid) {
+      // Softly muted scientific slate-tinted gravity field so placed pieces pop cleanly
+      const desatR = r * 0.72 + lum * 0.28;
+      const desatG = g * 0.72 + lum * 0.28;
+      const desatB = b * 0.72 + lum * 0.28;
+      src[i] = Math.round(desatR * 0.64 + 28 * 0.36);
+      src[i + 1] = Math.round(desatG * 0.64 + 38 * 0.36);
+      src[i + 2] = Math.round(desatB * 0.68 + 56 * 0.36);
       src[i + 3] = 255;
     } else if (isAntiqueStyle) {
       // Warm muted parchment tone for antique/retro styles
@@ -753,6 +803,11 @@ function buildBlurredCoreTextures(
       outR = satR * oceanSc * (1 - land) + (r * landSc + 6) * land;
       outG = satG * oceanSc * (1 - land) + (g * landSc + 7) * land;
       outB = satB * oceanSc * (1 - land) + (b * landSc + 9) * land;
+    } else if (isGeoid) {
+      // Preserve true gravity anomaly color scale cleanly without earth land/ocean tinting
+      outR = satR * 0.96;
+      outG = satG * 0.96;
+      outB = satB * 0.96;
     } else if (isAntiqueStyle) {
       const sc = 0.94 + 0.12 * (1 - land);
       outR = satR * sc + (1 - land) * 10 - land * 8;

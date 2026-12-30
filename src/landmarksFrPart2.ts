@@ -758,4 +758,102 @@ export const LANDMARK_FR_PART2: Record<string, LocalizedLandmarkText> = {
     name: 'Mer intérieure centrale australienne (lac Eyre)',
     desc: 'Dans l’Australie aride couleur rouille, l’eau de mer venue de l’océan Austral se déverse dans le bassin du lac Eyre, situé sous le niveau de la mer, et dans les basses plaines du Murray pour former une mer intérieure bleu vif.',
   },
+
+  // ================= EARTH_GEOID_LANDMARKS (24) =================
+  'インド洋ジオイド低異常（IOGL）': {
+    name: 'Creux du géoïde de l’océan Indien (IOGL)',
+    desc: 'La plus profonde dépression gravimétrique sur Terre (~−106 m), creusée en indigo intense au sud du Sri Lanka — liée aux anciens panneaux de la Téthys et aux panaches chauds du manteau inférieur.',
+  },
+  '西太平洋・ニューギニア高重力帯': {
+    name: 'Bosse du géoïde du Pacifique Ouest et Nouvelle-Guinée',
+    desc: 'Le plus haut renflement du géoïde terrestre (~+85 m), rouge vif de la Nouvelle-Guinée à la Mélanésie, où les plaques pacifiques denses en subduction concentrent la masse en profondeur.',
+  },
+  '北大西洋・アイスランド高重力帯': {
+    name: 'Bosse du géoïde d’Islande et Atlantique Nord',
+    desc: 'Un vaste bombement rouge-orangé (~+68 m) couvrant l’Islande, les îles Britanniques et l’Atlantique Nord, façonné par la dorsale médio-atlantique et le point chaud islandais.',
+  },
+  'アンデス山脈・南米西岸高重力帯': {
+    name: 'Bosse du géoïde des Andes',
+    desc: 'Une crête orangée allongée (~+46 m) longeant la côte pacifique de l’Amérique du Sud, produite par la subduction de la plaque de Nazca et l’épaisse racine crustale andine.',
+  },
+  'ロス海・西南極ジオイド低異常': {
+    name: 'Creux du géoïde de la mer de Ross',
+    desc: 'Une profonde cuvette bleue (~−62 m) sur la mer de Ross et l’Antarctique occidental, reflétant une croûte amincie par le rifting, un manteau chaud et l’histoire des calottes glaciaires.',
+  },
+  'ハドソン湾・氷河後隆起低異常': {
+    name: 'Creux gravimétrique de la baie d’Hudson',
+    desc: 'Une dépression bleue marquée (~−46 m) centrée sur la baie d’Hudson au Canada — empreinte de l’immense inlandsis laurentidien dont la croûte poursuit encore son rebond post-glaciaire.',
+  },
+  '西大西洋・プエルトリコ海溝低異常': {
+    name: 'Creux de l’Atlantique Ouest et Porto Rico',
+    desc: 'Une cuvette bleu foncé (~−50 m) au nord-est des Caraïbes près des Bermudes et de la fosse de Porto Rico, combinant tectonique de fosse et déficit de densité mantellique.',
+  },
+  '東太平洋・バハ沖低重力帯': {
+    name: 'Creux du géoïde du Pacifique Est',
+    desc: 'Une large dépression bleue arrondie (~−38 m) à l’ouest du Mexique, où le manteau supérieur chaud et peu dense de la dorsale du Pacifique Est abaisse localement le géoïde.',
+  },
+  '日本・マリアナ沈み込み高重力帯': {
+    name: 'Bosse de subduction Japon–Mariannes',
+    desc: 'Une aile nord orangée (~+40 m) s’étirant du Japon aux arcs d’Izu–Bonin et des Mariannes, où la lithosphère pacifique froide et dense plonge profondément dans le manteau.',
+  },
+  '中央アジア・シベリア低重力帯': {
+    name: 'Creux du géoïde d’Asie centrale et Sibérie',
+    desc: 'Un vaste sillon gravimétrique cyan à bleu (~−45 m) traversant la Sibérie méridionale et le Kazakhstan, prolongeant vers le nord le creux de l’océan Indien.',
+  },
+  '南大西洋・クローゼ高重力帯': {
+    name: 'Bosse du géoïde de l’Atlantique Sud et Crozet',
+    desc: 'Un large renflement jaune-orangé (~+38 m) au sud de l’Afrique le long de la dorsale sud-ouest indienne, lié à la dynamique profonde du superpanache africain.',
+  },
+  '西欧・地中海高重力帯': {
+    name: 'Bosse d’Europe occidentale et Méditerranée',
+    desc: 'Une anomalie positive jaune-orangé (~+35 m) sur l’Europe de l’Ouest et la Méditerranée occidentale, reflet de la collision alpine et des fragments de plaques subduites.',
+  },
+  'ケルゲレン海台高重力帯': {
+    name: 'Bosse du plateau des Kerguelen',
+    desc: 'Un relief gravimétrique doré (~+34 m) au cœur de l’océan Indien austral, au-dessus de l’épais plateau basaltique forgé par le volcanisme du point chaud des Kerguelen.',
+  },
+  'ウェッデル海・南極縁辺低重力帯': {
+    name: 'Creux de la mer de Weddell',
+    desc: 'Une bande bleue de gravité négative (~−35 m) longeant la mer de Weddell à l’est de la péninsule Antarctique, maillon de la ceinture négative entourant le continent austral.',
+  },
+  '中央インド洋・チャゴス低重力域': {
+    name: 'Bassin gravimétrique de l’océan Indien central',
+    desc: 'Un vaste creux bleu profond s’étendant au sud de l’IOGL à travers la dorsale Chagos–Laquedives, abaissant le géoïde au cœur de l’océan Indien.',
+  },
+  'アラビア海・アデン湾低重力帯': {
+    name: 'Creux de la mer d’Arabie et du golfe d’Aden',
+    desc: 'Une anomalie bleue négative formant l’aile nord-ouest du creux indien, façonnée par la dorsale d’expansion du golfe d’Aden et un manteau supérieur chaud.',
+  },
+  'スマトラ・ジャワ海溝ジオイド急変帯': {
+    name: 'Gradient du géoïde de la fosse de la Sonde',
+    desc: 'L’une des pentes du géoïde les plus abruptes sur Terre, passant du creux bleu de l’océan Indien au bombement rouge du Pacifique Ouest le long de la subduction de la Sonde.',
+  },
+  '大西洋中央海嶺・アゾレス高重力帯': {
+    name: 'Bosse du géoïde des Açores',
+    desc: 'Un bombement doré (~+26 m) autour des Açores dans l’Atlantique Nord, soutenu par le point triple médio-atlantique et le point chaud des Açores.',
+  },
+  '北部アンデス・コロンビア高重力帯': {
+    name: 'Bosse du géoïde des Andes du Nord',
+    desc: 'Une anomalie positive orangée (~+34 m) sur la Colombie et l’Équateur, reflet de la subduction complexe et de l’épaississement crustal des Andes septentrionales.',
+  },
+  '南東太平洋・ベリングスハウゼン低重力帯': {
+    name: 'Creux du Pacifique Sud-Est (Bellingshausen)',
+    desc: 'Une dépression gravimétrique bleue (~−30 m) au large du sud de l’Amérique du Sud, se fondant dans la ceinture négative qui entoure l’Antarctique.',
+  },
+  '南太平洋・ポリネシア高重力帯': {
+    name: 'Bosse du géoïde de Polynésie',
+    desc: 'Un large renflement jaune-orangé (~+26 m) sur la Polynésie française, porté par les remontées mantelliques profondes du superpanache du Pacifique Sud.',
+  },
+  'アリューシャン弧高重力帯': {
+    name: 'Bosse du géoïde de l’arc des Aléoutiennes',
+    desc: 'Une crête jaune-orangé allongée (~+22 m) longeant les îles Aléoutiennes dans le Pacifique Nord, alignée sur la subduction de la plaque pacifique.',
+  },
+  'ヒマラヤ・チベット重力勾配帯': {
+    name: 'Zone de transition gravimétrique Himalaya–Tibet',
+    desc: 'Une transition continentale marquée reliant le creux indien au sillon d’Asie centrale, façonnée par la croûte épaisse issue de la collision Inde–Eurasie.',
+  },
+  '赤道膨らみと極扁平（回転楕円体）': {
+    name: 'Renflement équatorial et aplatissement polaire',
+    desc: 'La rotation terrestre dilate l’équateur d’environ 21 km par rapport aux pôles ; le géoïde 3D superpose les anomalies régionales de gravité à cet ellipsoïde aplati.',
+  },
 };

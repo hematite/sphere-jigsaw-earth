@@ -17,6 +17,7 @@ import {
   type EarthTextures,
 } from './earthMap';
 import { buildSphericalJigsaw, type GeneratedPiece } from './sphericalJigsaw';
+import { GEOID_MAX_RADIUS, getGeoidRadiusFromCoords, isGeoidVariation } from './geoid';
 import { findNewlyCoveredLandmarks, type GlobeLandmark } from './landmarks';
 import { getLanguage, setLanguage, t } from './i18n';
 import { SoundSystem } from './audio';
@@ -309,7 +310,10 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   // Scene hierarchy
   private globeGroup: THREE.Group;
   private coreMesh: THREE.Mesh;
+  private coreBaseDirs: Float32Array;
   private atmosphereMesh: THREE.Mesh;
+  private atmoBaseDirs: Float32Array;
+  private isGeoidActive = false;
   private piecesGroup: THREE.Group;
   private gridLines: THREE.LineSegments | null = null;
   private previewLines: THREE.Mesh | null = null;
@@ -688,6 +692,17 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
 
     // Geodesic icosahedral base sphere eliminates polar vertex pinching
     const coreGeo = new THREE.IcosahedronGeometry(0.946, 5);
+    const corePosAttr = coreGeo.getAttribute('position');
+    this.coreBaseDirs = new Float32Array(corePosAttr.count * 3);
+    for (let i = 0; i < corePosAttr.count; i++) {
+      const vx = corePosAttr.getX(i);
+      const vy = corePosAttr.getY(i);
+      const vz = corePosAttr.getZ(i);
+      const invLen = 1 / Math.max(1e-8, Math.hypot(vx, vy, vz));
+      this.coreBaseDirs[i * 3] = vx * invLen;
+      this.coreBaseDirs[i * 3 + 1] = vy * invLen;
+      this.coreBaseDirs[i * 3 + 2] = vz * invLen;
+    }
     this.coreMesh = new THREE.Mesh(coreGeo, this.coreMaterial);
     this.globeGroup.add(this.coreMesh);
 
@@ -722,13 +737,24 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       opacity: 0.72,
       depthWrite: false,
     });
-    const refBuilt = this.buildReferenceLines();
+    const refBuilt = this.buildReferenceLines(false);
     this.referenceLinesGroup = refBuilt.group;
     this.refEclipticLine = refBuilt.eclipticLine;
     this.globeGroup.add(this.referenceLinesGroup);
 
     // Subtle pastel Fresnel atmosphere halo
     const atmoGeo = new THREE.SphereGeometry(1.095, 48, 32);
+    const atmoPosAttr = atmoGeo.getAttribute('position');
+    this.atmoBaseDirs = new Float32Array(atmoPosAttr.count * 3);
+    for (let i = 0; i < atmoPosAttr.count; i++) {
+      const vx = atmoPosAttr.getX(i);
+      const vy = atmoPosAttr.getY(i);
+      const vz = atmoPosAttr.getZ(i);
+      const invLen = 1 / Math.max(1e-8, Math.hypot(vx, vy, vz));
+      this.atmoBaseDirs[i * 3] = vx * invLen;
+      this.atmoBaseDirs[i * 3 + 1] = vy * invLen;
+      this.atmoBaseDirs[i * 3 + 2] = vz * invLen;
+    }
     this.atmoMaterial = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       transparent: true,
@@ -954,10 +980,16 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     return new THREE.Points(geo, mat);
   }
 
-  private buildReferenceLines(): { group: THREE.Group; eclipticLine: THREE.Line } {
+  private getSurfaceRadius(dir: THREE.Vector3): number {
+    return this.isGeoidActive ? getGeoidRadiusFromCoords(dir.x, dir.y, dir.z) : 1.0;
+  }
+
+  private buildReferenceLines(isGeoid: boolean): { group: THREE.Group; eclipticLine: THREE.Line } {
     const group = new THREE.Group();
     group.name = 'BaseReferenceLines';
-    const R = 0.9495; // Between coreMesh (0.946) and piece INNER_RADIUS (0.952)
+    const refOffset = 1.0 - 0.9495; // Between coreMesh (R - 0.054) and piece INNER_RADIUS (R - 0.048)
+    const evalRefR = (x: number, y: number, z: number): number =>
+      (isGeoid ? getGeoidRadiusFromCoords(x, y, z) : 1.0) - refOffset;
 
     const makeCircle = (
       segments: number,
@@ -968,7 +1000,8 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       for (let i = 0; i <= segments; i++) {
         const t = (i / segments) * Math.PI * 2;
         const [x, y, z] = sample(t);
-        pts.push(x * R, y * R, z * R);
+        const r = evalRefR(x, y, z);
+        pts.push(x * r, y * r, z * r);
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -990,7 +1023,11 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
         const cosLat = Math.cos(lat);
         const sinLat = Math.sin(lat);
         // Matches dirToEquirectUV: +Y = North Pole, +Z = 0 deg, +X = 90 deg E
-        pts.push(cosLat * sinLon * R, sinLat * R, cosLat * cosLon * R);
+        const ux = cosLat * sinLon;
+        const uy = sinLat;
+        const uz = cosLat * cosLon;
+        const r = evalRefR(ux, uy, uz);
+        pts.push(ux * r, uy * r, uz * r);
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -1022,6 +1059,55 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     group.add(eclipticLine);
 
     return { group, eclipticLine };
+  }
+
+  private applyGlobeDeformation(isGeoid: boolean): void {
+    if (this.isGeoidActive === isGeoid) return;
+    this.isGeoidActive = isGeoid;
+
+    // 1) Deform base globe coreMesh (radius = R(d) - 0.054)
+    const corePos = this.coreMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const coreOffset = 1.0 - 0.946;
+    for (let i = 0; i < corePos.count; i++) {
+      const dx = this.coreBaseDirs[i * 3];
+      const dy = this.coreBaseDirs[i * 3 + 1];
+      const dz = this.coreBaseDirs[i * 3 + 2];
+      const r = (isGeoid ? getGeoidRadiusFromCoords(dx, dy, dz) : 1.0) - coreOffset;
+      corePos.setXYZ(i, dx * r, dy * r, dz * r);
+    }
+    corePos.needsUpdate = true;
+    this.coreMesh.geometry.computeVertexNormals();
+    this.coreMesh.geometry.computeBoundingSphere();
+
+    // 2) Deform Fresnel atmosphere halo so it hugs the geoid silhouette (radius = R(d) + 0.095)
+    const atmoPos = this.atmosphereMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < atmoPos.count; i++) {
+      const dx = this.atmoBaseDirs[i * 3];
+      const dy = this.atmoBaseDirs[i * 3 + 1];
+      const dz = this.atmoBaseDirs[i * 3 + 2];
+      const r = (isGeoid ? getGeoidRadiusFromCoords(dx, dy, dz) : 1.0) + 0.095;
+      atmoPos.setXYZ(i, dx * r, dy * r, dz * r);
+    }
+    atmoPos.needsUpdate = true;
+    this.atmosphereMesh.geometry.computeVertexNormals();
+    this.atmosphereMesh.geometry.computeBoundingSphere();
+
+    // 3) Rebuild equator & meridian reference lines on the deformed surface
+    const prevVisible = this.referenceLinesGroup.visible;
+    const prevEclipticVisible = this.refEclipticLine.visible;
+    this.globeGroup.remove(this.referenceLinesGroup);
+    this.referenceLinesGroup.traverse((obj) => {
+      if (obj instanceof THREE.Line) obj.geometry.dispose();
+    });
+    const rebuilt = this.buildReferenceLines(isGeoid);
+    this.referenceLinesGroup = rebuilt.group;
+    this.refEclipticLine = rebuilt.eclipticLine;
+    this.referenceLinesGroup.visible = prevVisible;
+    this.refEclipticLine.visible = prevEclipticVisible;
+    this.globeGroup.add(this.referenceLinesGroup);
+
+    // 4) Update drag raycast bounding sphere radius
+    this.dragSphere.radius = isGeoid ? GEOID_MAX_RADIUS + HOVER_OFFSET : DRAG_SPHERE_RADIUS;
   }
 
   private async ensureThemeTextures(
@@ -1064,6 +1150,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   ): void {
     this.earthTextures = textures;
     const style = getResolvedGlobeStyle(textures.theme, textures.variation);
+    this.applyGlobeDeformation(isGeoidVariation(textures.theme, textures.variation));
 
     this.earthCubeUniforms.uAlbedoCube.value = cubemaps.albedoTarget.texture;
     this.coreContrastUniforms.uCoreLowCube.value = cubemaps.coreLowTarget.texture;
@@ -1407,6 +1494,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       this.config.subdivisionMethod,
       !assembledPreview,
       assembledPreview,
+      this.isGeoidActive ? getGeoidRadiusFromCoords : undefined,
     );
 
     // Hint grid lines on the globe core
@@ -2046,7 +2134,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       const dir = landmark.dir.clone().normalize();
       const rootGroup = new THREE.Group();
       rootGroup.name = `LandmarkMarker:${landmark.name}`;
-      rootGroup.position.copy(dir);
+      rootGroup.position.copy(dir).multiplyScalar(this.getSurfaceRadius(dir));
       if (dir.y < -0.9999) {
         rootGroup.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
       } else {
@@ -2316,7 +2404,30 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.pointerNdc.y = -((effectiveY - rect.top) / rect.height) * 2 + 1;
 
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-    const hit = this.raycaster.ray.intersectSphere(this.dragSphere, this.rayHitPoint);
+    let hit = this.raycaster.ray.intersectSphere(this.dragSphere, this.rayHitPoint);
+
+    if (hit && this.isGeoidActive) {
+      // Refine ray intersection onto the actual deformed geoid hover surface R(dir) + HOVER_OFFSET
+      const rayOrigin = this.raycaster.ray.origin;
+      const rayDir = this.raycaster.ray.direction;
+      let t = this.rayHitPoint.distanceTo(rayOrigin);
+      const localTmp = new THREE.Vector3();
+      const hitTmp = new THREE.Vector3();
+      for (let iter = 0; iter < 4; iter++) {
+        hitTmp.copy(rayOrigin).addScaledVector(rayDir, t);
+        localTmp.copy(hitTmp);
+        this.globeGroup.worldToLocal(localTmp).normalize();
+        const desiredR = getGeoidRadiusFromCoords(localTmp.x, localTmp.y, localTmp.z) + HOVER_OFFSET;
+        const curR = hitTmp.length();
+        const radialDot = hitTmp.dot(rayDir) / Math.max(1e-6, curR);
+        if (Math.abs(radialDot) < 0.08) break;
+        t += (desiredR - curR) / radialDot;
+        if (t <= 0) break;
+      }
+      if (t > 0) {
+        this.rayHitPoint.copy(rayOrigin).addScaledVector(rayDir, t);
+      }
+    }
 
     if (hit) {
       this.dragHasHitGlobe = true;
@@ -2329,7 +2440,10 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       this.dragNearTarget = angle < snapAngle;
 
       this.computeDragPieceQuaternion(p, localHit, angle, p.mesh.quaternion);
-      p.mesh.position.copy(localHit).multiplyScalar(HOVER_OFFSET);
+      const radialHover = this.isGeoidActive
+        ? (this.getSurfaceRadius(localHit) - this.getSurfaceRadius(p.data.centerDir)) + HOVER_OFFSET
+        : HOVER_OFFSET;
+      p.mesh.position.copy(localHit).multiplyScalar(radialHover);
       p.mesh.visible = true;
 
       // Update glowing target hint intensity
@@ -2654,9 +2768,10 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       sp.active = true;
       sp.age = 0;
       sp.maxAge = 0.55 + Math.random() * 0.45;
+      const surfaceR = this.getSurfaceRadius(localDir) + 0.03;
       sp.pos
         .copy(localDir)
-        .multiplyScalar(1.03)
+        .multiplyScalar(surfaceR)
         .addScaledVector(t1, Math.cos(angle) * spread)
         .addScaledVector(t2, Math.sin(angle) * spread);
 
