@@ -820,9 +820,9 @@ export const LANDMARK_FR_PART2: Record<string, LocalizedLandmarkText> = {
     name: 'Bassin gravimétrique de l’océan Indien central',
     desc: 'Un vaste creux bleu profond s’étendant au sud de l’IOGL à travers la dorsale Chagos–Laquedives, abaissant le géoïde au cœur de l’océan Indien.',
   },
-  'アラビア海・アデン湾低重力帯': {
-    name: 'Creux de la mer d’Arabie et du golfe d’Aden',
-    desc: 'Une anomalie bleue négative formant l’aile nord-ouest du creux indien, façonnée par la dorsale d’expansion du golfe d’Aden et un manteau supérieur chaud.',
+  '東南極氷床（極扁平と氷の台地）': {
+    name: 'Calotte de l’Antarctique oriental (aplatissement polaire et dôme)',
+    desc: 'Immense dôme glaciaire culminant vers 3 800 m en Antarctique oriental. Malgré l’aplatissement polaire dû à la rotation terrestre, son épaisse masse de glace forme un vaste plateau au-dessus des creux austraux.',
   },
   'スマトラ・ジャワ海溝ジオイド急変帯': {
     name: 'Gradient du géoïde de la fosse de la Sonde',
@@ -832,9 +832,9 @@ export const LANDMARK_FR_PART2: Record<string, LocalizedLandmarkText> = {
     name: 'Bosse du géoïde des Açores',
     desc: 'Un bombement doré (~+26 m) autour des Açores dans l’Atlantique Nord, soutenu par le point triple médio-atlantique et le point chaud des Açores.',
   },
-  '北部アンデス・コロンビア高重力帯': {
-    name: 'Bosse du géoïde des Andes du Nord',
-    desc: 'Une anomalie positive orangée (~+34 m) sur la Colombie et l’Équateur, reflet de la subduction complexe et de l’épaississement crustal des Andes septentrionales.',
+  'チンボラソ山（地球中心からの最遠点）': {
+    name: 'Mont Chimborazo (sommet le plus éloigné du centre)',
+    desc: 'Volcan équatorien des Andes (6 263 m) situé près de l’équateur. Grâce au renflement équatorial (~21 km) et à la bosse du géoïde, son sommet est environ 2,1 km plus loin du centre terrestre que l’Everest à l’échelle réelle.',
   },
   '南東太平洋・ベリングスハウゼン低重力帯': {
     name: 'Creux du Pacifique Sud-Est (Bellingshausen)',
@@ -848,12 +848,137 @@ export const LANDMARK_FR_PART2: Record<string, LocalizedLandmarkText> = {
     name: 'Bosse du géoïde de l’arc des Aléoutiennes',
     desc: 'Une crête jaune-orangé allongée (~+22 m) longeant les îles Aléoutiennes dans le Pacifique Nord, alignée sur la subduction de la plaque pacifique.',
   },
-  'ヒマラヤ・チベット重力勾配帯': {
-    name: 'Zone de transition gravimétrique Himalaya–Tibet',
-    desc: 'Une transition continentale marquée reliant le creux indien au sillon d’Asie centrale, façonnée par la croûte épaisse issue de la collision Inde–Eurasie.',
+  'ヒマラヤ山脈・エベレスト（海抜最高峰）': {
+    name: 'Himalaya et mont Everest (plus haut sommet au-dessus du géoïde)',
+    desc: 'Culminant à 8 848 m au-dessus de la surface du géoïde le long de la collision Inde–Eurasie. Plus proche du centre terrestre que le Chimborazo à l’échelle réelle, il forme le plus haut relief du modèle 3D.',
   },
   '赤道膨らみと極扁平（回転楕円体）': {
     name: 'Renflement équatorial et aplatissement polaire',
     desc: 'La rotation terrestre dilate l’équateur d’environ 21 km par rapport aux pôles ; le géoïde 3D superpose les anomalies régionales de gravité à cet ellipsoïde aplati.',
+  },
+  // ================= EARTH_TELECOM_LANDMARKS (20) =================
+  'シャップ式腕木通信網（パリ中枢）': {
+    name: 'Réseau de télégraphie optique Chappe (centre de Paris)',
+    desc: 'Premier réseau de télécommunication optique longue distance au monde, inauguré en France en 1794. Rayonnant de Paris sur près de 5 000 km et prolongé vers Bruxelles, Amsterdam, Venise et Madrid, il inspira les réseaux optiques à travers toute l’Europe.',
+  },
+  '大西洋横断海底電信ケーブル（バレンティア島）': {
+    name: 'Câble télégraphique transatlantique (île de Valentia)',
+    desc: 'Point d’atterrage européen des câbles transatlantiques de 1858 et 1866 posés par le Great Eastern, réduisant la durée d’un message entre l’Europe et l’Amérique de dix jours de bateau à quelques minutes.',
+  },
+  'ハーツ・コンテント陸揚げ局（大西洋電信・北米端）': {
+    name: 'Station de Heart’s Content (Terre-Neuve)',
+    desc: 'Terminus nord-américain du câble télégraphique transatlantique de 1866, relié via Halifax à New York et ouvrant l’ère moderne des communications intercontinentales instantanées.',
+  },
+  'ポースカーノ海底ケーブル局（オール・レッド・ライン起点）': {
+    name: 'Station de Porthcurno (cœur de la « All-Red Line »)',
+    desc: 'Anse de Cornouailles devenue le centre névralgique du réseau télégraphique impérial britannique : les câbles sépia s’y élancent vers Lisbonne, Gibraltar, Suez, l’Inde, Singapour et l’Australie.',
+  },
+  'ジブラルタル〜マルタ〜スエズ海底通信回廊': {
+    name: 'Corridor sous-marin Gibraltar–Malte–Suez',
+    desc: 'Grande artère méditerranéenne reliant l’Europe à l’Asie, des câbles télégraphiques du XIXe siècle aux dorsales optiques SEA-ME-WE modernes convergeant entre Marseille, Palerme et Alexandrie.',
+  },
+  '紅海・ジブチ海底光ファイバーチョークポイント': {
+    name: 'Goulot optique de la mer Rouge et de Djibouti',
+    desc: 'Point de passage stratégique du détroit de Bab el-Mandeb où la majorité du trafic Internet Europe–Asie côtoie l’ancienne ligne télégraphique Suez–Aden.',
+  },
+  'インド・ヨーロッパ電信線（ベルリン〜テヘラン〜カラチ）': {
+    name: 'Ligne télégraphique indo-européenne (1870)',
+    desc: 'Ligne terrestre de 11 000 km achevée par Siemens en 1870, reliant Londres à Karachi et Calcutta via Berlin, Varsovie, Odessa, Tbilissi et Téhéran en moins de 30 minutes.',
+  },
+  'ムンバイ・チェンナイ海底ケーブル陸揚げ拠点': {
+    name: 'Pôles d’atterrage de Mumbai et Chennai',
+    desc: 'Principaux nœuds optiques d’Asie du Sud reliant les câbles de la mer d’Arabie (Europe et Moyen-Orient) à ceux du golfe du Bengale (Asie du Sud-Est et Australie) via les dorsales terrestres indiennes.',
+  },
+  'シンガポール・マラッカ海峡光ファイバー結節点': {
+    name: 'Carrefour optique de Singapour et du détroit de Malacca',
+    desc: 'Plus grand nœud de câbles sous-marins d’Asie entre océan Indien, mer de Chine méridionale et mer de Java, prolongeant les lignes impériales des années 1870 par des dizaines de fibres optiques.',
+  },
+  'オーストラリア大陸縦断電信線（ダーウィン〜アデレード）': {
+    name: 'Ligne télégraphique transaustralienne (1872)',
+    desc: 'Ligne terrestre de 3 200 km achevée en 1872 à travers l’Outback, reliant Adélaïde au câble sous-marin de la mer de Java à Darwin et mettant les villes australiennes à quelques heures de Londres.',
+  },
+  'シベリア横断電信線（モスクワ〜イルクーツク〜ウラジオストク）': {
+    name: 'Ligne télégraphique transsibérienne (1871)',
+    desc: 'Réseau terrestre achevé en 1871 à travers l’Eurasie septentrionale, reliant Saint-Pétersbourg et Moscou à Vladivostok par l’Oural et la Sibérie pour connecter l’Europe à l’Asie de l’Est.',
+  },
+  '長崎・大北電信会社海底ケーブル（日本初の国際電信）': {
+    name: 'Câble de la Grande Compagnie du Nord à Nagasaki (1871)',
+    desc: 'Premiers câbles télégraphiques sous-marins internationaux du Japon, posés en 1871 depuis Vladivostok et Shanghai par la compagnie danoise GNTC, intégrant le Japon de Meiji au réseau mondial.',
+  },
+  '房総・志摩 太平洋横断光ファイバー陸揚げ拠点': {
+    name: 'Stations optiques transpacifiques de Chiba et Shima',
+    desc: 'Principaux points d’atterrage japonais à Chikura et Shima, où les câbles optiques transpacifiques vers l’Amérique du Nord croisent les grandes liaisons asiatiques vers Hong Kong, Taïwan et Singapour.',
+  },
+  'グアム・ミッドウェー 太平洋海底ケーブル中継点': {
+    name: 'Relais sous-marins de Guam et Midway',
+    desc: 'Îles-relais stratégiques du Pacifique ouvertes dès 1903 par le câble télégraphique Commercial Pacific et toujours incontournables aujourd’hui pour la fibre entre Japon, Asie du Sud-Est, Australie et États-Unis.',
+  },
+  'ハワイ・ファニング島 歴史的太平洋横断電信網': {
+    name: 'Câbles télégraphiques historiques du Pacifique (Hawaï & Fanning)',
+    desc: 'Achevés en 1902–1903, le Commercial Pacific Cable américain (San Francisco–Hawaï–Manille) et le câble britannique All-Red (Canada–Fanning–Fidji–Australie) refermèrent enfin la ceinture télégraphique mondiale.',
+  },
+  '北米大陸横断電信線（ニューヨーク〜サンフランシスコ）': {
+    name: 'Premier télégraphe transcontinental américain (1861)',
+    desc: 'Achevé par Western Union en 1861 via Omaha et Salt Lake City entre New York et San Francisco, il mit immédiatement fin à l’épopée du Pony Express.',
+  },
+  '大西洋光ファイバー幹線（ニューヨーク〜欧州）': {
+    name: 'Dorsales optiques de l’Atlantique Nord',
+    desc: 'Corridor sous-marin le plus capacitaire au monde, reliant à très faible latence la côte Est américaine (New York, Virginia Beach) au Royaume-Uni, à la France et à l’Espagne via MAREA et les câbles TAT.',
+  },
+  'フォルタレザ南大西洋海底ケーブルハブ': {
+    name: 'Nœud sud-atlantique de Fortaleza',
+    desc: 'Carrefour majeur des câbles sous-marins sud-américains au nord-est du Brésil, héritier du câble de 1874 et aujourd’hui relié directement à l’Europe (EllaLink) et à l’Afrique (SACS).',
+  },
+  'アフリカ周回海底光ファイバー網（2Africa・喜望峰）': {
+    name: 'Anneau optique circumafricain (2Africa & Le Cap)',
+    desc: 'Boucle optique sous-marine d’environ 45 000 km ceinturant l’Afrique depuis l’Europe via l’Afrique de l’Ouest, le cap de Bonne-Espérance, l’Afrique de l’Est et la mer Rouge.',
+  },
+  'シドニー〜オークランド〜北米 南太平洋光ケーブル網': {
+    name: 'Corridor optique du Pacifique Sud (Southern Cross)',
+    desc: 'Faisceau de fibres reliant l’Australie et la Nouvelle-Zélande à la côte Ouest américaine via les Fidji et Hawaï, sur les traces insulaires du câble télégraphique impérial de 1902.',
+  },
+  'イースタン・エクステンション南方電信網（シンガポール〜香港〜上海）': {
+    name: 'Câble austral Eastern Extension (Singapour–Hong Kong–Shanghai)',
+    desc: 'Inauguré en 1871 via Saïgon et Fuzhou puis prolongé vers Manille en 1880, cet axe britannique relia directement l’Inde et l’Europe à la Chine et au Japon par le sud.',
+  },
+  '東アジア海底電信網（長崎〜釜山〜京城・琉球〜台湾）': {
+    name: 'Réseau télégraphique d’Asie de l’Est (Corée, Ryūkyū & Taïwan)',
+    desc: 'Des câbles Nagasaki–Busan–Séoul (1884) et Ryūkyū–Taipei–Fuzhou (1887–1897) jusqu’à la liaison Tokyo–Ogasawara–Guam (1906), ces lignes intégrèrent étroitement le Japon à l’Asie et au Pacifique.',
+  },
+  '大西洋オール・レッド線（カーボベルデ〜セントヘレナ〜ケープタウン）': {
+    name: 'All-Red Line atlantique (Cap-Vert–Sainte-Hélène–Le Cap)',
+    desc: 'Posée en 1899–1901 depuis Lisbonne et le Cap-Vert via l’Ascension et Sainte-Hélène jusqu’au Cap, elle compléta le câble côtier ouest-africain sur une route impériale directe.',
+  },
+  '東アフリカ・インド洋オール・レッド電信網（アデン〜ザンジバル〜モーリシャス〜パース）': {
+    name: 'Réseau télégraphique d’Afrique de l’Est et de l’océan Indien',
+    desc: 'Reliant la ligne côtière Aden–Zanzibar–Mozambique–Durban–Le Cap (1879) au câble transindien Durban–Maurice–îles Cocos–Perth (1901), ce réseau unit directement l’Afrique australe à l’Australie.',
+  },
+  'アンデス横断電信線・南米太平洋沿岸ケーブル': {
+    name: 'Télégraphe transandin et câble pacifique sud-américain',
+    desc: 'La ligne terrestre transandine de 1872 entre Buenos Aires et Valparaíso rejoignit les câbles pacifiques (1875–1882) via Lima, Guayaquil et Panama jusqu’au golfe du Mexique et aux États-Unis.',
+  },
+  'カリブ海・中米海底電信網（ハバナ〜キングストン〜パナマ）': {
+    name: 'Réseau télégraphique des Caraïbes (La Havane–Kingston–Panama)',
+    desc: 'Amorcé en 1867 entre Key West et La Havane, ce premier maillage caraïbe rayonnait depuis Kingston vers Panama, Porto Rico, Trinité et le nord-est du Brésil (Belém–Recife).',
+  },
+  'ドーバー海峡海底電信ケーブル（カレー〜ドーバー・1850〜1851年）': {
+    name: 'Câble sous-marin du pas de Calais (Calais–Douvres, 1850–1851)',
+    desc: 'Premier câble télégraphique sous-marin opérationnel au monde, posé en 1850 puis armé durablement en 1851 entre Calais et Douvres, reliant directement Paris et Lille à Londres.',
+  },
+  '英国海軍腕木通信網（ロンドン〜ポーツマス・プリマス・ディール）': {
+    name: 'Télégraphe optique de l’Amirauté britannique (Portsmouth, Plymouth & Deal)',
+    desc: 'Exploité de 1796 à 1847, ce réseau à volets puis à sémaphores reliait Londres aux ports navals de Portsmouth, Plymouth et Deal/Douvres en quelques minutes.',
+  },
+  'プロイセン王立腕木通信線（ベルリン〜マクデブルク〜ケルン〜コブレンツ）': {
+    name: 'Télégraphe optique de Prusse (Berlin–Magdebourg–Cologne–Coblence)',
+    desc: 'Long de 550 km avec 62 stations entre 1832 et 1849, cet axe reliait Berlin et Potsdam via Magdebourg aux places rhénanes de Cologne et Coblence.',
+  },
+  'スウェーデン光学腕木通信網（ストックホルム〜イェーヴレ・カルスクルーナ・ヨーテボリ）': {
+    name: 'Réseau optique suédois d’Edelcrantz (Stockholm–Gävle–Karlskrona–Göteborg)',
+    desc: 'Créé en 1794 par Abraham Edelcrantz, ce réseau côtier et insulaire rayonnait de Stockholm vers Gävle, la base navale de Karlskrona et Göteborg, restant actif jusqu’en 1881.',
+  },
+  'ロシア帝国腕木通信線（サンクトペテルブルク〜クロンシュタット・ワルシャワ）': {
+    name: 'Télégraphe optique impérial russe (Saint-Pétersbourg–Kronstadt & Varsovie)',
+    desc: 'Après la ligne navale de Kronstadt (1833), l’axe Saint-Pétersbourg–Varsovie achevé en 1839 (1 200 km, 149 stations) fut la plus longue ligne optique continue au monde.',
   },
 };

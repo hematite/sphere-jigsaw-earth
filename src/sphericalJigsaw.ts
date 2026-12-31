@@ -15,10 +15,24 @@ export interface GeneratedPiece {
   lonDeg: number;
 }
 
+export interface JigsawEdgeRibbonSpan {
+  pieceA: number;
+  pieceB: number;
+  indexStart: number;
+  indexCount: number;
+}
+
+export interface JigsawEdgeRibbonData {
+  positions: Float32Array;
+  indices: Uint32Array;
+  spans: JigsawEdgeRibbonSpan[];
+}
+
 export interface SphericalPuzzleBuild {
   pieces: GeneratedPiece[];
   gridLineGeometry: THREE.BufferGeometry;
   previewLineGeometry: THREE.BufferGeometry | null;
+  edgeRibbonData: JigsawEdgeRibbonData;
 }
 
 const OUTER_RADIUS = 1.0;
@@ -636,6 +650,13 @@ function buildTriacontahedronBaseQuads(): Quad4[] {
  *  - fullerene:      180 base quads × (N×N) -> 180, 720, 1620
  */
 export type SurfaceRadiusFn = (nx: number, ny: number, nz: number) => number;
+export type SurfaceNormalFn = (
+  nx: number,
+  ny: number,
+  nz: number,
+  out: THREE.Vector3,
+  radiusOffset?: number,
+) => void;
 
 export function buildSphericalJigsaw(
   pieceCount: PieceCount,
@@ -645,6 +666,7 @@ export function buildSphericalJigsaw(
   generateThumbnails = true,
   includePreviewLines = false,
   radiusFn?: SurfaceRadiusFn,
+  surfaceNormalFn?: SurfaceNormalFn,
 ): SphericalPuzzleBuild {
   const evalR: SurfaceRadiusFn = radiusFn ?? (() => OUTER_RADIUS);
   const gridRadiusOffset = OUTER_RADIUS - GRID_LINE_RADIUS;
@@ -674,7 +696,18 @@ export function buildSphericalJigsaw(
           : pieceCount <= 400
             ? 8
             : 6;
-  const thumbSize = pieceCount <= 240 ? 160 : pieceCount <= 400 ? 120 : pieceCount <= 1000 ? 96 : 80;
+  const thumbSize =
+    pieceCount <= 240
+      ? 160
+      : pieceCount <= 400
+        ? 120
+        : pieceCount <= 1000
+          ? 96
+          : pieceCount <= 2400
+            ? 80
+            : pieceCount <= 5000
+              ? 64
+              : 48;
   const thumbScratch = generateThumbnails ? createThumbnailScratch(thumbSize) : null;
 
   // Step 3 & 4: Subdivide each base quad into N x N sub-quads and canonicalize vertices
@@ -805,6 +838,8 @@ export function buildSphericalJigsaw(
 
   // Step 5 & 6: Build canonical curved edges so adjacent pieces interlock seamlessly
   const edgeCache = new Map<string, THREE.Vector3[]>();
+  const edgeSpanByKey = new Map<string, JigsawEdgeRibbonSpan>();
+  const edgeSpans: JigsawEdgeRibbonSpan[] = [];
   const gridLinePositions: number[] = [];
   const previewRibbonPositions: number[] = [];
   const previewRibbonIndices: number[] = [];
@@ -816,7 +851,7 @@ export function buildSphericalJigsaw(
   const tmpPrevBinorm = new THREE.Vector3();
   const edgeTabScale = method === 'fullerene' ? 0.68 : 1.0;
 
-  const getEdgePoints = (fromId: number, toId: number): THREE.Vector3[] => {
+  const getEdgePoints = (fromId: number, toId: number, pieceId: number): THREE.Vector3[] => {
     const lo = Math.min(fromId, toId);
     const hi = Math.max(fromId, toId);
     const key = `${lo}_${hi}`;
@@ -851,61 +886,74 @@ export function buildSphericalJigsaw(
         );
       }
 
-      if (includePreviewLines) {
-        const nPts = pts.length;
-        const edgeRadii = new Float32Array(nPts);
-        for (let s = 0; s < nPts; s++) {
-          const p = pts[s];
-          const sample = earthSampler.sampleAtDir(p.x, p.y, p.z);
-          const edgeElev = sample.isLand && sample.elevation > 0 ? 0.005 : 0;
-          edgeRadii[s] = evalR(p.x, p.y, p.z) + edgeElev + PREVIEW_LINE_CLEARANCE;
-        }
-        const baseVertIdx = previewRibbonPositions.length / 3;
-        const capExtend = previewRibbonHalfWidth * 0.5;
-        for (let s = 0; s < nPts; s++) {
-          const p = pts[s];
-          if (s === 0) {
-            tmpPrevTan.subVectors(pts[1], pts[0]);
-          } else if (s === nPts - 1) {
-            tmpPrevTan.subVectors(pts[nPts - 1], pts[nPts - 2]);
-          } else {
-            tmpPrevTanA.subVectors(pts[s], pts[s - 1]).normalize();
-            tmpPrevTanB.subVectors(pts[s + 1], pts[s]).normalize();
-            tmpPrevTan.addVectors(tmpPrevTanA, tmpPrevTanB);
-            if (tmpPrevTan.lengthSq() < 1e-10) {
-              tmpPrevTan.subVectors(pts[s + 1], pts[s - 1]);
-            }
+      // Build surface jigsaw boundary ribbon for preview & optional placed-piece borders
+      const nPts = pts.length;
+      const edgeRadii = new Float32Array(nPts);
+      for (let s = 0; s < nPts; s++) {
+        const p = pts[s];
+        const sample = earthSampler.sampleAtDir(p.x, p.y, p.z);
+        const edgeElev = sample.isLand && sample.elevation > 0 ? 0.005 : 0;
+        edgeRadii[s] = evalR(p.x, p.y, p.z) + edgeElev + PREVIEW_LINE_CLEARANCE;
+      }
+      const baseVertIdx = previewRibbonPositions.length / 3;
+      const indexStart = previewRibbonIndices.length;
+      const capExtend = previewRibbonHalfWidth * 0.5;
+      for (let s = 0; s < nPts; s++) {
+        const p = pts[s];
+        if (s === 0) {
+          tmpPrevTan.subVectors(pts[1], pts[0]);
+        } else if (s === nPts - 1) {
+          tmpPrevTan.subVectors(pts[nPts - 1], pts[nPts - 2]);
+        } else {
+          tmpPrevTanA.subVectors(pts[s], pts[s - 1]).normalize();
+          tmpPrevTanB.subVectors(pts[s + 1], pts[s]).normalize();
+          tmpPrevTan.addVectors(tmpPrevTanA, tmpPrevTanB);
+          if (tmpPrevTan.lengthSq() < 1e-10) {
+            tmpPrevTan.subVectors(pts[s + 1], pts[s - 1]);
           }
-          // Project tangent onto sphere tangent plane and normalize
-          tmpPrevTan.addScaledVector(p, -tmpPrevTan.dot(p));
-          if (tmpPrevTan.lengthSq() < 1e-12) {
-            tmpPrevTan.set(0, 1, 0);
-          } else {
-            tmpPrevTan.normalize();
-          }
-          // Outward CCW binormal B = N x T
-          tmpPrevBinorm.crossVectors(p, tmpPrevTan).normalize();
-
-          const r = edgeRadii[s];
-          const ext = s === 0 ? -capExtend : s === nPts - 1 ? capExtend : 0;
-          const cx = p.x * r + tmpPrevTan.x * ext;
-          const cy = p.y * r + tmpPrevTan.y * ext;
-          const cz = p.z * r + tmpPrevTan.z * ext;
-          const ox = tmpPrevBinorm.x * previewRibbonHalfWidth;
-          const oy = tmpPrevBinorm.y * previewRibbonHalfWidth;
-          const oz = tmpPrevBinorm.z * previewRibbonHalfWidth;
-
-          // Right vertex (-B), then Left vertex (+B)
-          previewRibbonPositions.push(cx - ox, cy - oy, cz - oz);
-          previewRibbonPositions.push(cx + ox, cy + oy, cz + oz);
         }
-        for (let s = 0; s < nPts - 1; s++) {
-          const r0 = baseVertIdx + s * 2;
-          const l0 = r0 + 1;
-          const r1 = r0 + 2;
-          const l1 = r0 + 3;
-          previewRibbonIndices.push(r0, r1, l1, r0, l1, l0);
+        // Project tangent onto sphere tangent plane and normalize
+        tmpPrevTan.addScaledVector(p, -tmpPrevTan.dot(p));
+        if (tmpPrevTan.lengthSq() < 1e-12) {
+          tmpPrevTan.set(0, 1, 0);
+        } else {
+          tmpPrevTan.normalize();
         }
+        // Outward CCW binormal B = N x T
+        tmpPrevBinorm.crossVectors(p, tmpPrevTan).normalize();
+
+        const r = edgeRadii[s];
+        const ext = s === 0 ? -capExtend : s === nPts - 1 ? capExtend : 0;
+        const cx = p.x * r + tmpPrevTan.x * ext;
+        const cy = p.y * r + tmpPrevTan.y * ext;
+        const cz = p.z * r + tmpPrevTan.z * ext;
+        const ox = tmpPrevBinorm.x * previewRibbonHalfWidth;
+        const oy = tmpPrevBinorm.y * previewRibbonHalfWidth;
+        const oz = tmpPrevBinorm.z * previewRibbonHalfWidth;
+
+        // Right vertex (-B), then Left vertex (+B)
+        previewRibbonPositions.push(cx - ox, cy - oy, cz - oz);
+        previewRibbonPositions.push(cx + ox, cy + oy, cz + oz);
+      }
+      for (let s = 0; s < nPts - 1; s++) {
+        const r0 = baseVertIdx + s * 2;
+        const l0 = r0 + 1;
+        const r1 = r0 + 2;
+        const l1 = r0 + 3;
+        previewRibbonIndices.push(r0, r1, l1, r0, l1, l0);
+      }
+      const span: JigsawEdgeRibbonSpan = {
+        pieceA: pieceId,
+        pieceB: -1,
+        indexStart,
+        indexCount: previewRibbonIndices.length - indexStart,
+      };
+      edgeSpanByKey.set(key, span);
+      edgeSpans.push(span);
+    } else {
+      const span = edgeSpanByKey.get(key);
+      if (span && span.pieceB === -1 && span.pieceA !== pieceId) {
+        span.pieceB = pieceId;
       }
     }
     return fromId === lo ? pts : [...pts].reverse();
@@ -917,10 +965,10 @@ export function buildSphericalJigsaw(
   for (let pid = 0; pid < subQuadIds.length; pid++) {
     const [id00, id10, id11, id01] = subQuadIds[pid];
 
-    const bottom = getEdgePoints(id00, id10); // v = 0, u: 0 -> 1
-    const right = getEdgePoints(id10, id11);  // u = 1, v: 0 -> 1
-    const top = getEdgePoints(id01, id11);    // v = 1, u: 0 -> 1
-    const left = getEdgePoints(id00, id01);   // u = 0, v: 0 -> 1
+    const bottom = getEdgePoints(id00, id10, pid); // v = 0, u: 0 -> 1
+    const right = getEdgePoints(id10, id11, pid);  // u = 1, v: 0 -> 1
+    const top = getEdgePoints(id01, id11, pid);    // v = 1, u: 0 -> 1
+    const left = getEdgePoints(id00, id01, pid);   // u = 0, v: 0 -> 1
 
     const grid = evaluateCoonsGrid(bottom, top, left, right, edgeSegments);
 
@@ -981,6 +1029,7 @@ export function buildSphericalJigsaw(
     const sideIndices: number[] = [];
 
     const k1 = edgeSegments + 1;
+    const tmpSurfNormal = new THREE.Vector3();
 
     // 1) Outer top surface vertices: 0 .. k1*k1 - 1
     for (let iv = 0; iv <= edgeSegments; iv++) {
@@ -988,7 +1037,12 @@ export function buildSphericalJigsaw(
         const d = grid[iv][iu];
         const r = baseRadiusGrid[iv][iu] + elevGrid[iv][iu];
         positions.push(d.x * r, d.y * r, d.z * r);
-        normals.push(d.x, d.y, d.z);
+        if (surfaceNormalFn) {
+          surfaceNormalFn(d.x, d.y, d.z, tmpSurfNormal, 0);
+          normals.push(tmpSurfNormal.x, tmpSurfNormal.y, tmpSurfNormal.z);
+        } else {
+          normals.push(d.x, d.y, d.z);
+        }
 
         let [u, v] = dirToEquirectUV(d.x, d.y, d.z);
         // Unwrap longitude U continuously relative to piece center to prevent dateline seam
@@ -1108,14 +1162,19 @@ export function buildSphericalJigsaw(
         const d = grid[iv][iu];
         const rSlot = baseRadiusGrid[iv][iu] - slotRadiusOffset;
         slotPositions.push(d.x * rSlot, d.y * rSlot, d.z * rSlot);
-        slotNormals.push(d.x, d.y, d.z);
+        if (surfaceNormalFn) {
+          surfaceNormalFn(d.x, d.y, d.z, tmpSurfNormal, -slotRadiusOffset);
+          slotNormals.push(tmpSurfNormal.x, tmpSurfNormal.y, tmpSurfNormal.z);
+        } else {
+          slotNormals.push(d.x, d.y, d.z);
+        }
       }
     }
     const slotGeometry = new THREE.BufferGeometry();
     slotGeometry.setAttribute('position', new THREE.Float32BufferAttribute(slotPositions, 3));
     slotGeometry.setAttribute('normal', new THREE.Float32BufferAttribute(slotNormals, 3));
     slotGeometry.setIndex(topIndices);
-    if (radiusFn) {
+    if (radiusFn && !surfaceNormalFn) {
       slotGeometry.computeVertexNormals();
     }
     slotGeometry.computeBoundingSphere();
@@ -1149,16 +1208,24 @@ export function buildSphericalJigsaw(
     new THREE.Float32BufferAttribute(gridLinePositions, 3),
   );
 
+  const edgeRibbonPositions = new Float32Array(previewRibbonPositions);
+  const edgeRibbonIndices = new Uint32Array(previewRibbonIndices);
+  const edgeRibbonData: JigsawEdgeRibbonData = {
+    positions: edgeRibbonPositions,
+    indices: edgeRibbonIndices,
+    spans: edgeSpans,
+  };
+
   let previewLineGeometry: THREE.BufferGeometry | null = null;
   if (includePreviewLines) {
     previewLineGeometry = new THREE.BufferGeometry();
     previewLineGeometry.setAttribute(
       'position',
-      new THREE.Float32BufferAttribute(previewRibbonPositions, 3),
+      new THREE.BufferAttribute(edgeRibbonPositions, 3),
     );
-    previewLineGeometry.setIndex(previewRibbonIndices);
+    previewLineGeometry.setIndex(new THREE.BufferAttribute(edgeRibbonIndices, 1));
     previewLineGeometry.computeBoundingSphere();
   }
 
-  return { pieces, gridLineGeometry, previewLineGeometry };
+  return { pieces, gridLineGeometry, previewLineGeometry, edgeRibbonData };
 }

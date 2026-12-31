@@ -101,8 +101,13 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     },
     {
       badge: 'テーマ・地球',
-      title: '非球面ジオイド＆重力異常マップ',
-      body: 'インド洋の深い凹みと西太平洋・アイスランドの膨らみを3D形状と重力異常カラー・くっきりした海岸線で再現した「ジオイド」を遊べます。',
+      title: '非球面ジオイド＆地上標高モデル',
+      body: '扁平楕円体（40倍）＋重力異常（4,000倍）＋ヒマラヤやアンデス・氷床などの陸上標高（80倍）を3D再現。真円シルエットの破線ガイドで凹凸を実感できます。',
+    },
+    {
+      badge: 'ジオイド豆知識',
+      title: 'ジオイドと標高の誇張スケール',
+      body: '実際の地球の扁平率やジオイド高（±約100m）は半径に比べごく微小なため、扁平率を40倍、陸上標高を80倍、重力異常を4,000倍にして立体的に見やすく表現しています。',
     },
     {
       badge: 'テーマ・月面',
@@ -122,7 +127,7 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     {
       badge: 'テーマ・どうぶつ',
       title: 'まんまる動物パズル',
-      body: 'ラバーダック・パンダ・三毛猫の3種類！目や耳、首輪の鈴、しっぽなどの模様を手がかりに球体を組み上げられます。',
+      body: 'ラバーダック・パンダ・三毛猫・ポニーの4種類！目や耳、たてがみ、しっぽなどの模様を手がかりに球体を組み上げられます。',
     },
     {
       badge: '分割手法',
@@ -215,8 +220,13 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     },
     {
       badge: 'Earth Theme',
-      title: 'Non-Spherical Geoid & Gravity Map',
-      body: 'Explore Earth’s sculpted 3D Geoid—featuring the Indian Ocean Gravity Low, West Pacific bulge, bold coastlines, and gravity anomaly colors.',
+      title: 'Non-Spherical Geoid & Topography',
+      body: 'Combines 40× oblate flattening, 4,000× gravity anomalies, and 80× land elevation (Himalayas, Andes & ice sheets) with a dashed spherical silhouette guide.',
+    },
+    {
+      badge: 'Geoid Facts',
+      title: 'Exaggerated Geoid & Elevation Scale',
+      body: 'Earth’s real oblateness and ±100 m gravity anomalies are tiny relative to its radius, so the 3D Geoid scales oblateness to 40×, land elevation to 80×, and gravity anomalies to 4,000×.',
     },
     {
       badge: 'Moon Theme',
@@ -236,7 +246,7 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     {
       badge: 'Animals Theme',
       title: 'Round Animal Puzzles',
-      body: 'Three adorable spheres—Rubber Duck, Panda, and Calico Cat! Use eyes, ears, bell, and fur patterns as clues.',
+      body: 'Four adorable spheres—Rubber Duck, Panda, Calico Cat, and Pony! Use eyes, ears, mane, and fur patterns as clues.',
     },
     {
       badge: 'Subdivision',
@@ -329,8 +339,13 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     },
     {
       badge: 'Thème Terre',
-      title: 'Géoïde 3D & Anomalies de gravité',
-      body: 'Découvrez le Géoïde non sphérique de la Terre : creux de l’océan Indien, bosse du Pacifique Ouest, côtes marquées et carte gravimétrique.',
+      title: 'Géoïde 3D & Relief terrestre',
+      body: 'Combine aplatissement polaire (×40), anomalies de gravité (×4 000) et relief terrestre (×80, Himalaya, Andes et calottes glaciaires), avec un guide circulaire en pointillés.',
+    },
+    {
+      badge: 'Info Géoïde',
+      title: 'Échelle exagérée du géoïde et du relief',
+      body: 'L’aplatissement réel de la Terre et les anomalies du géoïde (±100 m) étant infimes face à son rayon, l’aplatissement est amplifié ×40, le relief terrestre ×80 et les anomalies de gravité ×4 000.',
     },
     {
       badge: 'Thème Lune',
@@ -350,7 +365,7 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     {
       badge: 'Thème Animaux',
       title: 'Puzzles d’animaux tout ronds',
-      body: 'Trois sphères adorables : Canard en plastique, Panda et Chat tricolore ! Repérez yeux, oreilles, clochette et motifs.',
+      body: 'Quatre sphères adorables : Canard en plastique, Panda, Chat tricolore et Poney ! Repérez yeux, oreilles, crinière et motifs.',
     },
     {
       badge: 'Subdivision',
@@ -611,10 +626,12 @@ export const VARIATION_TEXTS: Record<
       icefree: { label: '氷解後', subtitle: '海面+65m・無氷極地' },
       geoid: {
         label: 'ジオイド',
-        subtitle: '重力異常・非球面',
+        subtitle: '重力・立体地形',
         filterLabels: GEOID_FILTERS_JA,
         badgeLabels: GEOID_BADGES_JA,
       },
+      telecom: { label: '通信網', subtitle: '光ケーブル・古電信網' },
+      coastline_test: { label: '精密海岸線（テスト）', subtitle: 'WGS84基準ベース' },
     },
     moon: {
       standard: { label: '標準', subtitle: 'クレーター' },
@@ -643,6 +660,7 @@ export const VARIATION_TEXTS: Record<
       duck: { label: 'ラバーダック', subtitle: 'あひると水しぶき' },
       panda: { label: 'パンダ', subtitle: '白黒と笹の葉' },
       calico: { label: '三毛猫', subtitle: '鈴と三毛模様' },
+      pony: { label: 'ポニー', subtitle: 'たてがみとブチ模様' },
     },
   },
   en: {
@@ -656,10 +674,12 @@ export const VARIATION_TEXTS: Record<
       icefree: { label: 'Ice-Free Earth', subtitle: '+65m Sea · No Polar Ice' },
       geoid: {
         label: 'Geoid',
-        subtitle: 'Gravity Anomaly · 3D',
+        subtitle: 'Gravity Relief',
         filterLabels: GEOID_FILTERS_EN,
         badgeLabels: GEOID_BADGES_EN,
       },
+      telecom: { label: 'Comm Network', subtitle: 'Fiber & Historic Telegraph' },
+      coastline_test: { label: 'Precision Coastline (Test)', subtitle: 'WGS84 Base Map' },
     },
     moon: {
       standard: { label: 'Standard', subtitle: 'Craters' },
@@ -688,6 +708,7 @@ export const VARIATION_TEXTS: Record<
       duck: { label: 'Rubber Duck', subtitle: 'Splash' },
       panda: { label: 'Panda', subtitle: 'Bamboo' },
       calico: { label: 'Calico Cat', subtitle: 'Bell & Spots' },
+      pony: { label: 'Pony', subtitle: 'Mane & Spots' },
     },
   },
   fr: {
@@ -701,10 +722,12 @@ export const VARIATION_TEXTS: Record<
       icefree: { label: 'Sans glace', subtitle: 'Mer +65 m · Sans pôles' },
       geoid: {
         label: 'Géoïde',
-        subtitle: 'Anomalie de gravité',
+        subtitle: 'Gravité & relief',
         filterLabels: GEOID_FILTERS_FR,
         badgeLabels: GEOID_BADGES_FR,
       },
+      telecom: { label: 'Réseau de comm.', subtitle: 'Fibre & télégraphes anciens' },
+      coastline_test: { label: 'Côtes précises (Test)', subtitle: 'Fond WGS84' },
     },
     moon: {
       standard: { label: 'Standard', subtitle: 'Cratères' },
@@ -733,6 +756,7 @@ export const VARIATION_TEXTS: Record<
       duck: { label: 'Canard', subtitle: 'Éclaboussures' },
       panda: { label: 'Panda', subtitle: 'Bambou' },
       calico: { label: 'Chat tricolore', subtitle: 'Clochette & taches' },
+      pony: { label: 'Poney', subtitle: 'Crinière & taches' },
     },
   },
 };
@@ -808,6 +832,46 @@ export function getPerFaceSplitLabel(
   if (lang === 'ja') return `${edgePieces}分割/辺`;
   if (lang === 'fr') return `${edgePieces} par arête`;
   return `${edgePieces} per edge`;
+}
+
+export function getCustomSubdivisionConstraintText(
+  method: SubdivisionMethod,
+  lang: Language = currentLanguage,
+): string {
+  if (lang === 'en') {
+    switch (method) {
+      case 'cube':
+        return 'Square 6-face grid (even 4-sided faces) has base 1, allowing any positive integer edge split (1 × n).';
+      case 'triacontahedron':
+        return '30 golden rhombic faces (4-sided quads) have base 1, allowing any positive integer edge split (1 × n).';
+      case 'fullerene':
+        return 'C60 mixes 12 pentagons (5-sided) and 20 hexagons (6-sided), requiring midpoint-to-center quad splitting with even edge splits only (base 2: 2 × n).';
+      default:
+        return 'Odd-sided triangular faces require midpoint-to-center quad splitting, so only even edge splits are allowed (base 2: 2 × n).';
+    }
+  }
+  if (lang === 'fr') {
+    switch (method) {
+      case 'cube':
+        return 'Les 6 faces carrées (4 côtés) ont une base de 1 : tout entier naturel de division par arête est autorisé (1 × n).';
+      case 'triacontahedron':
+        return 'Les 30 losanges d’or (4 côtés) ont une base de 1 : tout entier naturel de division par arête est autorisé (1 × n).';
+      case 'fullerene':
+        return 'Le fullerène C60 mêle 12 pentagones (5 côtés) et 20 hexagones (6 côtés), imposant un découpage en quadrilatères à division paire uniquement (base 2 : 2 × n).';
+      default:
+        return 'Les faces triangulaires (nombre impair de côtés) imposent un découpage en quadrilatères à division paire uniquement (base 2 : 2 × n).';
+    }
+  }
+  switch (method) {
+    case 'cube':
+      return '正方形（4辺）ベースのためベース数は 1 です。奇数・偶数を含むすべての自然数（1 × 倍率）で辺を分割できます。';
+    case 'triacontahedron':
+      return '黄金菱形（4辺）ベースのためベース数は 1 です。奇数・偶数を含むすべての自然数（1 × 倍率）で辺を分割できます。';
+    case 'fullerene':
+      return '五角形（5辺）と六角形（6辺）が混在するため、各面を中心から四角形化する関係上、辺の分割は偶数（ベース 2：2 × 倍率）のみ許容されます。';
+    default:
+      return '奇数辺の三角形ベースのため、中心と辺の中点を結んで四角形化する関係上、辺の分割は偶数（ベース 2：2 × 倍率）のみ許容されます。';
+  }
 }
 
 export function getLocalizedSubdivisionDualInfo(
@@ -985,6 +1049,7 @@ export function getLocalizedBadgeLabels(
 export interface UiStrings {
   gameTitle: string;
   gameSubtitle: string;
+  titleVersionAria: (ver: string) => string;
   sectionTheme: string;
   sectionVariation: (themeLabel: string) => string;
   sectionSubdivision: string;
@@ -1011,6 +1076,18 @@ export interface UiStrings {
   infoTooltipCloseTitle: string;
   infoTooltipCloseText: string;
   pieceDropdownAria: string;
+  pieceDropdownCustomLabel: string;
+  pieceDropdownCustomSub: string;
+  customSplitTitle: string;
+  customSplitMethodLabel: string;
+  customSplitBaseEdgeLabel: (edgeBase: 1 | 2) => string;
+  customSplitMultiplierLabel: string;
+  customSplitMultiplierFormula: (edgeBase: 1 | 2, k: number, edgeSplits: number) => string;
+  customSplitTotalLabel: string;
+  customSplitTotalFormula: (baseQuads: number, k: number) => string;
+  customSplitHeavyNote: string;
+  customSplitCancel: string;
+  customSplitApply: string;
   otherVariationsLabel: string;
   otherVariationsSub: (count: number) => string;
   otherVariationsDropdownAria: string;
@@ -1039,6 +1116,8 @@ export interface UiStrings {
   hudSeOff: string;
   hudMenu: string;
   hudToastCloseTitle: string;
+  hudLandmarkCloseAll: string;
+  hudLandmarkCloseAllTitle: string;
   hudAdjustBtn: string;
   hudAdjustTitle: string;
   hudAdjustDialogAria: string;
@@ -1046,6 +1125,12 @@ export interface UiStrings {
   sliderContrastAria: string;
   sliderBlur: string;
   sliderBlurAria: string;
+  sliderBlurMode: string;
+  sliderBlurModeAria: string;
+  blurModeStandard: string;
+  blurModeGaussian: string;
+  blurModeLumaPreserve: string;
+  blurModeBox: string;
   sliderSaturation: string;
   sliderSaturationAria: string;
   // Control hints
@@ -1083,6 +1168,7 @@ export interface UiStrings {
   pauseRotationDescOrbit: string;
   pauseLevelNorth: string;
   pauseHintLabel: string;
+  pausePlacedBordersLabel: string;
   pauseLandmarkLabel: string;
   pauseLandmarkAll: string;
   pauseLandmarkSingle: string;
@@ -1108,6 +1194,8 @@ export interface UiStrings {
   toastRotationOrbit: string;
   toastHintOn: string;
   toastHintOff: string;
+  toastPlacedBordersOn: string;
+  toastPlacedBordersOff: string;
   toastSeOn: string;
   toastSeOff: string;
   toastFocusHighlight: string;
@@ -1129,6 +1217,7 @@ const UI_STRINGS: Record<Language, UiStrings> = {
   ja: {
     gameTitle: '球面ジグソーパズル',
     gameSubtitle: '球面を四辺形に分割した立体ジグソーパズル。曲線ピースを球体へはめ込みましょう。',
+    titleVersionAria: (ver) => `ビルド日時 ${ver}`,
     sectionTheme: 'テーマ',
     sectionVariation: () => 'バリエーション',
     sectionSubdivision: '分割手法',
@@ -1155,6 +1244,19 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     infoTooltipCloseTitle: 'タップで閉じる',
     infoTooltipCloseText: 'タップで閉じる ×',
     pieceDropdownAria: '上級ピース数を選択',
+    pieceDropdownCustomLabel: '任意分割（カスタム）',
+    pieceDropdownCustomSub: '倍率を指定…',
+    customSplitTitle: '任意分割（カスタム）',
+    customSplitMethodLabel: '分割手法',
+    customSplitBaseEdgeLabel: (edgeBase) => `辺あたりのベース分割数：${edgeBase}（1辺 = ${edgeBase} × 倍率）`,
+    customSplitMultiplierLabel: '辺あたりの分割倍率 (n)',
+    customSplitMultiplierFormula: (edgeBase, k, edgeSplits) =>
+      `1辺あたりの分割数：${edgeBase} × ${k} = ${edgeSplits}分割/辺`,
+    customSplitTotalLabel: '合計ピース数',
+    customSplitTotalFormula: (baseQuads, k) => `基本四角形 ${baseQuads} × ${k}²`,
+    customSplitHeavyNote: '※ ピース数が多いため、生成や操作に負荷がかかる場合があります。',
+    customSplitCancel: 'キャンセル',
+    customSplitApply: 'この分割数を適用',
     otherVariationsLabel: 'その他',
     otherVariationsSub: (count) => `${count}種類`,
     otherVariationsDropdownAria: 'その他の地球バリエーションを選択',
@@ -1182,6 +1284,8 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     hudSeOff: 'SE OFF',
     hudMenu: 'メニュー',
     hudToastCloseTitle: 'クリックで閉じる',
+    hudLandmarkCloseAll: 'すべて閉じる',
+    hudLandmarkCloseAllTitle: '表示中のランドマーク解説をすべて閉じる',
     hudAdjustBtn: '⚙ 調整',
     hudAdjustTitle: 'ベース球体のコントラスト・ぼかし・彩度を調整',
     hudAdjustDialogAria: '下絵の見た目調整',
@@ -1189,6 +1293,12 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     sliderContrastAria: 'ベース球体のコントラスト',
     sliderBlur: 'ぼかし',
     sliderBlurAria: 'ベース球体のぼかし強度',
+    sliderBlurMode: 'ぼかし手法',
+    sliderBlurModeAria: 'ベース球体のぼかし手法',
+    blurModeStandard: 'ミップマップ',
+    blurModeGaussian: 'ガウス（標準）',
+    blurModeLumaPreserve: '輝度保持（発光線）',
+    blurModeBox: 'ボックス（平均）',
     sliderSaturation: '彩度',
     sliderSaturationAria: 'ベース球体の彩度',
     controlHintFreeCoarse: '1本指で自由回転 ・ 2本指で拡大/ひねり ・ ピースを球体へドラッグ',
@@ -1222,6 +1332,7 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     pauseRotationDescOrbit: '北極を上にした安定操作（北極・南極付近で上下回転が止まります）',
     pauseLevelNorth: '北を上へ戻す',
     pauseHintLabel: 'ヒント表示',
+    pausePlacedBordersLabel: '配置済み境界線',
     pauseLandmarkLabel: 'ランドマーク解説',
     pauseLandmarkAll: 'すべて表示',
     pauseLandmarkSingle: '1つに制限',
@@ -1246,6 +1357,8 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     toastRotationOrbit: '回転モード：極固定（常に北が上）',
     toastHintOn: 'ヒント表示をオンにしました',
     toastHintOff: 'ヒント表示をオフにしました',
+    toastPlacedBordersOn: '配置済みピースの境界線をオンにしました',
+    toastPlacedBordersOff: '配置済みピースの境界線をオフにしました',
     toastSeOn: 'SEをオンにしました',
     toastSeOff: 'SEをオフにしました',
     toastFocusHighlight: 'ピースの正解エリアが光っています',
@@ -1260,6 +1373,7 @@ const UI_STRINGS: Record<Language, UiStrings> = {
   en: {
     gameTitle: 'Spherical Jigsaw Puzzle',
     gameSubtitle: 'A 3D spherical jigsaw puzzle divided into curved quads. Snap pieces onto the globe.',
+    titleVersionAria: (ver) => `Build ${ver}`,
     sectionTheme: 'Theme',
     sectionVariation: () => 'Variation',
     sectionSubdivision: 'Subdivision',
@@ -1286,6 +1400,19 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     infoTooltipCloseTitle: 'Tap to close',
     infoTooltipCloseText: 'Tap to close ×',
     pieceDropdownAria: 'Select advanced piece count',
+    pieceDropdownCustomLabel: 'Custom Split',
+    pieceDropdownCustomSub: 'Set multiplier…',
+    customSplitTitle: 'Custom Subdivision',
+    customSplitMethodLabel: 'Method',
+    customSplitBaseEdgeLabel: (edgeBase) => `Base edge split: ${edgeBase} (per edge = ${edgeBase} × n)`,
+    customSplitMultiplierLabel: 'Edge split multiplier (n)',
+    customSplitMultiplierFormula: (edgeBase, k, edgeSplits) =>
+      `Splits per edge: ${edgeBase} × ${k} = ${edgeSplits} per edge`,
+    customSplitTotalLabel: 'Total Pieces',
+    customSplitTotalFormula: (baseQuads, k) => `${baseQuads} base quads × ${k}²`,
+    customSplitHeavyNote: 'Note: High piece counts may take a few seconds to generate.',
+    customSplitCancel: 'Cancel',
+    customSplitApply: 'Apply Split',
     otherVariationsLabel: 'Other',
     otherVariationsSub: (count) => `${count} styles`,
     otherVariationsDropdownAria: 'Select other Earth variations',
@@ -1313,6 +1440,8 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     hudSeOff: 'SE OFF',
     hudMenu: 'Menu',
     hudToastCloseTitle: 'Click to dismiss',
+    hudLandmarkCloseAll: 'Close all',
+    hudLandmarkCloseAllTitle: 'Close all landmark descriptions',
     hudAdjustBtn: '⚙ Adjust',
     hudAdjustTitle: 'Adjust base globe contrast, blur, and saturation',
     hudAdjustDialogAria: 'Base globe appearance settings',
@@ -1320,6 +1449,12 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     sliderContrastAria: 'Base globe contrast',
     sliderBlur: 'Blur',
     sliderBlurAria: 'Base globe blur',
+    sliderBlurMode: 'Blur Mode',
+    sliderBlurModeAria: 'Base globe blur method',
+    blurModeStandard: 'Mipmap',
+    blurModeGaussian: 'Gaussian (Default)',
+    blurModeLumaPreserve: 'Glow Preserve (Max)',
+    blurModeBox: 'Box (3×3 Avg)',
     sliderSaturation: 'Saturation',
     sliderSaturationAria: 'Base globe saturation',
     controlHintFreeCoarse: '1-finger free rotate · 2-finger zoom/twist · Drag piece to globe',
@@ -1353,6 +1488,7 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     pauseRotationDescOrbit: 'Keeps North Pole upright (vertical rotation stops near the poles)',
     pauseLevelNorth: 'Align North Up',
     pauseHintLabel: 'Hints',
+    pausePlacedBordersLabel: 'Placed Borders',
     pauseLandmarkLabel: 'Landmark Info',
     pauseLandmarkAll: 'All',
     pauseLandmarkSingle: 'Limit to 1',
@@ -1377,6 +1513,8 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     toastRotationOrbit: 'Rotation: Polar-Locked (North always up)',
     toastHintOn: 'Hints enabled',
     toastHintOff: 'Hints disabled',
+    toastPlacedBordersOn: 'Placed piece borders enabled',
+    toastPlacedBordersOff: 'Placed piece borders disabled',
     toastSeOn: 'Sound effects enabled',
     toastSeOff: 'Sound effects disabled',
     toastFocusHighlight: 'Answer spot highlighted on the globe',
@@ -1391,6 +1529,7 @@ const UI_STRINGS: Record<Language, UiStrings> = {
   fr: {
     gameTitle: 'Puzzle Sphérique',
     gameSubtitle: 'Un puzzle 3D sur sphère découpée en quadrilatères courbes. Emboîtez chaque pièce sur le globe.',
+    titleVersionAria: (ver) => `Build ${ver}`,
     sectionTheme: 'Thème',
     sectionVariation: () => 'Variante',
     sectionSubdivision: 'Subdivision',
@@ -1417,6 +1556,19 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     infoTooltipCloseTitle: 'Toucher pour fermer',
     infoTooltipCloseText: 'Toucher pour fermer ×',
     pieceDropdownAria: 'Choisir un nombre de pièces avancé',
+    pieceDropdownCustomLabel: 'Personnalisé',
+    pieceDropdownCustomSub: 'Choisir ×n…',
+    customSplitTitle: 'Subdivision personnalisée',
+    customSplitMethodLabel: 'Méthode',
+    customSplitBaseEdgeLabel: (edgeBase) => `Base par arête : ${edgeBase} (par arête = ${edgeBase} × n)`,
+    customSplitMultiplierLabel: 'Multiplicateur par arête (n)',
+    customSplitMultiplierFormula: (edgeBase, k, edgeSplits) =>
+      `Divisions par arête : ${edgeBase} × ${k} = ${edgeSplits} par arête`,
+    customSplitTotalLabel: 'Total des pièces',
+    customSplitTotalFormula: (baseQuads, k) => `${baseQuads} quadrilatères de base × ${k}²`,
+    customSplitHeavyNote: 'Remarque : un grand nombre de pièces peut prendre quelques secondes à générer.',
+    customSplitCancel: 'Annuler',
+    customSplitApply: 'Appliquer',
     otherVariationsLabel: 'Autres',
     otherVariationsSub: (count) => `${count} styles`,
     otherVariationsDropdownAria: 'Choisir une autre variante de la Terre',
@@ -1444,6 +1596,8 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     hudSeOff: 'SE OFF',
     hudMenu: 'Menu',
     hudToastCloseTitle: 'Cliquer pour fermer',
+    hudLandmarkCloseAll: 'Tout fermer',
+    hudLandmarkCloseAllTitle: 'Fermer toutes les descriptions de repères',
     hudAdjustBtn: '⚙ Régler',
     hudAdjustTitle: 'Régler le contraste, le flou et la saturation du globe',
     hudAdjustDialogAria: 'Réglages d’apparence du globe',
@@ -1451,6 +1605,12 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     sliderContrastAria: 'Contraste du globe de base',
     sliderBlur: 'Flou',
     sliderBlurAria: 'Flou du globe de base',
+    sliderBlurMode: 'Mode flou',
+    sliderBlurModeAria: 'Méthode de flou du globe',
+    blurModeStandard: 'Mipmap',
+    blurModeGaussian: 'Gaussien (Défaut)',
+    blurModeLumaPreserve: 'Éclat préservé (Max)',
+    blurModeBox: 'Boîte (3×3)',
     sliderSaturation: 'Saturation',
     sliderSaturationAria: 'Saturation du globe de base',
     controlHintFreeCoarse: '1 doigt : rotation libre · 2 doigts : zoom/inclinaison · Glisser une pièce',
@@ -1484,6 +1644,7 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     pauseRotationDescOrbit: 'Garde le pôle Nord en haut (la rotation verticale s’arrête près des pôles)',
     pauseLevelNorth: 'Remettre le Nord en haut',
     pauseHintLabel: 'Indices',
+    pausePlacedBordersLabel: 'Bordures posées',
     pauseLandmarkLabel: 'Infos repères',
     pauseLandmarkAll: 'Tout',
     pauseLandmarkSingle: '1 max',
@@ -1508,6 +1669,8 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     toastRotationOrbit: 'Rotation : Polaire (Nord toujours en haut)',
     toastHintOn: 'Indices activés',
     toastHintOff: 'Indices désactivés',
+    toastPlacedBordersOn: 'Bordures des pièces posées activées',
+    toastPlacedBordersOff: 'Bordures des pièces posées désactivées',
     toastSeOn: 'Effets sonores activés',
     toastSeOff: 'Effets sonores désactivés',
     toastFocusHighlight: 'Zone correcte illuminée sur le globe',

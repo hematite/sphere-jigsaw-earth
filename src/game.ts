@@ -16,8 +16,23 @@ import {
   type BakedCubemapSet,
   type EarthTextures,
 } from './earthMap';
-import { buildSphericalJigsaw, type GeneratedPiece } from './sphericalJigsaw';
-import { GEOID_MAX_RADIUS, getGeoidRadiusFromCoords, isGeoidVariation } from './geoid';
+import {
+  buildSphericalJigsaw,
+  type GeneratedPiece,
+  type JigsawEdgeRibbonData,
+} from './sphericalJigsaw';
+import {
+  getGeoidMaxRadius,
+  getGeoidMultipliers as getGeoidMultipliersFromStore,
+  getGeoidProfile,
+  getGeoidRadiusFromCoords,
+  getGeoidSeaLevelRadiusFromCoords,
+  resetGeoidMultipliers as resetGeoidMultipliersInStore,
+  sampleGeoidSurface,
+  setGeoidMultipliers as setGeoidMultipliersInStore,
+  type GeoidProfileKey,
+  type GeoidSurfaceSample,
+} from './geoid';
 import { findNewlyCoveredLandmarks, type GlobeLandmark } from './landmarks';
 import { getLanguage, setLanguage, t } from './i18n';
 import { SoundSystem } from './audio';
@@ -26,11 +41,13 @@ import {
   SUBDIVISION_METHODS,
   isValidPieceCountForMethod,
   isValidSubdivisionMethod,
+  type BaseBlurMode,
   type BestTimes,
   type GameConfig,
   type GameMode,
   type GameScreen,
   type GameStateSnapshot,
+  type GeoidMultipliers,
   type GlobeTheme,
   type GlobeVariation,
   type LandmarkFontSize,
@@ -47,6 +64,25 @@ import {
 const STORAGE_KEY = 'spherical_jigsaw_earth_records_v1';
 const PROGRESS_STORAGE_KEY = 'spherical_jigsaw_earth_progress_v1';
 const LANDMARK_PREFS_STORAGE_KEY = 'spherical_jigsaw_landmark_prefs_v1';
+const PLACED_BORDERS_STORAGE_KEY = 'spherical_jigsaw_placed_borders_v1';
+
+function loadPlacedBordersPref(): boolean {
+  try {
+    const raw = window.localStorage?.getItem(PLACED_BORDERS_STORAGE_KEY);
+    if (raw === '1' || raw === 'true') return true;
+  } catch {
+    // Ignore storage access failures
+  }
+  return false;
+}
+
+function savePlacedBordersPref(show: boolean): void {
+  try {
+    window.localStorage?.setItem(PLACED_BORDERS_STORAGE_KEY, show ? '1' : '0');
+  } catch {
+    // Ignore storage access failures
+  }
+}
 
 function loadLandmarkPrefs(): {
   landmarkToastMode: LandmarkToastMode;
@@ -87,6 +123,7 @@ function saveLandmarkPrefs(mode: LandmarkToastMode, fontSize: LandmarkFontSize):
 }
 
 const INITIAL_LANDMARK_PREFS = loadLandmarkPrefs();
+const INITIAL_SHOW_PLACED_BORDERS = loadPlacedBordersPref();
 
 const DEFAULT_CONFIG: GameConfig = {
   pieceCount: 96,
@@ -97,10 +134,12 @@ const DEFAULT_CONFIG: GameConfig = {
   hintEnabled: true,
   baseContrast: 0.5,
   baseBlur: 0.5,
+  baseBlurMode: 'gaussian',
   baseSaturation: 1.0,
   rotationMode: 'free',
   landmarkToastMode: INITIAL_LANDMARK_PREFS.landmarkToastMode,
   landmarkFontSize: INITIAL_LANDMARK_PREFS.landmarkFontSize,
+  showPlacedBorders: INITIAL_SHOW_PLACED_BORDERS,
 };
 
 function toPersistedConfig(config: GameConfig): PersistedConfig {
@@ -258,9 +297,9 @@ const TOUCH_OFFSET_RAMP_SEC = 0.12;
 const LANDMARK_ARROW_HOVER_BASE = 0.068;
 const LANDMARK_ARROW_BOB_AMP = 0.022;
 // Gentle North-Up auto-leveling in Free Rotation mode:
-// Top angular speed is computed directly from a 30-second full 180-deg (π rad) return,
+// Top angular speed is computed directly from a 15-second full 180-deg (π rad) return,
 // with smooth cosine S-curve ease-in / ease-out ramps applied at start and end.
-const FREE_AUTO_LEVEL_FULL_RETURN_SEC = 30;
+const FREE_AUTO_LEVEL_FULL_RETURN_SEC = 15;
 const FREE_AUTO_LEVEL_TOP_SPEED = Math.PI / FREE_AUTO_LEVEL_FULL_RETURN_SEC;
 const FREE_AUTO_LEVEL_RAMP_SEC = 3.0;
 // Smooth camera focus (landmark centering & hint focus):
@@ -324,6 +363,12 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   private themeLoadSeq = 0;
   private earthTextures: EarthTextures | null = null;
   private earthMaterial: THREE.MeshStandardMaterial;
+  private geoidReliefUniforms = {
+    uGeoidRelief: { value: 0.0 },
+  };
+  private hemiLight: THREE.HemisphereLight;
+  private keyLight: THREE.DirectionalLight;
+  private rimLight: THREE.DirectionalLight;
   private earthCubeUniforms = {
     uAlbedoCube: { value: null as THREE.CubeTexture | null },
   };
@@ -334,12 +379,14 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     uCoreHighCube: { value: null as THREE.CubeTexture | null },
     uContrast: { value: 0.5 },
     uBlur: { value: 0.5 },
+    uBlurMode: { value: 1 },
     uSaturation: { value: 1.0 },
   };
   private readonly coreHintOffLowColor = new THREE.Color(0x6f849c);
   private readonly coreHintOffHighColor = new THREE.Color(0xdbe4ee);
   private gridLineMaterial: THREE.LineBasicMaterial;
   private previewLineMaterial: THREE.MeshBasicMaterial;
+  private placedBorderMaterial: THREE.MeshBasicMaterial;
   private slotGlowMaterial: THREE.ShaderMaterial;
   private atmoMaterial: THREE.ShaderMaterial;
 
@@ -358,10 +405,20 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   private coreBaseDirs: Float32Array;
   private atmosphereMesh: THREE.Mesh;
   private atmoBaseDirs: Float32Array;
-  private isGeoidActive = false;
+  private geoidSilhouetteMesh: THREE.Mesh;
+  private geoidSilhouetteMaterial: THREE.ShaderMaterial;
+  private activeGeoidProfile: GeoidProfileKey | null = null;
+  private geoidRebuildRafId: number | null = null;
+  private get isGeoidActive(): boolean {
+    return this.activeGeoidProfile !== null;
+  }
   private piecesGroup: THREE.Group;
   private gridLines: THREE.LineSegments | null = null;
   private previewLines: THREE.Mesh | null = null;
+  private placedBordersMesh: THREE.Mesh | null = null;
+  private placedBorderRibbonData: JigsawEdgeRibbonData | null = null;
+  private placedBorderIndexArray: Uint32Array | null = null;
+  private placedBorderActiveIndexCount = 0;
   private slotGlowMesh: THREE.Mesh | null = null;
 
   // Floating 3D red arrow markers for completed landmarks (attached to globeGroup)
@@ -537,16 +594,16 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.scene.add(this.createSubtleStarfield());
 
     // Balanced studio 3-point lighting attached to camera so every rotated face of Earth is evenly lit
-    const hemiLight = new THREE.HemisphereLight(0xf6f9ff, 0x3a4d6b, 1.45);
-    this.scene.add(hemiLight);
+    this.hemiLight = new THREE.HemisphereLight(0xf6f9ff, 0x3a4d6b, 1.45);
+    this.scene.add(this.hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff9f0, 1.9);
-    keyLight.position.set(3.5, 4.2, 5.2);
-    this.camera.add(keyLight);
+    this.keyLight = new THREE.DirectionalLight(0xfff9f0, 1.9);
+    this.keyLight.position.set(3.5, 4.2, 5.2);
+    this.camera.add(this.keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xaad8ff, 0.78);
-    rimLight.position.set(-4.5, -2.0, -2.5);
-    this.camera.add(rimLight);
+    this.rimLight = new THREE.DirectionalLight(0xaad8ff, 0.78);
+    this.rimLight.position.set(-4.5, -2.0, -2.5);
+    this.camera.add(this.rimLight);
 
     // OrbitControls
     this.controls = new OrbitControls(this.camera, canvas);
@@ -564,14 +621,23 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       metalness: 0.04,
       flatShading: true,
     });
-    this.earthMaterial.customProgramCacheKey = () => 'earth-cubemap-v1';
+    this.earthMaterial.customProgramCacheKey = () => 'earth-cubemap-geoid-v4';
     this.earthMaterial.onBeforeCompile = (shader) => {
       shader.uniforms.uAlbedoCube = this.earthCubeUniforms.uAlbedoCube;
+      shader.uniforms.uGeoidRelief = this.geoidReliefUniforms.uGeoidRelief;
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
           `#include <common>
-          varying vec3 vPieceDir;`,
+          varying vec3 vPieceDir;
+          varying vec3 vSmoothViewNormal;
+          varying float vSlopeSteepness;`,
+        )
+        .replace(
+          '#include <beginnormal_vertex>',
+          `#include <beginnormal_vertex>
+          vSmoothViewNormal = normalize(normalMatrix * objectNormal);
+          vSlopeSteepness = clamp(1.0 - max(dot(normalize(objectNormal), normalize(position)), 0.0), 0.0, 1.0);`,
         )
         .replace(
           '#include <begin_vertex>',
@@ -583,7 +649,10 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
           '#include <common>',
           `#include <common>
           uniform samplerCube uAlbedoCube;
+          uniform float uGeoidRelief;
           varying vec3 vPieceDir;
+          varying vec3 vSmoothViewNormal;
+          varying float vSlopeSteepness;
           vec3 pieceCubeSrgbToLinear(vec3 c) {
             vec3 lo = c / 12.92;
             vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4));
@@ -593,8 +662,26 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
         .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
-          vec3 pieceCubeCol = pieceCubeSrgbToLinear(texture(uAlbedoCube, normalize(vPieceDir)).rgb);
+          vec3 pieceCubeSrgb = texture(uAlbedoCube, normalize(vPieceDir)).rgb;
+          vec3 pieceCubeCol = pieceCubeSrgbToLinear(pieceCubeSrgb);
           diffuseColor.rgb *= pieceCubeCol;`,
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          `#include <normal_fragment_begin>
+          if (uGeoidRelief > 0.001) {
+            vec3 geoidSmoothN = normalize(vSmoothViewNormal) * faceDirection;
+            normal = normalize(mix(normal, geoidSmoothN, uGeoidRelief));
+          }`,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+          if (uGeoidRelief > 0.001) {
+            float slopeMask = smoothstep(0.004, 0.11, vSlopeSteepness);
+            float geoidRough = mix(0.42, 0.76, slopeMask);
+            roughnessFactor = mix(roughnessFactor, geoidRough, uGeoidRelief);
+          }`,
         );
     };
 
@@ -611,12 +698,13 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       roughness: 0.86,
       metalness: 0.04,
     });
-    this.coreMaterial.customProgramCacheKey = () => 'core-cubemap-contrast-blur-sat-v3';
+    this.coreMaterial.customProgramCacheKey = () => 'core-cubemap-contrast-blur-sat-v6';
     this.coreMaterial.onBeforeCompile = (shader) => {
       shader.uniforms.uCoreLowCube = this.coreContrastUniforms.uCoreLowCube;
       shader.uniforms.uCoreHighCube = this.coreContrastUniforms.uCoreHighCube;
       shader.uniforms.uContrast = this.coreContrastUniforms.uContrast;
       shader.uniforms.uBlur = this.coreContrastUniforms.uBlur;
+      shader.uniforms.uBlurMode = this.coreContrastUniforms.uBlurMode;
       shader.uniforms.uSaturation = this.coreContrastUniforms.uSaturation;
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -637,6 +725,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
           uniform samplerCube uCoreHighCube;
           uniform float uContrast;
           uniform float uBlur;
+          uniform int uBlurMode;
           uniform float uSaturation;
           varying vec3 vCoreDir;
           vec3 coreCubeSrgbToLinear(vec3 c) {
@@ -644,23 +733,109 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
             vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4));
             return mix(lo, hi, step(vec3(0.04045), c));
           }
-          vec3 sampleCoreCubeBlurred(samplerCube cube, vec3 dir, float blurAmt) {
+          vec3 sampleCoreTex(samplerCube cube, vec3 d, float lod) {
+            return coreCubeSrgbToLinear(textureLod(cube, normalize(d), lod).rgb);
+          }
+          vec3 sampleCoreCubeBlurred(samplerCube cube, vec3 dir, float blurAmt, int blurMode) {
             vec3 n = normalize(dir);
             vec3 sharp = coreCubeSrgbToLinear(texture(cube, n).rgb);
             if (blurAmt <= 0.002) {
               return sharp;
             }
-            float lod = blurAmt * 4.8;
             vec3 refAxis = abs(n.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
             vec3 t1 = normalize(cross(refAxis, n));
             vec3 t2 = normalize(cross(n, t1));
-            float off = 0.0038 * exp2(lod);
-            vec3 c = coreCubeSrgbToLinear(textureLod(cube, n, lod).rgb) * 0.4;
-            c += coreCubeSrgbToLinear(textureLod(cube, normalize(n + t1 * off + t2 * off), lod).rgb) * 0.15;
-            c += coreCubeSrgbToLinear(textureLod(cube, normalize(n - t1 * off + t2 * off), lod).rgb) * 0.15;
-            c += coreCubeSrgbToLinear(textureLod(cube, normalize(n + t1 * off - t2 * off), lod).rgb) * 0.15;
-            c += coreCubeSrgbToLinear(textureLod(cube, normalize(n - t1 * off - t2 * off), lod).rgb) * 0.15;
             float blend = smoothstep(0.0, 0.06, blurAmt);
+
+            if (blurMode == 1) {
+              // 13-tap isotropic 2-ring Gaussian blur at gentle LOD
+              float r = 0.004 + blurAmt * blurAmt * 0.055;
+              float rIn = r * 0.5;
+              float rDiag = r * 0.70710678;
+              float lod = blurAmt * 2.4;
+              vec3 c = sampleCoreTex(cube, n, lod) * 0.18;
+              c += sampleCoreTex(cube, n + t1 * rIn, lod) * 0.095;
+              c += sampleCoreTex(cube, n - t1 * rIn, lod) * 0.095;
+              c += sampleCoreTex(cube, n + t2 * rIn, lod) * 0.095;
+              c += sampleCoreTex(cube, n - t2 * rIn, lod) * 0.095;
+              c += sampleCoreTex(cube, n + t1 * r, lod) * 0.055;
+              c += sampleCoreTex(cube, n - t1 * r, lod) * 0.055;
+              c += sampleCoreTex(cube, n + t2 * r, lod) * 0.055;
+              c += sampleCoreTex(cube, n - t2 * r, lod) * 0.055;
+              c += sampleCoreTex(cube, n + t1 * rDiag + t2 * rDiag, lod) * 0.055;
+              c += sampleCoreTex(cube, n - t1 * rDiag + t2 * rDiag, lod) * 0.055;
+              c += sampleCoreTex(cube, n + t1 * rDiag - t2 * rDiag, lod) * 0.055;
+              c += sampleCoreTex(cube, n - t1 * rDiag - t2 * rDiag, lod) * 0.055;
+              return mix(sharp, c, blend);
+            }
+
+            if (blurMode == 2) {
+              // Luminance-preserving (Max/Glow-weighted) blur for thin bright lines
+              float r = 0.0035 + blurAmt * blurAmt * 0.048;
+              float rIn = r * 0.5;
+              float rDiag = r * 0.70710678;
+              float lod = blurAmt * 1.6;
+              vec3 taps[13];
+              float weights[13];
+              float falloff[13];
+              taps[0] = sampleCoreTex(cube, n, lod); weights[0] = 0.18; falloff[0] = 1.00;
+              taps[1] = sampleCoreTex(cube, n + t1 * rIn, lod); weights[1] = 0.095; falloff[1] = 0.88;
+              taps[2] = sampleCoreTex(cube, n - t1 * rIn, lod); weights[2] = 0.095; falloff[2] = 0.88;
+              taps[3] = sampleCoreTex(cube, n + t2 * rIn, lod); weights[3] = 0.095; falloff[3] = 0.88;
+              taps[4] = sampleCoreTex(cube, n - t2 * rIn, lod); weights[4] = 0.095; falloff[4] = 0.88;
+              taps[5] = sampleCoreTex(cube, n + t1 * r, lod); weights[5] = 0.055; falloff[5] = 0.72;
+              taps[6] = sampleCoreTex(cube, n - t1 * r, lod); weights[6] = 0.055; falloff[6] = 0.72;
+              taps[7] = sampleCoreTex(cube, n + t2 * r, lod); weights[7] = 0.055; falloff[7] = 0.72;
+              taps[8] = sampleCoreTex(cube, n - t2 * r, lod); weights[8] = 0.055; falloff[8] = 0.72;
+              taps[9] = sampleCoreTex(cube, n + t1 * rDiag + t2 * rDiag, lod); weights[9] = 0.055; falloff[9] = 0.72;
+              taps[10] = sampleCoreTex(cube, n - t1 * rDiag + t2 * rDiag, lod); weights[10] = 0.055; falloff[10] = 0.72;
+              taps[11] = sampleCoreTex(cube, n + t1 * rDiag - t2 * rDiag, lod); weights[11] = 0.055; falloff[11] = 0.72;
+              taps[12] = sampleCoreTex(cube, n - t1 * rDiag - t2 * rDiag, lod); weights[12] = 0.055; falloff[12] = 0.72;
+              vec3 avgCol = vec3(0.0);
+              vec3 lumaAccum = vec3(0.0);
+              float lumaWeightSum = 0.0;
+              vec3 peakCol = vec3(0.0);
+              for (int i = 0; i < 13; i++) {
+                vec3 s = taps[i];
+                float w = weights[i];
+                avgCol += s * w;
+                float luma = dot(s, vec3(0.2126, 0.7152, 0.0722));
+                float lw = w * (1.0 + 4.5 * luma);
+                lumaAccum += s * lw;
+                lumaWeightSum += lw;
+                peakCol = max(peakCol, s * falloff[i]);
+              }
+              vec3 lumaAvg = lumaAccum / max(lumaWeightSum, 0.0001);
+              vec3 glowPreserved = max(lumaAvg, mix(avgCol, peakCol, 0.72));
+              vec3 c = mix(avgCol, glowPreserved, 0.65 * smoothstep(0.0, 0.3, blurAmt));
+              return mix(sharp, c, blend);
+            }
+
+            if (blurMode == 3) {
+              // Uniform 3x3 tangent-plane Box blur
+              float r = 0.0035 + blurAmt * blurAmt * 0.046;
+              float lod = blurAmt * 2.8;
+              vec3 c = sampleCoreTex(cube, n, lod);
+              c += sampleCoreTex(cube, n + t1 * r, lod);
+              c += sampleCoreTex(cube, n - t1 * r, lod);
+              c += sampleCoreTex(cube, n + t2 * r, lod);
+              c += sampleCoreTex(cube, n - t2 * r, lod);
+              c += sampleCoreTex(cube, n + t1 * r + t2 * r, lod);
+              c += sampleCoreTex(cube, n - t1 * r + t2 * r, lod);
+              c += sampleCoreTex(cube, n + t1 * r - t2 * r, lod);
+              c += sampleCoreTex(cube, n - t1 * r - t2 * r, lod);
+              c /= 9.0;
+              return mix(sharp, c, blend);
+            }
+
+            // Default (mode 0): Standard 5-tap Mipmap LOD blur
+            float lod = blurAmt * 4.8;
+            float off = 0.0038 * exp2(lod);
+            vec3 c = sampleCoreTex(cube, n, lod) * 0.4;
+            c += sampleCoreTex(cube, n + t1 * off + t2 * off, lod) * 0.15;
+            c += sampleCoreTex(cube, n - t1 * off + t2 * off, lod) * 0.15;
+            c += sampleCoreTex(cube, n + t1 * off - t2 * off, lod) * 0.15;
+            c += sampleCoreTex(cube, n - t1 * off - t2 * off, lod) * 0.15;
             return mix(sharp, c, blend);
           }
           vec3 applyCoreSaturation(vec3 rgb, float sat) {
@@ -671,8 +846,8 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
         .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
-          vec3 coreLowCol = sampleCoreCubeBlurred(uCoreLowCube, vCoreDir, uBlur);
-          vec3 coreHighCol = sampleCoreCubeBlurred(uCoreHighCube, vCoreDir, uBlur);
+          vec3 coreLowCol = sampleCoreCubeBlurred(uCoreLowCube, vCoreDir, uBlur, uBlurMode);
+          vec3 coreHighCol = sampleCoreCubeBlurred(uCoreHighCube, vCoreDir, uBlur, uBlurMode);
           vec3 coreFinalCol = applyCoreSaturation(mix(coreLowCol, coreHighCol, uContrast), uSaturation);
           diffuseColor.rgb *= coreFinalCol;`,
         )
@@ -693,6 +868,16 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       color: 0xeaf7ff,
       transparent: true,
       opacity: 0.72,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+
+    this.placedBorderMaterial = new THREE.MeshBasicMaterial({
+      color: 0xeaf7ff,
+      transparent: true,
+      opacity: 0.68,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -1,
@@ -736,7 +921,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.scene.add(this.globeGroup);
 
     // Geodesic icosahedral base sphere eliminates polar vertex pinching
-    const coreGeo = new THREE.IcosahedronGeometry(0.946, 5);
+    const coreGeo = new THREE.IcosahedronGeometry(0.946, 8);
     const corePosAttr = coreGeo.getAttribute('position');
     this.coreBaseDirs = new Float32Array(corePosAttr.count * 3);
     for (let i = 0; i < corePosAttr.count; i++) {
@@ -782,7 +967,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       opacity: 0.72,
       depthWrite: false,
     });
-    const refBuilt = this.buildReferenceLines(false);
+    const refBuilt = this.buildReferenceLines(null);
     this.referenceLinesGroup = refBuilt.group;
     this.refEclipticLine = refBuilt.eclipticLine;
     this.globeGroup.add(this.referenceLinesGroup);
@@ -830,6 +1015,49 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     });
     this.atmosphereMesh = new THREE.Mesh(atmoGeo, this.atmoMaterial);
     this.globeGroup.add(this.atmosphereMesh);
+
+    // Billboarded dashed gray reference circle showing the mean spherical Earth silhouette (R = 1.0)
+    // when the deformed Geoid variation is active.
+    const silhouetteGeo = new THREE.RingGeometry(0.9915, 1.0085, 160, 1);
+    this.geoidSilhouetteMaterial = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uColor: { value: new THREE.Color('#b8c2cf') },
+        uOpacity: { value: 0.88 },
+        uDashes: { value: 44.0 },
+      },
+      vertexShader: `
+        varying vec2 vLocalPos;
+        void main() {
+          vLocalPos = position.xy;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        uniform float uDashes;
+        varying vec2 vLocalPos;
+        void main() {
+          float r = length(vLocalPos);
+          float radialAlpha = 1.0 - smoothstep(0.0064, 0.0085, abs(r - 1.0));
+          float angle = atan(vLocalPos.y, vLocalPos.x);
+          float phase = fract((angle / 6.28318530718 + 0.5) * uDashes);
+          float dashAlpha = smoothstep(0.0, 0.04, phase) * (1.0 - smoothstep(0.56, 0.60, phase));
+          float alpha = radialAlpha * dashAlpha * uOpacity;
+          if (alpha < 0.01) discard;
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `,
+    });
+    this.geoidSilhouetteMesh = new THREE.Mesh(silhouetteGeo, this.geoidSilhouetteMaterial);
+    this.geoidSilhouetteMesh.name = 'GeoidTrueSphereSilhouette';
+    this.geoidSilhouetteMesh.renderOrder = 4;
+    this.geoidSilhouetteMesh.visible = false;
+    this.scene.add(this.geoidSilhouetteMesh);
 
     this.piecesGroup = new THREE.Group();
     this.globeGroup.add(this.piecesGroup);
@@ -1026,15 +1254,19 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   }
 
   private getSurfaceRadius(dir: THREE.Vector3): number {
-    return this.isGeoidActive ? getGeoidRadiusFromCoords(dir.x, dir.y, dir.z) : 1.0;
+    return this.activeGeoidProfile
+      ? getGeoidRadiusFromCoords(dir.x, dir.y, dir.z, this.activeGeoidProfile)
+      : 1.0;
   }
 
-  private buildReferenceLines(isGeoid: boolean): { group: THREE.Group; eclipticLine: THREE.Line } {
+  private buildReferenceLines(
+    geoidProfile: GeoidProfileKey | null,
+  ): { group: THREE.Group; eclipticLine: THREE.Line } {
     const group = new THREE.Group();
     group.name = 'BaseReferenceLines';
     const refOffset = 1.0 - 0.9495; // Between coreMesh (R - 0.054) and piece INNER_RADIUS (R - 0.048)
     const evalRefR = (x: number, y: number, z: number): number =>
-      (isGeoid ? getGeoidRadiusFromCoords(x, y, z) : 1.0) - refOffset;
+      (geoidProfile ? getGeoidRadiusFromCoords(x, y, z, geoidProfile) : 1.0) - refOffset;
 
     const makeCircle = (
       segments: number,
@@ -1106,31 +1338,74 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     return { group, eclipticLine };
   }
 
-  private applyGlobeDeformation(isGeoid: boolean): void {
-    if (this.isGeoidActive === isGeoid) return;
-    this.isGeoidActive = isGeoid;
+  private updateLightingForMode(isGeoid: boolean): void {
+    this.geoidReliefUniforms.uGeoidRelief.value = isGeoid ? 1.0 : 0.0;
+    if (isGeoid) {
+      // Oblique / raking upper-left key light with reduced hemisphere fill
+      // so mountain ridges, plateaus, and slopes cast crisp cartographic relief shading.
+      this.hemiLight.color.setHex(0xdce8ff);
+      this.hemiLight.groundColor.setHex(0x1b2842);
+      this.hemiLight.intensity = 0.62;
 
-    // 1) Deform base globe coreMesh (radius = R(d) - 0.054)
+      this.keyLight.color.setHex(0xfff4e0);
+      this.keyLight.intensity = 2.95;
+      this.keyLight.position.set(-6.5, 4.0, 1.8);
+
+      this.rimLight.color.setHex(0x7db8ff);
+      this.rimLight.intensity = 0.58;
+      this.rimLight.position.set(5.2, -2.2, -2.0);
+    } else {
+      // Balanced studio 3-point lighting for standard spherical globe puzzles
+      this.hemiLight.color.setHex(0xf6f9ff);
+      this.hemiLight.groundColor.setHex(0x3a4d6b);
+      this.hemiLight.intensity = 1.45;
+
+      this.keyLight.color.setHex(0xfff9f0);
+      this.keyLight.intensity = 1.9;
+      this.keyLight.position.set(3.5, 4.2, 5.2);
+
+      this.rimLight.color.setHex(0xaad8ff);
+      this.rimLight.intensity = 0.78;
+      this.rimLight.position.set(-4.5, -2.0, -2.5);
+    }
+  }
+
+  private applyGlobeDeformation(geoidProfile: GeoidProfileKey | null, force = false): void {
+    if (!force && this.activeGeoidProfile === geoidProfile) return;
+    this.activeGeoidProfile = geoidProfile;
+    const isGeoid = geoidProfile !== null;
+
+    // 1) Deform base globe coreMesh (radius = R(d) - 0.054) with exact analytical normals
     const corePos = this.coreMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const coreNorm = this.coreMesh.geometry.getAttribute('normal') as THREE.BufferAttribute;
     const coreOffset = 1.0 - 0.946;
+    const sample: GeoidSurfaceSample = { radius: 1, normalX: 0, normalY: 1, normalZ: 0 };
     for (let i = 0; i < corePos.count; i++) {
       const dx = this.coreBaseDirs[i * 3];
       const dy = this.coreBaseDirs[i * 3 + 1];
       const dz = this.coreBaseDirs[i * 3 + 2];
-      const r = (isGeoid ? getGeoidRadiusFromCoords(dx, dy, dz) : 1.0) - coreOffset;
-      corePos.setXYZ(i, dx * r, dy * r, dz * r);
+      if (geoidProfile) {
+        sampleGeoidSurface(dx, dy, dz, geoidProfile, sample, -coreOffset);
+        corePos.setXYZ(i, dx * sample.radius, dy * sample.radius, dz * sample.radius);
+        coreNorm.setXYZ(i, sample.normalX, sample.normalY, sample.normalZ);
+      } else {
+        const r = 1.0 - coreOffset;
+        corePos.setXYZ(i, dx * r, dy * r, dz * r);
+        coreNorm.setXYZ(i, dx, dy, dz);
+      }
     }
     corePos.needsUpdate = true;
-    this.coreMesh.geometry.computeVertexNormals();
+    coreNorm.needsUpdate = true;
     this.coreMesh.geometry.computeBoundingSphere();
 
-    // 2) Deform Fresnel atmosphere halo so it hugs the geoid silhouette (radius = R(d) + 0.095)
+    // 2) Deform Fresnel atmosphere halo smoothly along the geoid sea-level surface (no mountain bumps)
     const atmoPos = this.atmosphereMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < atmoPos.count; i++) {
       const dx = this.atmoBaseDirs[i * 3];
       const dy = this.atmoBaseDirs[i * 3 + 1];
       const dz = this.atmoBaseDirs[i * 3 + 2];
-      const r = (isGeoid ? getGeoidRadiusFromCoords(dx, dy, dz) : 1.0) + 0.095;
+      const r =
+        (geoidProfile ? getGeoidSeaLevelRadiusFromCoords(dx, dy, dz, geoidProfile) : 1.0) + 0.095;
       atmoPos.setXYZ(i, dx * r, dy * r, dz * r);
     }
     atmoPos.needsUpdate = true;
@@ -1144,7 +1419,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.referenceLinesGroup.traverse((obj) => {
       if (obj instanceof THREE.Line) obj.geometry.dispose();
     });
-    const rebuilt = this.buildReferenceLines(isGeoid);
+    const rebuilt = this.buildReferenceLines(geoidProfile);
     this.referenceLinesGroup = rebuilt.group;
     this.refEclipticLine = rebuilt.eclipticLine;
     this.referenceLinesGroup.visible = prevVisible;
@@ -1152,7 +1427,30 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.globeGroup.add(this.referenceLinesGroup);
 
     // 4) Update drag raycast bounding sphere radius
-    this.dragSphere.radius = isGeoid ? GEOID_MAX_RADIUS + HOVER_OFFSET : DRAG_SPHERE_RADIUS;
+    this.dragSphere.radius = isGeoid
+      ? getGeoidMaxRadius(geoidProfile) + HOVER_OFFSET
+      : DRAG_SPHERE_RADIUS;
+
+    // 5) Toggle billboarded true-sphere silhouette guideline & relief lighting
+    this.geoidSilhouetteMesh.visible = isGeoid;
+    if (isGeoid) {
+      this.updateGeoidSilhouetteGuide();
+    }
+    this.updateLightingForMode(isGeoid);
+    this.updateCoreAppearance();
+  }
+
+  private updateGeoidSilhouetteGuide(): void {
+    if (!this.geoidSilhouetteMesh.visible) return;
+    const camPos = this.camera.position;
+    const d = camPos.length();
+    if (d <= 1.01) return;
+    const R = 1.0; // Mean spherical Earth radius
+    const zOffset = (R * R) / d;
+    const rSil = R * Math.sqrt(Math.max(0.01, 1 - (R * R) / (d * d)));
+    this.geoidSilhouetteMesh.position.copy(camPos).multiplyScalar(zOffset / d);
+    this.geoidSilhouetteMesh.quaternion.copy(this.camera.quaternion);
+    this.geoidSilhouetteMesh.scale.setScalar(rSil);
   }
 
   private async ensureThemeTextures(
@@ -1195,7 +1493,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   ): void {
     this.earthTextures = textures;
     const style = getResolvedGlobeStyle(textures.theme, textures.variation);
-    this.applyGlobeDeformation(isGeoidVariation(textures.theme, textures.variation));
+    this.applyGlobeDeformation(getGeoidProfile(textures.theme, textures.variation));
 
     this.earthCubeUniforms.uAlbedoCube.value = cubemaps.albedoTarget.texture;
     this.coreContrastUniforms.uCoreLowCube.value = cubemaps.coreLowTarget.texture;
@@ -1205,13 +1503,12 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.previewLineMaterial.color
       .setHex(0xf2faff)
       .lerp(new THREE.Color(style.gridColor), 0.25);
+    this.placedBorderMaterial.color.copy(this.previewLineMaterial.color);
     this.atmoMaterial.uniforms.uColor.value.set(style.atmosphereColor);
 
     // Style base sphere reference lines for each theme & variation
     const isLightStyle =
-      textures.theme === 'animal' ||
-      textures.variation === 'antique' ||
-      textures.variation === 'retro';
+      textures.theme === 'animal' || textures.variation === 'antique';
     if (textures.theme === 'moon') {
       // Moon: emphasize terminator meridian (0° / 180° great circle) as primary reference, red equator
       this.refMeridian0Mat.color.setHex(isLightStyle ? 0x7a481e : 0xffd278);
@@ -1448,6 +1745,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     assembledPreview: boolean,
     restoredProgress?: SavedPuzzleProgress,
   ): Promise<void> {
+    this.cancelPendingGeoidRebuild();
     const seq = ++this.themeLoadSeq;
     const loaded = await this.ensureThemeTextures(theme, variation);
     if (this.disposed || seq !== this.themeLoadSeq) return;
@@ -1478,6 +1776,14 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       this.previewLines.geometry.dispose();
       this.previewLines = null;
     }
+    if (this.placedBordersMesh) {
+      this.globeGroup.remove(this.placedBordersMesh);
+      this.placedBordersMesh.geometry.dispose();
+      this.placedBordersMesh = null;
+    }
+    this.placedBorderRibbonData = null;
+    this.placedBorderIndexArray = null;
+    this.placedBorderActiveIndexCount = 0;
     if (this.slotGlowMesh) {
       this.globeGroup.remove(this.slotGlowMesh);
       this.slotGlowMesh = null;
@@ -1521,17 +1827,29 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     pieceCount: PieceCount,
     assembledPreview: boolean,
     restoredProgress?: SavedPuzzleProgress,
+    reuseSeed?: number,
   ): void {
     if (!this.earthTextures) return;
     this.clearPuzzleMeshes();
 
     const seed = restoredProgress
       ? restoredProgress.seed
-      : this.generateDistinctSeed(assembledPreview);
+      : reuseSeed !== undefined
+        ? reuseSeed
+        : this.generateDistinctSeed(assembledPreview);
     if (restoredProgress) {
       this.lastGameSeed = seed;
       this.currentPuzzleSeed = seed;
+    } else if (reuseSeed !== undefined) {
+      this.currentPuzzleSeed = seed;
     }
+    const activeProfile = this.activeGeoidProfile;
+    const geoidNormalSample: GeoidSurfaceSample = {
+      radius: 1,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+    };
     const built = buildSphericalJigsaw(
       pieceCount,
       this.earthTextures.sampler,
@@ -1539,7 +1857,19 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       this.config.subdivisionMethod,
       !assembledPreview,
       assembledPreview,
-      this.isGeoidActive ? getGeoidRadiusFromCoords : undefined,
+      activeProfile
+        ? (x, y, z) => getGeoidRadiusFromCoords(x, y, z, activeProfile)
+        : undefined,
+      activeProfile
+        ? (x, y, z, out, radiusOffset = 0) => {
+            sampleGeoidSurface(x, y, z, activeProfile, geoidNormalSample, radiusOffset);
+            out.set(
+              geoidNormalSample.normalX,
+              geoidNormalSample.normalY,
+              geoidNormalSample.normalZ,
+            );
+          }
+        : undefined,
     );
 
     // Hint grid lines on the globe core
@@ -1558,6 +1888,29 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       this.previewLines.renderOrder = 1;
       this.previewLines.visible = assembledPreview && this.uiScreen === 'title';
       this.globeGroup.add(this.previewLines);
+    }
+
+    // Optional jigsaw boundary lines between placed pieces during gameplay (opt-in)
+    if (!assembledPreview && built.edgeRibbonData.indices.length > 0) {
+      this.placedBorderRibbonData = built.edgeRibbonData;
+      this.placedBorderIndexArray = new Uint32Array(built.edgeRibbonData.indices.length);
+      this.placedBorderActiveIndexCount = 0;
+
+      const placedBordersGeo = new THREE.BufferGeometry();
+      placedBordersGeo.setAttribute(
+        'position',
+        new THREE.BufferAttribute(built.edgeRibbonData.positions, 3),
+      );
+      placedBordersGeo.setIndex(new THREE.BufferAttribute(this.placedBorderIndexArray, 1));
+      placedBordersGeo.setDrawRange(0, 0);
+      placedBordersGeo.computeBoundingSphere();
+
+      this.placedBorderMaterial.opacity =
+        pieceCount <= 100 ? 0.68 : pieceCount <= 250 ? 0.60 : pieceCount <= 600 ? 0.52 : 0.45;
+      this.placedBordersMesh = new THREE.Mesh(placedBordersGeo, this.placedBorderMaterial);
+      this.placedBordersMesh.renderOrder = 1;
+      this.placedBordersMesh.visible = false;
+      this.globeGroup.add(this.placedBordersMesh);
     }
 
     const restoredPlacedSet = restoredProgress ? new Set(restoredProgress.placedPieceIds) : null;
@@ -1619,8 +1972,44 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.clearLandmarkMarkers();
     this.emit('dismissLandmarkToast');
 
+    this.rebuildPlacedBordersIndices();
     this.updateCoreAppearance();
     this.emitPieces();
+  }
+
+  private rebuildPlacedBordersIndices(): void {
+    if (!this.placedBordersMesh || !this.placedBorderRibbonData || !this.placedBorderIndexArray) {
+      return;
+    }
+    const src = this.placedBorderRibbonData.indices;
+    const dst = this.placedBorderIndexArray;
+    let writeOffset = 0;
+    for (const span of this.placedBorderRibbonData.spans) {
+      if (
+        span.pieceB >= 0 &&
+        this.pieces[span.pieceA]?.placed &&
+        this.pieces[span.pieceB]?.placed
+      ) {
+        dst.set(src.subarray(span.indexStart, span.indexStart + span.indexCount), writeOffset);
+        writeOffset += span.indexCount;
+      }
+    }
+    this.placedBorderActiveIndexCount = writeOffset;
+    const idxAttr = this.placedBordersMesh.geometry.getIndex();
+    if (idxAttr) {
+      idxAttr.needsUpdate = true;
+    }
+    this.placedBordersMesh.geometry.setDrawRange(0, writeOffset);
+    this.updatePlacedBordersVisibility();
+  }
+
+  private updatePlacedBordersVisibility(): void {
+    if (this.placedBordersMesh) {
+      this.placedBordersMesh.visible =
+        this.uiScreen !== 'title' &&
+        this.config.showPlacedBorders &&
+        this.placedBorderActiveIndexCount > 0;
+    }
   }
 
   private updateCoreAppearance(): void {
@@ -1631,6 +2020,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     if (this.previewLines) {
       this.previewLines.visible = this.uiScreen === 'title';
     }
+    this.updatePlacedBordersVisibility();
     this.referenceLinesGroup.visible = this.uiScreen !== 'title';
 
     const t = Math.max(0, Math.min(1, this.config.baseContrast));
@@ -1638,6 +2028,14 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     const s = Math.max(0, Math.min(1, this.config.baseSaturation));
     this.coreContrastUniforms.uContrast.value = t;
     this.coreContrastUniforms.uBlur.value = b;
+    this.coreContrastUniforms.uBlurMode.value =
+      this.config.baseBlurMode === 'gaussian'
+        ? 1
+        : this.config.baseBlurMode === 'luma_preserve'
+          ? 2
+          : this.config.baseBlurMode === 'box'
+            ? 3
+            : 0;
     this.coreContrastUniforms.uSaturation.value = s;
 
     if (this.config.hintEnabled) {
@@ -1648,9 +2046,11 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
         .lerp(this.coreHintOffHighColor, t);
     }
 
-    // Interpolate emissive intensity smoothly between v4 (0.0) and v5 (0.14 hint ON / 0.10 hint OFF)
+    // Interpolate emissive intensity smoothly between v4 (0.0) and v5 (0.14 hint ON / 0.10 hint OFF);
+    // keep emissive lower in Geoid mode so raking directional terrain shadows stay crisp.
     const highEmissive = this.config.hintEnabled ? 0.14 : 0.10;
-    this.coreMaterial.emissiveIntensity = highEmissive * t;
+    const geoidEmissiveScale = this.isGeoidActive ? 0.45 : 1.0;
+    this.coreMaterial.emissiveIntensity = highEmissive * t * geoidEmissiveScale;
   }
 
   private resetFreeAutoLevel(delaySec = 0): void {
@@ -1820,6 +2220,19 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     }
   }
 
+  setBaseBlurMode(mode: BaseBlurMode, emit = true): void {
+    const nextMode: BaseBlurMode =
+      mode === 'standard' || mode === 'luma_preserve' || mode === 'box' ? mode : 'gaussian';
+    if (this.config.baseBlurMode === nextMode) return;
+    this.config.baseBlurMode = nextMode;
+    this.updateCoreAppearance();
+    if (emit) {
+      this.emitState();
+    } else {
+      this.syncHandleState();
+    }
+  }
+
   setBaseSaturation(saturation: number, emit = true): void {
     const clamped = Math.max(0, Math.min(1, Number.isFinite(saturation) ? saturation : 1.0));
     this.config.baseSaturation = clamped;
@@ -1914,6 +2327,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   }
 
   setConfig(partial: Partial<GameConfig>): void {
+    this.cancelPendingGeoidRebuild();
     const prevCount = this.config.pieceCount;
     const prevSub = this.config.subdivisionMethod;
     const prevTheme = this.config.theme;
@@ -1986,6 +2400,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   }
 
   startGame(overrideConfig?: Partial<GameConfig>): void {
+    this.cancelPendingGeoidRebuild();
     if (overrideConfig) {
       const nextTheme: GlobeTheme =
         overrideConfig.theme && isValidTheme(overrideConfig.theme)
@@ -2051,6 +2466,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   resumeSavedGame(): boolean {
     const saved = this.savedProgress;
     if (!saved) return false;
+    this.cancelPendingGeoidRebuild();
 
     this.config = {
       ...this.config,
@@ -2451,19 +2867,23 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
     let hit = this.raycaster.ray.intersectSphere(this.dragSphere, this.rayHitPoint);
 
-    if (hit && this.isGeoidActive) {
+    if (hit && this.activeGeoidProfile) {
       // Refine ray intersection onto the actual deformed geoid hover surface R(dir) + HOVER_OFFSET
+      const geoidProfile = this.activeGeoidProfile;
       const rayOrigin = this.raycaster.ray.origin;
       const rayDir = this.raycaster.ray.direction;
       let t = this.rayHitPoint.distanceTo(rayOrigin);
       const localTmp = new THREE.Vector3();
       const hitTmp = new THREE.Vector3();
-      for (let iter = 0; iter < 4; iter++) {
+      for (let iter = 0; iter < 8; iter++) {
         hitTmp.copy(rayOrigin).addScaledVector(rayDir, t);
         localTmp.copy(hitTmp);
         this.globeGroup.worldToLocal(localTmp).normalize();
-        const desiredR = getGeoidRadiusFromCoords(localTmp.x, localTmp.y, localTmp.z) + HOVER_OFFSET;
+        const desiredR =
+          getGeoidRadiusFromCoords(localTmp.x, localTmp.y, localTmp.z, geoidProfile) +
+          HOVER_OFFSET;
         const curR = hitTmp.length();
+        if (Math.abs(desiredR - curR) < 0.001) break;
         const radialDot = hitTmp.dot(rayDir) / Math.max(1e-6, curR);
         if (Math.abs(radialDot) < 0.08) break;
         t += (desiredR - curR) / radialDot;
@@ -2664,6 +3084,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     p.mesh.visible = true;
 
     this.placedCount++;
+    this.rebuildPlacedBordersIndices();
     this.selectedPieceId = null;
     this.hintPulseTimer = 0;
     this.detachSlotGlow();
@@ -2689,6 +3110,15 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       this.saveCurrentProgress();
       this.emitState();
     }
+  }
+
+  setShowPlacedBorders(show: boolean): void {
+    const next = Boolean(show);
+    if (this.config.showPlacedBorders === next) return;
+    this.config.showPlacedBorders = next;
+    savePlacedBordersPref(next);
+    this.updatePlacedBordersVisibility();
+    this.emitState();
   }
 
   setLandmarkToastMode(mode: LandmarkToastMode): void {
@@ -2785,6 +3215,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       }
     }
     this.placedCount = this.pieces.length;
+    this.rebuildPlacedBordersIndices();
     this.emitPieces();
     this.clearLandmarkMarkers();
     this.emit('dismissLandmarkToast');
@@ -2960,7 +3391,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       } else if (this.config.rotationMode === 'free') {
         // Gentle automatic roll back toward North-Up around the view axis when idle,
         // keeping the current viewed point on the globe completely fixed.
-        // Uses a C1 cosine S-curve ease-in-out velocity profile with top speed = π / 30 rad/s.
+        // Uses a C1 cosine S-curve ease-in-out velocity profile with top speed = π / 15 rad/s.
         if (this.freePointers.size > 0 || this.draggingPieceId !== null) {
           this.resetFreeAutoLevel(0.35);
         } else if (this.cameraFocusActive) {
@@ -3176,6 +3607,9 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     if (this.controls.enabled) {
       this.controls.update();
     }
+
+    // Keep true-sphere silhouette guideline aligned with camera view and distance
+    this.updateGeoidSilhouetteGuide();
   }
 
   private startLoop(): void {
@@ -3194,6 +3628,77 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.rafId = requestAnimationFrame(tick);
   }
 
+  private applyTitleCameraViewOffset(width: number, height: number): void {
+    if (this.uiScreen !== 'title') return;
+    const titleOverlay = document.getElementById('title-overlay');
+    if (!titleOverlay || titleOverlay.classList.contains('hidden')) return;
+
+    const parent = this.canvas.parentElement;
+    const stageRect = parent
+      ? parent.getBoundingClientRect()
+      : { left: 0, top: 0, width, height };
+    if (stageRect.width <= 0 || stageRect.height <= 0) return;
+
+    const panel = titleOverlay.querySelector<HTMLElement>('.title-panel');
+    if (!panel) return;
+    const panelRect = panel.getBoundingClientRect();
+    if (panelRect.width <= 0 || panelRect.height <= 0) return;
+
+    const tipStack = document.getElementById('title-tip-stack');
+    const tipTicker = document.getElementById('title-tip-ticker');
+
+    const isVisible = (el: HTMLElement | null): DOMRect | null => {
+      if (!el) return null;
+      if (window.getComputedStyle(el).display === 'none') return null;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 ? r : null;
+    };
+
+    const tipStackRect = isVisible(tipStack);
+    const tipTickerRect = isVisible(tipTicker);
+
+    const panelLeft = panelRect.left - stageRect.left;
+    const panelRight = panelRect.right - stageRect.left;
+    const panelTop = panelRect.top - stageRect.top;
+    const panelCenterX = (panelLeft + panelRight) * 0.5;
+
+    let targetCx = width * 0.5;
+    let targetCy = height * 0.5;
+
+    const isBottomCenteredPanel =
+      Math.abs(panelCenterX - width * 0.5) < width * 0.14 && panelTop > height * 0.18;
+
+    if (isBottomCenteredPanel) {
+      // Portrait / narrow stacked layout: center globe in the open area above the bottom menu panel
+      const topBound = tipTickerRect ? Math.max(0, tipTickerRect.bottom - stageRect.top) : 0;
+      const bottomBound = Math.min(height, panelTop);
+      if (bottomBound - topBound > 60) {
+        targetCy = (topBound + bottomBound) * 0.5;
+      }
+    } else if (panelLeft < width * 0.25 && panelRight < width * 0.85) {
+      // Side-by-side desktop / landscape layout: center globe between left menu panel and right tips stack (or right edge)
+      const leftBound = Math.max(0, panelRight);
+      const rightBound = tipStackRect
+        ? Math.min(width, tipStackRect.left - stageRect.left)
+        : width;
+      if (rightBound - leftBound > 40) {
+        targetCx = (leftBound + rightBound) * 0.5;
+      }
+      if (tipTickerRect) {
+        const topBound = Math.max(0, tipTickerRect.bottom - stageRect.top);
+        if (height - topBound > 60) {
+          targetCy = (topBound + height) * 0.5;
+        }
+      }
+    }
+
+    const offsetX = width * 0.5 - targetCx;
+    const offsetY = height * 0.5 - targetCy;
+    if (Math.abs(offsetX) > 0.5 || Math.abs(offsetY) > 0.5) {
+      this.camera.setViewOffset(width, height, offsetX, offsetY, width, height);
+    }
+  }
+
   handleResize(): void {
     const parent = this.canvas.parentElement;
     const width = parent ? parent.clientWidth : window.innerWidth;
@@ -3202,6 +3707,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
 
     this.camera.clearViewOffset();
     this.camera.aspect = width / height;
+    this.applyTitleCameraViewOffset(width, height);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
   }
@@ -3240,10 +3746,12 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       hintEnabled: this.config.hintEnabled,
       baseContrast: this.config.baseContrast,
       baseBlur: this.config.baseBlur,
+      baseBlurMode: this.config.baseBlurMode,
       baseSaturation: this.config.baseSaturation,
       rotationMode: this.config.rotationMode,
       landmarkToastMode: this.config.landmarkToastMode,
       landmarkFontSize: this.config.landmarkFontSize,
+      showPlacedBorders: this.config.showPlacedBorders,
       referenceLinesVisible: this.referenceLinesGroup.visible,
       elapsedSeconds: this.elapsedSeconds,
       selectedPieceId: this.selectedPieceId,
@@ -3255,6 +3763,9 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       puzzleSeed: this.currentPuzzleSeed,
       previewLinesVisible: Boolean(this.previewLines?.visible),
       hasSavedProgress: this.savedProgress !== null,
+      geoidMultipliers: this.getActiveGeoidProfile()
+        ? getGeoidMultipliersFromStore(this.getActiveGeoidProfile()!)
+        : null,
       language: getLanguage(),
       player: {
         x: Math.round(this.camera.position.x * 100) / 100,
@@ -3281,6 +3792,63 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     }
   }
 
+  getActiveGeoidProfile(): GeoidProfileKey | null {
+    return getGeoidProfile(this.config.theme, this.config.variation);
+  }
+
+  getGeoidMultipliers(profile?: GeoidProfileKey): GeoidMultipliers {
+    const target = profile ?? this.getActiveGeoidProfile() ?? 'geoid';
+    return getGeoidMultipliersFromStore(target);
+  }
+
+  setGeoidMultipliers(opts: Partial<GeoidMultipliers>, immediate = true): void {
+    const profile = this.getActiveGeoidProfile();
+    if (!profile) return;
+    setGeoidMultipliersInStore(profile, opts);
+    this.applyGeoidMultiplierChange(profile, immediate);
+  }
+
+  resetGeoidMultipliers(): void {
+    const profile = this.getActiveGeoidProfile();
+    if (!profile) return;
+    resetGeoidMultipliersInStore(profile);
+    this.applyGeoidMultiplierChange(profile, true);
+  }
+
+  private cancelPendingGeoidRebuild(): void {
+    if (this.geoidRebuildRafId !== null) {
+      cancelAnimationFrame(this.geoidRebuildRafId);
+      this.geoidRebuildRafId = null;
+    }
+  }
+
+  private applyGeoidMultiplierChange(profile: GeoidProfileKey, immediate: boolean): void {
+    // Immediately deform base globe core, atmosphere halo, reference lines, drag sphere & silhouette guide
+    this.applyGlobeDeformation(profile, true);
+
+    if (this.uiScreen === 'title' && this.earthTextures) {
+      const rebuildTitlePreview = () => {
+        this.geoidRebuildRafId = null;
+        if (this.disposed || this.uiScreen !== 'title') return;
+        if (this.getActiveGeoidProfile() !== profile) return;
+        this.buildPuzzle(
+          this.config.pieceCount,
+          true,
+          undefined,
+          this.currentPuzzleSeed ?? undefined,
+        );
+      };
+
+      this.cancelPendingGeoidRebuild();
+      if (immediate) {
+        rebuildTitlePreview();
+      } else {
+        this.geoidRebuildRafId = requestAnimationFrame(rebuildTitlePreview);
+      }
+    }
+    this.syncHandleState();
+  }
+
   private registerWindowHandle(): void {
     window.game = {
       state: this.getSnapshot(),
@@ -3300,10 +3868,14 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       setConfig: (cfg) => this.setConfig(cfg),
       setBaseContrast: (contrast) => this.setBaseContrast(contrast, true),
       setBaseBlur: (blur) => this.setBaseBlur(blur, true),
+      setBaseBlurMode: (mode) => this.setBaseBlurMode(mode, true),
       setBaseSaturation: (saturation) => this.setBaseSaturation(saturation, true),
       setRotationMode: (mode) => this.setRotationMode(mode),
       setLandmarkToastMode: (mode) => this.setLandmarkToastMode(mode),
       setLandmarkFontSize: (size) => this.setLandmarkFontSize(size),
+      setShowPlacedBorders: (show) => this.setShowPlacedBorders(show),
+      setGeoidMultipliers: (opts) => this.setGeoidMultipliers(opts, true),
+      resetGeoidMultipliers: () => this.resetGeoidMultipliers(),
       setLanguage: (lang) => {
         setLanguage(lang);
         this.syncHandleState();
@@ -3316,6 +3888,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
 
   dispose(): void {
     this.disposed = true;
+    this.cancelPendingGeoidRebuild();
     if (this.unsubscribeAutoSave) {
       this.unsubscribeAutoSave();
       this.unsubscribeAutoSave = null;
@@ -3342,6 +3915,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.clearPuzzleMeshes();
     this.gridLineMaterial.dispose();
     this.previewLineMaterial.dispose();
+    this.placedBorderMaterial.dispose();
     this.referenceLinesGroup.traverse((obj) => {
       if (obj instanceof THREE.Line) {
         obj.geometry.dispose();
@@ -3352,6 +3926,8 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.refMeridian180Mat.dispose();
     this.refMeridian90Mat.dispose();
     this.refEclipticMat.dispose();
+    this.geoidSilhouetteMesh.geometry.dispose();
+    this.geoidSilhouetteMaterial.dispose();
 
     this.clearLandmarkMarkers();
     this.landmarkArrowGeo.dispose();

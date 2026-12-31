@@ -1433,6 +1433,21 @@ const WIKI_BY_JA_NAME: Record<string, WikiArticles> = {
     en: 'Equatorial bulge',
     fr: 'Renflement équatorial',
   },
+  'チンボラソ山（地球中心からの最遠点）': {
+    ja: 'チンボラソ',
+    en: 'Chimborazo',
+    fr: 'Chimborazo',
+  },
+  'ヒマラヤ山脈・エベレスト（海抜最高峰）': {
+    ja: 'エベレスト',
+    en: 'Mount Everest',
+    fr: 'Everest',
+  },
+  '東南極氷床（極扁平と氷の台地）': {
+    ja: '東南極氷床',
+    en: 'East Antarctic Ice Sheet',
+    fr: 'Inlandsis de l’Antarctique oriental',
+  },
 };
 
 function buildWikipediaUrl(lang: Language, articleTitle: string): string {

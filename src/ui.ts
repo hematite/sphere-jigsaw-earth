@@ -6,6 +6,7 @@ import {
   MENU_FEATURE_TIPS_BY_LANG,
   SUBDIVISION_TEXTS,
   applyDocumentLanguage,
+  getCustomSubdivisionConstraintText,
   getLanguage,
   getLocalizedBadgeLabels,
   getLocalizedFilterLabels,
@@ -21,11 +22,17 @@ import {
   type Language,
   type MenuFeatureTip,
 } from './i18n';
-import type { GlobeLandmark } from './landmarks';
+import { getLandmarkDatasetIdForThemeVariation, type GlobeLandmark } from './landmarks';
 import { getLocalizedLandmark } from './landmarksEn';
 import { getLandmarkLink } from './landmarkLinks';
+import { LandmarkViewerController } from './landmarkViewer';
 import {
+  APP_VERSION,
   SUBDIVISION_METHODS,
+  getCustomSubdivisionSpec,
+  getMultiplierForPieceCount,
+  getPieceCountForMultiplier,
+  type BaseBlurMode,
   type GameMode,
   type GameStateSnapshot,
   type GlobeTheme,
@@ -92,6 +99,14 @@ export class GameUI {
   private bestTimePreview: HTMLElement;
   private variationLabelEl: HTMLElement;
   private variationCardsEl: HTMLElement;
+  private geoidTestPanelEl: HTMLElement | null;
+  private geoidTestResetBtn: HTMLButtonElement | null;
+  private geoidOblatenessInput: HTMLInputElement | null;
+  private geoidElevationInput: HTMLInputElement | null;
+  private geoidUndulationInput: HTMLInputElement | null;
+  private geoidOblatenessValEl: HTMLElement | null;
+  private geoidElevationValEl: HTMLElement | null;
+  private geoidUndulationValEl: HTMLElement | null;
   private otherSubdivisionCardEl: HTMLButtonElement;
   private otherSubdivisionNumEl: HTMLElement;
   private otherSubdivisionSubEl: HTMLElement;
@@ -127,6 +142,7 @@ export class GameUI {
   private pauseSeBtn: HTMLButtonElement;
   private pauseFocusBtn: HTMLButtonElement;
   private pauseHintButtons: NodeListOf<HTMLButtonElement>;
+  private pausePlacedBordersButtons: NodeListOf<HTMLButtonElement>;
   private pauseLandmarkModeButtons: NodeListOf<HTMLButtonElement>;
   private pauseLandmarkFontWrap: HTMLElement;
   private pauseLandmarkFontButtons: NodeListOf<HTMLButtonElement>;
@@ -135,6 +151,7 @@ export class GameUI {
   private pauseContrastValue: HTMLElement;
   private pauseBlurSlider: HTMLInputElement;
   private pauseBlurValue: HTMLElement;
+  private pauseBlurModeSelect: HTMLSelectElement;
   private pauseSaturationSlider: HTMLInputElement;
   private pauseSaturationValue: HTMLElement;
   private pauseRotationButtons: NodeListOf<HTMLButtonElement>;
@@ -150,12 +167,16 @@ export class GameUI {
   private hudContrastValue: HTMLElement;
   private hudBlurSlider: HTMLInputElement;
   private hudBlurValue: HTMLElement;
+  private hudBlurModeSelect: HTMLSelectElement;
   private hudSaturationSlider: HTMLInputElement;
   private hudSaturationValue: HTMLElement;
   private hudControlHint: HTMLElement;
+  private toastStackEl: HTMLElement;
   private toastEl: HTMLElement;
   private toastTitleEl: HTMLElement;
   private toastBodyEl: HTMLElement;
+  private landmarkToastWrapEl: HTMLElement;
+  private landmarkCloseAllBtnEl: HTMLButtonElement;
   private landmarkToastListEl: HTMLElement;
   private activeLandmarkToasts: Array<{
     landmark: GlobeLandmark;
@@ -199,6 +220,23 @@ export class GameUI {
   private titleTipTickerEl: HTMLElement;
   private titleTipTickerBadgeEl: HTMLElement;
   private titleTipTickerTextEl: HTMLElement;
+  private customSplitOverlayEl: HTMLElement;
+  private customSplitMethodBadgeEl: HTMLElement;
+  private customSplitBaseLineEl: HTMLElement;
+  private customSplitConstraintEl: HTMLElement;
+  private customSplitRangeHintEl: HTMLElement;
+  private customSplitSliderEl: HTMLInputElement;
+  private customSplitNumberEl: HTMLInputElement;
+  private customSplitEdgeFormulaEl: HTMLElement;
+  private customSplitTotalValEl: HTMLElement;
+  private customSplitTotalFormulaEl: HTMLElement;
+  private customSplitHeavyNoteEl: HTMLElement;
+  private customSplitCancelBtn: HTMLButtonElement;
+  private customSplitApplyBtn: HTMLButtonElement;
+  private customSplitOpen = false;
+  private customSplitMethod: SubdivisionMethod = 'octahedron';
+  private customSplitMultiplier = 2;
+  private landmarkViewer: LandmarkViewerController;
 
   constructor(game: SphericalJigsawGame) {
     this.game = game;
@@ -215,6 +253,15 @@ export class GameUI {
     this.bestTimePreview = document.getElementById('title-best-time')!;
     this.variationLabelEl = document.getElementById('variation-label')!;
     this.variationCardsEl = document.getElementById('variation-cards')!;
+    this.geoidTestPanelEl = document.getElementById('geoid-test-panel');
+    this.geoidTestResetBtn = document.getElementById('geoid-test-reset') as HTMLButtonElement | null;
+    this.geoidOblatenessInput = document.getElementById('geoid-oblateness-slider') as HTMLInputElement | null;
+    this.geoidElevationInput = document.getElementById('geoid-elevation-slider') as HTMLInputElement | null;
+    this.geoidUndulationInput = document.getElementById('geoid-undulation-slider') as HTMLInputElement | null;
+    this.geoidOblatenessValEl = document.getElementById('geoid-oblateness-val');
+    this.geoidElevationValEl = document.getElementById('geoid-elevation-val');
+    this.geoidUndulationValEl = document.getElementById('geoid-undulation-val');
+    this.bindGeoidTestControls();
     this.otherSubdivisionCardEl = document.getElementById('btn-other-subdivisions') as HTMLButtonElement;
     this.otherSubdivisionNumEl = document.getElementById('other-subdivisions-num')!;
     this.otherSubdivisionSubEl = document.getElementById('other-subdivisions-sub')!;
@@ -249,6 +296,9 @@ export class GameUI {
     this.pauseSeBtn = document.getElementById('btn-pause-se') as HTMLButtonElement;
     this.pauseFocusBtn = document.getElementById('btn-pause-focus') as HTMLButtonElement;
     this.pauseHintButtons = document.querySelectorAll<HTMLButtonElement>('[data-pause-hint]');
+    this.pausePlacedBordersButtons = document.querySelectorAll<HTMLButtonElement>(
+      '[data-pause-placed-borders]',
+    );
     this.pauseLandmarkModeButtons = document.querySelectorAll<HTMLButtonElement>(
       '[data-landmark-mode]',
     );
@@ -261,6 +311,7 @@ export class GameUI {
     this.pauseContrastValue = document.getElementById('pause-contrast-value')!;
     this.pauseBlurSlider = document.getElementById('pause-blur-slider') as HTMLInputElement;
     this.pauseBlurValue = document.getElementById('pause-blur-value')!;
+    this.pauseBlurModeSelect = document.getElementById('select-pause-blur-mode') as HTMLSelectElement;
     this.pauseSaturationSlider = document.getElementById('pause-saturation-slider') as HTMLInputElement;
     this.pauseSaturationValue = document.getElementById('pause-saturation-value')!;
     this.pauseRotationButtons = document.querySelectorAll<HTMLButtonElement>('[data-rotation-mode]');
@@ -275,12 +326,16 @@ export class GameUI {
     this.hudContrastValue = document.getElementById('hud-contrast-value')!;
     this.hudBlurSlider = document.getElementById('hud-blur-slider') as HTMLInputElement;
     this.hudBlurValue = document.getElementById('hud-blur-value')!;
+    this.hudBlurModeSelect = document.getElementById('select-hud-blur-mode') as HTMLSelectElement;
     this.hudSaturationSlider = document.getElementById('hud-saturation-slider') as HTMLInputElement;
     this.hudSaturationValue = document.getElementById('hud-saturation-value')!;
     this.hudControlHint = document.getElementById('hud-control-hint')!;
+    this.toastStackEl = document.getElementById('hud-toast-stack')!;
     this.toastEl = document.getElementById('hud-toast')!;
     this.toastTitleEl = document.getElementById('hud-toast-title')!;
     this.toastBodyEl = document.getElementById('hud-toast-body')!;
+    this.landmarkToastWrapEl = document.getElementById('hud-landmark-toast-wrap')!;
+    this.landmarkCloseAllBtnEl = document.getElementById('btn-hud-landmark-close-all') as HTMLButtonElement;
     this.landmarkToastListEl = document.getElementById('hud-landmark-toasts')!;
 
     this.trayGrid = document.getElementById('tray-grid')!;
@@ -317,6 +372,23 @@ export class GameUI {
     this.titleTipTickerEl = document.getElementById('title-tip-ticker')!;
     this.titleTipTickerBadgeEl = document.getElementById('title-tip-ticker-badge')!;
     this.titleTipTickerTextEl = document.getElementById('title-tip-ticker-text')!;
+    this.customSplitOverlayEl = document.getElementById('custom-split-overlay')!;
+    this.customSplitMethodBadgeEl = document.getElementById('custom-split-method-badge')!;
+    this.customSplitBaseLineEl = document.getElementById('custom-split-base-line')!;
+    this.customSplitConstraintEl = document.getElementById('custom-split-constraint')!;
+    this.customSplitRangeHintEl = document.getElementById('custom-split-range-hint')!;
+    this.customSplitSliderEl = document.getElementById('custom-split-slider') as HTMLInputElement;
+    this.customSplitNumberEl = document.getElementById('custom-split-number') as HTMLInputElement;
+    this.customSplitEdgeFormulaEl = document.getElementById('custom-split-edge-formula')!;
+    this.customSplitTotalValEl = document.getElementById('custom-split-total-val')!;
+    this.customSplitTotalFormulaEl = document.getElementById('custom-split-total-formula')!;
+    this.customSplitHeavyNoteEl = document.getElementById('custom-split-heavy-note')!;
+    this.customSplitCancelBtn = document.getElementById('btn-custom-split-cancel') as HTMLButtonElement;
+    this.customSplitApplyBtn = document.getElementById('btn-custom-split-apply') as HTMLButtonElement;
+    this.landmarkViewer = new LandmarkViewerController(this.currentLang, () => {
+      const snap = this.game.getSnapshot();
+      return getLandmarkDatasetIdForThemeVariation(snap.theme, snap.variation);
+    });
 
     this.bindControls();
     this.applyLanguage(this.currentLang);
@@ -335,9 +407,40 @@ export class GameUI {
     }, 100);
   }
 
+  private bindGeoidTestControls(): void {
+    const onSliderChange = () => {
+      const oblateness = Number(this.geoidOblatenessInput?.value ?? 40);
+      const elevation = Number(this.geoidElevationInput?.value ?? 80);
+      const undulation = Number(this.geoidUndulationInput?.value ?? 4000);
+      this.game.setGeoidMultipliers({ oblateness, elevation, undulation }, false);
+      this.syncGeoidTestUI();
+    };
+    this.geoidOblatenessInput?.addEventListener('input', onSliderChange);
+    this.geoidElevationInput?.addEventListener('input', onSliderChange);
+    this.geoidUndulationInput?.addEventListener('input', onSliderChange);
+    this.geoidTestResetBtn?.addEventListener('click', () => {
+      this.game.resetGeoidMultipliers();
+      this.syncGeoidTestUI();
+    });
+    this.syncGeoidTestUI();
+  }
+
+  private syncGeoidTestUI(): void {
+    const { oblateness, elevation, undulation } = this.game.getGeoidMultipliers();
+    if (this.geoidOblatenessInput) this.geoidOblatenessInput.value = String(oblateness);
+    if (this.geoidElevationInput) this.geoidElevationInput.value = String(elevation);
+    if (this.geoidUndulationInput) this.geoidUndulationInput.value = String(undulation);
+    if (this.geoidOblatenessValEl) this.geoidOblatenessValEl.textContent = `${oblateness}x`;
+    if (this.geoidElevationValEl) this.geoidElevationValEl.textContent = `${elevation}x`;
+    if (this.geoidUndulationValEl) {
+      this.geoidUndulationValEl.textContent = `${undulation.toLocaleString('en-US')}x`;
+    }
+  }
+
   private applyLanguage(lang: Language): void {
     this.currentLang = lang;
     applyDocumentLanguage(lang);
+    this.landmarkViewer.setLanguage(lang);
     const s = t(lang);
 
     // Language toggle buttons (title & pause modal)
@@ -363,7 +466,58 @@ export class GameUI {
       if (el) el.textContent = text;
     };
     setText('title-heading', s.gameTitle);
+
+    const geoidLabels =
+      lang === 'en'
+        ? {
+            title: 'Geoid Scale',
+            reset: 'Reset',
+            oblateness: 'Oblateness',
+            oblatenessFull: 'Oblateness Multiplier',
+            elevation: 'Elevation',
+            elevationFull: 'Land Elevation Multiplier',
+            undulation: 'Gravity',
+            undulationFull: 'Gravity Anomaly Multiplier',
+          }
+        : lang === 'fr'
+          ? {
+              title: 'Échelle du géoïde',
+              reset: 'Réinit.',
+              oblateness: 'Aplatiss.',
+              oblatenessFull: 'Facteur d’aplatissement',
+              elevation: 'Relief',
+              elevationFull: 'Facteur de relief terrestre',
+              undulation: 'Gravité',
+              undulationFull: 'Facteur d’anomalie gravitationnelle',
+            }
+          : {
+              title: 'ジオイド倍率',
+              reset: 'リセット',
+              oblateness: '扁平率',
+              oblatenessFull: '扁平率倍率',
+              elevation: '陸上標高',
+              elevationFull: '陸上標高倍率',
+              undulation: '重力異常',
+              undulationFull: '重力異常倍率',
+            };
+    setText('geoid-test-title', geoidLabels.title);
+    setText('geoid-test-reset', geoidLabels.reset);
+    setText('geoid-oblateness-label', geoidLabels.oblateness);
+    setText('geoid-elevation-label', geoidLabels.elevation);
+    setText('geoid-undulation-label', geoidLabels.undulation);
+    document.getElementById('geoid-oblateness-label')?.setAttribute('title', geoidLabels.oblatenessFull);
+    document.getElementById('geoid-elevation-label')?.setAttribute('title', geoidLabels.elevationFull);
+    document.getElementById('geoid-undulation-label')?.setAttribute('title', geoidLabels.undulationFull);
+    this.geoidTestPanelEl?.setAttribute('aria-label', geoidLabels.title);
+    this.geoidOblatenessInput?.setAttribute('aria-label', geoidLabels.oblatenessFull);
+    this.geoidElevationInput?.setAttribute('aria-label', geoidLabels.elevationFull);
+    this.geoidUndulationInput?.setAttribute('aria-label', geoidLabels.undulationFull);
     setText('title-subtitle', s.gameSubtitle);
+    const titleVersionEl = document.getElementById('title-version');
+    if (titleVersionEl) {
+      titleVersionEl.textContent = APP_VERSION;
+      titleVersionEl.setAttribute('aria-label', s.titleVersionAria(APP_VERSION));
+    }
     setText('label-theme', s.sectionTheme);
     setText('label-subdivision', s.sectionSubdivision);
     setText('label-game-options', s.sectionOptions);
@@ -424,6 +578,9 @@ export class GameUI {
     this.hudMenuBtn.setAttribute('aria-label', s.hudMenu);
     this.hudMenuBtn.title = s.hudMenu;
     this.toastEl.title = s.hudToastCloseTitle;
+    this.landmarkCloseAllBtnEl.textContent = s.hudLandmarkCloseAll;
+    this.landmarkCloseAllBtnEl.title = s.hudLandmarkCloseAllTitle;
+    this.landmarkCloseAllBtnEl.setAttribute('aria-label', s.hudLandmarkCloseAllTitle);
 
     // BGM dropdown options (HUD & Pause)
     const bgmLabels = BGM_TRACK_LABELS[lang];
@@ -446,9 +603,11 @@ export class GameUI {
     this.globeSlidersPanel.setAttribute('aria-label', s.hudAdjustDialogAria);
     setText('label-slider-contrast', s.sliderContrast);
     setText('label-slider-blur', s.sliderBlur);
+    setText('label-blur-mode', s.sliderBlurMode);
     setText('label-slider-saturation', s.sliderSaturation);
     this.hudContrastSlider.setAttribute('aria-label', s.sliderContrastAria);
     this.hudBlurSlider.setAttribute('aria-label', s.sliderBlurAria);
+    this.hudBlurModeSelect.setAttribute('aria-label', s.sliderBlurModeAria);
     this.hudSaturationSlider.setAttribute('aria-label', s.sliderSaturationAria);
     this.hudAdjustBtn.textContent = s.hudAdjustBtn;
     this.hudAdjustBtn.title = s.hudAdjustTitle;
@@ -467,6 +626,13 @@ export class GameUI {
     setText('pause-hint-label', s.pauseHintLabel);
     this.pauseHintButtons.forEach((btn) => {
       btn.textContent = btn.dataset.pauseHint === 'on' ? s.hintOnShort : s.hintOffShort;
+    });
+    setText('pause-placed-borders-label', s.pausePlacedBordersLabel);
+    document
+      .getElementById('pause-placed-borders-group')
+      ?.setAttribute('aria-label', s.pausePlacedBordersLabel);
+    this.pausePlacedBordersButtons.forEach((btn) => {
+      btn.textContent = btn.dataset.pausePlacedBorders === 'on' ? s.hintOnShort : s.hintOffShort;
     });
     setText('pause-landmark-label', s.pauseLandmarkLabel);
     this.pauseLandmarkModeButtons.forEach((btn) => {
@@ -497,10 +663,27 @@ export class GameUI {
     setText('pause-underlay-label', s.pauseUnderlayLabel);
     setText('pause-label-slider-contrast', s.sliderContrast);
     setText('pause-label-slider-blur', s.sliderBlur);
+    setText('pause-label-blur-mode', s.sliderBlurMode);
     setText('pause-label-slider-saturation', s.sliderSaturation);
     this.pauseContrastSlider.setAttribute('aria-label', s.sliderContrastAria);
     this.pauseBlurSlider.setAttribute('aria-label', s.sliderBlurAria);
+    this.pauseBlurModeSelect.setAttribute('aria-label', s.sliderBlurModeAria);
     this.pauseSaturationSlider.setAttribute('aria-label', s.sliderSaturationAria);
+
+    const blurModeOptionLabels: Record<BaseBlurMode, string> = {
+      standard: s.blurModeStandard,
+      gaussian: s.blurModeGaussian,
+      luma_preserve: s.blurModeLumaPreserve,
+      box: s.blurModeBox,
+    };
+    for (const sel of [this.hudBlurModeSelect, this.pauseBlurModeSelect]) {
+      Array.from(sel.options).forEach((opt) => {
+        const key = opt.value as BaseBlurMode;
+        if (blurModeOptionLabels[key]) {
+          opt.textContent = blurModeOptionLabels[key];
+        }
+      });
+    }
     setText('pause-bgm-label', s.pauseBgmLabel);
     this.pauseBgmSelect.setAttribute('aria-label', s.hudBgmAria);
     setText('pause-bgm-volume-label', s.pauseBgmVolumeLabel);
@@ -516,6 +699,18 @@ export class GameUI {
     this.subdivisionDropdownMenuEl.setAttribute('aria-label', s.otherSubdivisionsDropdownAria);
     this.infoTooltipEl.title = s.infoTooltipCloseTitle;
     setText('subdiv-info-tooltip-close', s.infoTooltipCloseText);
+
+    // Custom Subdivision Modal static texts
+    setText('custom-split-title', s.customSplitTitle);
+    setText('custom-split-multiplier-label', s.customSplitMultiplierLabel);
+    setText('custom-split-total-label', s.customSplitTotalLabel);
+    this.customSplitSliderEl.setAttribute('aria-label', s.customSplitMultiplierLabel);
+    this.customSplitHeavyNoteEl.textContent = s.customSplitHeavyNote;
+    this.customSplitCancelBtn.textContent = s.customSplitCancel;
+    this.customSplitApplyBtn.textContent = s.customSplitApply;
+    if (this.customSplitOpen) {
+      this.syncCustomSplitPreview();
+    }
 
     // Force rebuild of dynamic variation, subdivision dropdown & piece cards in new language
     this.renderedVariationTheme = null;
@@ -1016,7 +1211,8 @@ export class GameUI {
     const lang = this.currentLang;
     const s = t(lang);
     const themeMeta = getLocalizedThemeText(theme, lang);
-    const variations = GLOBE_VARIATIONS[theme] ?? GLOBE_VARIATIONS.earth;
+    const allVariations = GLOBE_VARIATIONS[theme] ?? GLOBE_VARIATIONS.earth;
+    const variations = allVariations.filter((v) => !v.hidden);
     this.variationLabelEl.textContent = s.sectionVariation(themeMeta.label);
 
     const earthAntiqueIndex =
@@ -1207,7 +1403,10 @@ export class GameUI {
     const subText = SUBDIVISION_TEXTS[lang][method] ?? SUBDIVISION_TEXTS[lang].octahedron;
     this.pieceCountLabelEl.textContent = s.sectionPieceCount(subText.label, subText.subtitle);
 
-    const isInDropdown = meta.dropdownOptions.some((o) => o.count === activeCount);
+    const isQuickOption = meta.quickOptions.some((o) => o.count === activeCount);
+    const isPresetInDropdown = meta.dropdownOptions.some((o) => o.count === activeCount);
+    const isCustomCount = !isQuickOption && !isPresetInDropdown;
+    const isInDropdown = isPresetInDropdown || isCustomCount;
     if (isInDropdown) {
       this.lastDropdownPieceCount.set(method, activeCount);
     }
@@ -1323,6 +1522,39 @@ export class GameUI {
 
           this.pieceDropdownMenuEl.appendChild(optBtn);
         }
+
+        const divider = document.createElement('div');
+        divider.className = 'piece-dropdown-divider';
+        divider.setAttribute('role', 'separator');
+        this.pieceDropdownMenuEl.appendChild(divider);
+
+        const customBtn = document.createElement('button');
+        customBtn.type = 'button';
+        customBtn.className = 'piece-dropdown-option piece-dropdown-custom-option';
+        customBtn.setAttribute('role', 'option');
+        customBtn.setAttribute('aria-selected', 'false');
+        customBtn.dataset.pieceDropdownCustom = '1';
+
+        const customNum = document.createElement('span');
+        customNum.className = 'piece-dropdown-option-num';
+        customNum.textContent = s.pieceDropdownCustomLabel;
+
+        const customSub = document.createElement('span');
+        customSub.className = 'piece-dropdown-option-sub';
+        customSub.textContent = s.pieceDropdownCustomSub;
+
+        customBtn.appendChild(customNum);
+        customBtn.appendChild(customSub);
+
+        customBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.closePieceDropdown();
+          this.hideInfoTooltip(undefined, true);
+          this.game.sound.playUi();
+          this.openCustomSplitModal();
+        });
+
+        this.pieceDropdownMenuEl.appendChild(customBtn);
       }
     }
 
@@ -1342,11 +1574,74 @@ export class GameUI {
       this.pieceDropdownMenuEl
         .querySelectorAll<HTMLButtonElement>('[data-piece-dropdown-option]')
         .forEach((optBtn) => {
-          const isSelected = isInDropdown && Number(optBtn.dataset.pieceDropdownOption) === activeCount;
+          const isSelected = isPresetInDropdown && Number(optBtn.dataset.pieceDropdownOption) === activeCount;
           optBtn.classList.toggle('active', isSelected);
           optBtn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
         });
+
+      const customBtn = this.pieceDropdownMenuEl.querySelector<HTMLButtonElement>(
+        '[data-piece-dropdown-custom]',
+      );
+      if (customBtn) {
+        customBtn.classList.toggle('active', isCustomCount);
+        customBtn.setAttribute('aria-selected', isCustomCount ? 'true' : 'false');
+      }
     }
+  }
+
+  private openCustomSplitModal(): void {
+    const snap = this.game.getSnapshot();
+    const method = snap.subdivisionMethod;
+    const spec = getCustomSubdivisionSpec(method);
+    this.customSplitMethod = method;
+    this.customSplitMultiplier = getMultiplierForPieceCount(method, snap.pieceCount);
+
+    this.customSplitSliderEl.min = String(spec.minMultiplier);
+    this.customSplitSliderEl.max = String(spec.maxMultiplier);
+    this.customSplitSliderEl.value = String(this.customSplitMultiplier);
+    this.customSplitNumberEl.min = String(spec.minMultiplier);
+    this.customSplitNumberEl.max = String(spec.maxMultiplier);
+    this.customSplitNumberEl.value = String(this.customSplitMultiplier);
+
+    this.customSplitOpen = true;
+    this.syncCustomSplitPreview();
+    this.customSplitOverlayEl.classList.remove('hidden');
+    this.customSplitNumberEl.focus();
+    this.customSplitNumberEl.select();
+  }
+
+  private closeCustomSplitModal(): void {
+    if (!this.customSplitOpen) return;
+    this.customSplitOpen = false;
+    this.customSplitOverlayEl.classList.add('hidden');
+  }
+
+  private syncCustomSplitPreview(): void {
+    const lang = this.currentLang;
+    const s = t(lang);
+    const method = this.customSplitMethod;
+    const spec = getCustomSubdivisionSpec(method);
+    const subText = SUBDIVISION_TEXTS[lang][method] ?? SUBDIVISION_TEXTS[lang].octahedron;
+    const k = Math.max(
+      spec.minMultiplier,
+      Math.min(spec.maxMultiplier, Math.round(this.customSplitMultiplier)),
+    );
+    this.customSplitMultiplier = k;
+    const edgeSplits = spec.edgeBase * k;
+    const totalPieces = getPieceCountForMultiplier(method, k);
+
+    this.customSplitMethodBadgeEl.textContent = subText.label;
+    this.customSplitBaseLineEl.textContent = s.customSplitBaseEdgeLabel(spec.edgeBase);
+    this.customSplitConstraintEl.textContent = getCustomSubdivisionConstraintText(method, lang);
+    this.customSplitRangeHintEl.textContent = `${spec.minMultiplier} – ${spec.maxMultiplier}`;
+    this.customSplitEdgeFormulaEl.textContent = s.customSplitMultiplierFormula(
+      spec.edgeBase,
+      k,
+      edgeSplits,
+    );
+    this.customSplitTotalValEl.textContent = s.pieceCountText(totalPieces);
+    this.customSplitTotalFormulaEl.textContent = s.customSplitTotalFormula(spec.baseQuadCount, k);
+    this.customSplitHeavyNoteEl.classList.toggle('hidden', totalPieces < 1200);
   }
 
   private prepareDragGhost(thumbnailUrl: string, isTouch: boolean): void {
@@ -1644,6 +1939,18 @@ export class GameUI {
       });
     });
 
+    this.pausePlacedBordersButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextShow = btn.dataset.pausePlacedBorders === 'on';
+        const snap = this.game.getSnapshot();
+        if (snap.showPlacedBorders === nextShow) return;
+        this.game.sound.playUi();
+        this.game.setShowPlacedBorders(nextShow);
+        const s = t(this.currentLang);
+        this.showToast(nextShow ? s.toastPlacedBordersOn : s.toastPlacedBordersOff);
+      });
+    });
+
     this.pauseLandmarkModeButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         const raw = btn.dataset.landmarkMode;
@@ -1734,6 +2041,23 @@ export class GameUI {
       handleBlurInput(this.pauseBlurSlider.value, true);
     });
 
+    const handleBlurModeChange = (rawValue: string) => {
+      const mode: BaseBlurMode =
+        rawValue === 'standard' || rawValue === 'luma_preserve' || rawValue === 'box'
+          ? rawValue
+          : 'gaussian';
+      this.hudBlurModeSelect.value = mode;
+      this.pauseBlurModeSelect.value = mode;
+      this.game.sound.playUi();
+      this.game.setBaseBlurMode(mode, true);
+    };
+    this.hudBlurModeSelect.addEventListener('change', () => {
+      handleBlurModeChange(this.hudBlurModeSelect.value);
+    });
+    this.pauseBlurModeSelect.addEventListener('change', () => {
+      handleBlurModeChange(this.pauseBlurModeSelect.value);
+    });
+
     // Real-time base globe saturation slider (HUD & unified Menu)
     const handleSaturationInput = (rawValue: string, persist: boolean) => {
       const pct = Math.max(0, Math.min(100, Math.round(Number(rawValue))));
@@ -1795,6 +2119,15 @@ export class GameUI {
       if (!this.toastEl.classList.contains('visible')) return;
       this.game.sound.playUi();
       this.dismissToast();
+    });
+
+    this.landmarkCloseAllBtnEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    this.landmarkCloseAllBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.game.sound.playUi();
+      this.dismissAllLandmarkToasts();
     });
 
     // Tap/click open info tooltip to close it
@@ -1915,8 +2248,66 @@ export class GameUI {
     });
 
     // Keyboard Escape to close dropdown, tooltip, adjust popover, or toggle pause
+    // Custom Subdivision Modal controls
+    const updateCustomMultiplier = (raw: number, syncInput: boolean) => {
+      const spec = getCustomSubdivisionSpec(this.customSplitMethod);
+      const clamped = Math.max(
+        spec.minMultiplier,
+        Math.min(spec.maxMultiplier, Number.isFinite(raw) ? Math.round(raw) : spec.minMultiplier),
+      );
+      this.customSplitMultiplier = clamped;
+      this.customSplitSliderEl.value = String(clamped);
+      if (syncInput) {
+        this.customSplitNumberEl.value = String(clamped);
+      }
+      this.syncCustomSplitPreview();
+    };
+    this.customSplitSliderEl.addEventListener('input', () => {
+      updateCustomMultiplier(Number(this.customSplitSliderEl.value), true);
+    });
+    this.customSplitNumberEl.addEventListener('input', () => {
+      const raw = Number(this.customSplitNumberEl.value);
+      if (Number.isFinite(raw) && raw >= 1) {
+        updateCustomMultiplier(raw, false);
+      }
+    });
+    this.customSplitNumberEl.addEventListener('change', () => {
+      updateCustomMultiplier(Number(this.customSplitNumberEl.value), true);
+    });
+    this.customSplitNumberEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        updateCustomMultiplier(Number(this.customSplitNumberEl.value), true);
+        this.customSplitApplyBtn.click();
+      }
+    });
+    this.customSplitCancelBtn.addEventListener('click', () => {
+      this.game.sound.playUi();
+      this.closeCustomSplitModal();
+    });
+    this.customSplitApplyBtn.addEventListener('click', () => {
+      updateCustomMultiplier(Number(this.customSplitNumberEl.value), true);
+      const nextCount = getPieceCountForMultiplier(
+        this.customSplitMethod,
+        this.customSplitMultiplier,
+      );
+      this.lastDropdownPieceCount.set(this.customSplitMethod, nextCount);
+      this.game.sound.playUi();
+      this.closeCustomSplitModal();
+      this.game.setConfig({ pieceCount: nextCount });
+    });
+    this.customSplitOverlayEl.addEventListener('click', (e) => {
+      if (e.target === this.customSplitOverlayEl) {
+        this.closeCustomSplitModal();
+      }
+    });
+
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        if (this.customSplitOpen) {
+          this.closeCustomSplitModal();
+          return;
+        }
         if (this.adjustPanelOpen) {
           this.closeAdjustPanel();
           this.hudAdjustBtn.focus();
@@ -2071,6 +2462,16 @@ export class GameUI {
     });
 
     this.renderVariationCards(snap.theme, snap.variation);
+    const showGeoidTestPanel =
+      snap.uiScreen === 'title' &&
+      snap.theme === 'earth' &&
+      snap.variation === 'geoid';
+    if (this.geoidTestPanelEl) {
+      this.geoidTestPanelEl.classList.toggle('hidden', !showGeoidTestPanel);
+      if (showGeoidTestPanel) {
+        this.syncGeoidTestUI();
+      }
+    }
 
     document.querySelectorAll<HTMLButtonElement>('[data-subdivision]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.subdivision === snap.subdivisionMethod);
@@ -2149,6 +2550,11 @@ export class GameUI {
       btn.classList.toggle('active', isActive);
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
+    this.pausePlacedBordersButtons.forEach((btn) => {
+      const isActive = (btn.dataset.pausePlacedBorders === 'on') === snap.showPlacedBorders;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
     this.pauseLandmarkModeButtons.forEach((btn) => {
       const isActive = btn.dataset.landmarkMode === snap.landmarkToastMode;
       btn.classList.toggle('active', isActive);
@@ -2183,6 +2589,14 @@ export class GameUI {
       this.pauseBlurSlider.value = String(blurPct);
     }
     this.pauseBlurValue.textContent = `${blurPct}%`;
+
+    const blurMode = snap.baseBlurMode ?? 'gaussian';
+    if (this.hudBlurModeSelect.value !== blurMode) {
+      this.hudBlurModeSelect.value = blurMode;
+    }
+    if (this.pauseBlurModeSelect.value !== blurMode) {
+      this.pauseBlurModeSelect.value = blurMode;
+    }
 
     const satPct = Math.round(Math.max(0, Math.min(1, snap.baseSaturation)) * 100);
     if (this.hudSaturationSlider.value !== String(satPct)) {
@@ -2455,12 +2869,19 @@ export class GameUI {
     item.closeBtnEl.setAttribute('aria-label', closeTitle);
   }
 
+  private updateLandmarkToastControls(): void {
+    const count = this.activeLandmarkToasts.length;
+    const isMulti = count > 1;
+    this.landmarkToastListEl.classList.toggle('is-multi', isMulti);
+    this.landmarkToastWrapEl.classList.toggle('hidden', count === 0);
+    this.landmarkCloseAllBtnEl.classList.toggle('hidden', !isMulti);
+  }
+
   private showLandmarkToasts(landmarks: GlobeLandmark[]): void {
     this.clearLandmarkToasts();
     if (landmarks.length === 0) return;
 
     const lang = this.currentLang;
-    this.landmarkToastListEl.classList.toggle('is-multi', landmarks.length > 1);
 
     const frag = document.createDocumentFragment();
     for (const landmark of landmarks) {
@@ -2529,7 +2950,8 @@ export class GameUI {
     }
 
     this.landmarkToastListEl.appendChild(frag);
-    this.landmarkToastListEl.parentElement?.scrollTo({ top: 0 });
+    this.updateLandmarkToastControls();
+    this.toastStackEl.scrollTo({ top: 0 });
   }
 
   private dismissSingleLandmarkToast(landmarkName: string): void {
@@ -2537,17 +2959,23 @@ export class GameUI {
     if (idx === -1) return;
     const [removed] = this.activeLandmarkToasts.splice(idx, 1);
     removed.el.remove();
-    this.landmarkToastListEl.classList.toggle('is-multi', this.activeLandmarkToasts.length > 1);
+    this.updateLandmarkToastControls();
     this.game.dismissLandmarkMarker(landmarkName);
+  }
+
+  private dismissAllLandmarkToasts(): void {
+    this.clearLandmarkToasts();
+    this.game.clearLandmarkMarkers();
   }
 
   private clearLandmarkToasts(): void {
     if (this.activeLandmarkToasts.length === 0 && this.landmarkToastListEl.childElementCount === 0) {
+      this.updateLandmarkToastControls();
       return;
     }
     this.activeLandmarkToasts.length = 0;
     this.landmarkToastListEl.replaceChildren();
-    this.landmarkToastListEl.classList.remove('is-multi');
+    this.updateLandmarkToastControls();
   }
 
   private showToast(payload: string | ToastPayload): void {
@@ -2775,6 +3203,7 @@ export class GameUI {
     const viewportWidth = window.innerWidth;
     const useTicker = menuWidth > 0 && menuWidth >= viewportWidth * 0.5;
     this.titleOverlay.classList.toggle('is-ticker-tips', useTicker);
+    this.game.handleResize();
   }
 
   private appendTitleTip(): void {

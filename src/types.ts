@@ -1,35 +1,44 @@
-export type PieceCount =
-  | 12
-  | 24
-  | 30
-  | 48
-  | 60
-  | 96
-  | 108
-  | 120
-  | 180
-  | 192
-  | 216
-  | 240
-  | 270
-  | 300
-  | 384
-  | 432
-  | 480
-  | 540
-  | 588
-  | 600
-  | 720
-  | 750
-  | 768
-  | 864
-  | 960
-  | 972
-  | 1080
-  | 1176
-  | 1200
-  | 1500
-  | 1620;
+export { APP_BUILD_TIME, APP_BUILD_TIME as APP_VERSION } from './buildInfo';
+
+export type PieceCount = number;
+
+export interface SubdivisionCustomSpec {
+  baseQuadCount: number;
+  edgeBase: 1 | 2;
+  minMultiplier: number;
+  maxMultiplier: number;
+}
+
+export const SUBDIVISION_CUSTOM_SPECS: Record<SubdivisionMethod, SubdivisionCustomSpec> = {
+  octahedron: { baseQuadCount: 24, edgeBase: 2, minMultiplier: 1, maxMultiplier: 20 },
+  cube: { baseQuadCount: 6, edgeBase: 1, minMultiplier: 1, maxMultiplier: 40 },
+  tetrahedron: { baseQuadCount: 12, edgeBase: 2, minMultiplier: 1, maxMultiplier: 28 },
+  triacontahedron: { baseQuadCount: 30, edgeBase: 1, minMultiplier: 1, maxMultiplier: 18 },
+  icosahedron: { baseQuadCount: 60, edgeBase: 2, minMultiplier: 1, maxMultiplier: 12 },
+  fullerene: { baseQuadCount: 180, edgeBase: 2, minMultiplier: 1, maxMultiplier: 7 },
+};
+
+export function getCustomSubdivisionSpec(method: SubdivisionMethod): SubdivisionCustomSpec {
+  return SUBDIVISION_CUSTOM_SPECS[method] ?? SUBDIVISION_CUSTOM_SPECS.octahedron;
+}
+
+export function getPieceCountForMultiplier(
+  method: SubdivisionMethod,
+  multiplier: number,
+): PieceCount {
+  const spec = getCustomSubdivisionSpec(method);
+  const k = Math.max(spec.minMultiplier, Math.min(spec.maxMultiplier, Math.round(multiplier)));
+  return spec.baseQuadCount * k * k;
+}
+
+export function getMultiplierForPieceCount(
+  method: SubdivisionMethod,
+  count: PieceCount,
+): number {
+  const spec = getCustomSubdivisionSpec(method);
+  const raw = Math.round(Math.sqrt(Math.max(1, count) / spec.baseQuadCount));
+  return Math.max(spec.minMultiplier, Math.min(spec.maxMultiplier, raw));
+}
 
 export type SubdivisionMethod =
   | 'octahedron'
@@ -71,8 +80,6 @@ export const SUBDIVISION_METHODS: Record<SubdivisionMethod, SubdivisionMethodMet
       { count: 216, subLabel: '6分割/辺' },
       { count: 384, subLabel: '8分割/辺' },
       { count: 600, subLabel: '10分割/辺' },
-      { count: 864, subLabel: '12分割/辺' },
-      { count: 1176, subLabel: '14分割/辺' },
     ],
   },
   cube: {
@@ -90,8 +97,6 @@ export const SUBDIVISION_METHODS: Record<SubdivisionMethod, SubdivisionMethodMet
       { count: 216, subLabel: '6分割/辺' },
       { count: 384, subLabel: '8分割/辺' },
       { count: 600, subLabel: '10分割/辺' },
-      { count: 864, subLabel: '12分割/辺' },
-      { count: 1176, subLabel: '14分割/辺' },
     ],
   },
   tetrahedron: {
@@ -109,11 +114,6 @@ export const SUBDIVISION_METHODS: Record<SubdivisionMethod, SubdivisionMethodMet
       { count: 108, subLabel: '6分割/辺' },
       { count: 192, subLabel: '8分割/辺' },
       { count: 300, subLabel: '10分割/辺' },
-      { count: 432, subLabel: '12分割/辺' },
-      { count: 588, subLabel: '14分割/辺' },
-      { count: 768, subLabel: '16分割/辺' },
-      { count: 972, subLabel: '18分割/辺' },
-      { count: 1200, subLabel: '20分割/辺' },
     ],
   },
   triacontahedron: {
@@ -131,7 +131,6 @@ export const SUBDIVISION_METHODS: Record<SubdivisionMethod, SubdivisionMethodMet
       { count: 270, subLabel: '3分割/辺' },
       { count: 480, subLabel: '4分割/辺' },
       { count: 750, subLabel: '5分割/辺' },
-      { count: 1080, subLabel: '6分割/辺' },
     ],
   },
   icosahedron: {
@@ -191,7 +190,12 @@ export function isValidPieceCountForMethod(
   method: SubdivisionMethod,
   count: unknown,
 ): count is PieceCount {
-  return typeof count === 'number' && getAllowedPieceCounts(method).includes(count as PieceCount);
+  if (typeof count !== 'number' || !Number.isInteger(count) || count <= 0) return false;
+  const spec = getCustomSubdivisionSpec(method);
+  if (count % spec.baseQuadCount !== 0) return false;
+  const q = count / spec.baseQuadCount;
+  const k = Math.round(Math.sqrt(q));
+  return k >= spec.minMultiplier && k <= spec.maxMultiplier && k * k === q;
 }
 
 /**
@@ -230,18 +234,22 @@ export type GlobeVariation =
   | 'iceage'
   | 'icefree'
   | 'geoid'
+  | 'telecom'
+  | 'coastline_test'
   | 'elevation'
-  | 'retro'
   | 'terraformed'
   | 'starfield'
   | 'panda'
   | 'calico'
-  | 'duck';
+  | 'duck'
+  | 'pony';
 export type TrayFilter = 'all' | 'land' | 'ocean' | 'polar';
 export type GameScreen = 'title' | 'playing' | 'paused';
 export type PieceCategory = 'land' | 'ocean' | 'polar';
 
 export type BestTimes = Partial<Record<PieceCount, number | null>>;
+
+export type BaseBlurMode = 'standard' | 'gaussian' | 'luma_preserve' | 'box';
 
 export interface GameConfig {
   pieceCount: PieceCount;
@@ -252,20 +260,24 @@ export interface GameConfig {
   hintEnabled: boolean;
   baseContrast: number; // 0.0 (v4 soft) .. 1.0 (v5 high), default 0.5 (midpoint)
   baseBlur: number; // 0.0 (sharp) .. 1.0 (heavy blur), default 0.5
+  baseBlurMode: BaseBlurMode; // 'standard' | 'gaussian' | 'luma_preserve' | 'box'
   baseSaturation: number; // 0.0 (grayscale) .. 1.0 (full color), default 1.0
   rotationMode: RotationMode; // 'free' (trackball) | 'orbit' (north-up clamped)
   landmarkToastMode: LandmarkToastMode; // 'all' | 'single' | 'off'
   landmarkFontSize: LandmarkFontSize; // 'small' | 'medium' | 'large'
+  showPlacedBorders: boolean; // opt-in: draw jigsaw borders between placed pieces (default false)
 }
 
 export type PersistedConfig = Omit<
   GameConfig,
   | 'baseContrast'
   | 'baseBlur'
+  | 'baseBlurMode'
   | 'baseSaturation'
   | 'rotationMode'
   | 'landmarkToastMode'
   | 'landmarkFontSize'
+  | 'showPlacedBorders'
 >;
 
 export interface PersistedRecords {
@@ -296,6 +308,12 @@ export interface PieceInfo {
   lonDeg: number;
 }
 
+export interface GeoidMultipliers {
+  oblateness: number;
+  elevation: number;
+  undulation: number;
+}
+
 export interface GameStateSnapshot {
   screen: 'title' | 'playing' | 'gameover';
   uiScreen: GameScreen;
@@ -312,10 +330,12 @@ export interface GameStateSnapshot {
   hintEnabled: boolean;
   baseContrast: number;
   baseBlur: number;
+  baseBlurMode: BaseBlurMode;
   baseSaturation: number;
   rotationMode: RotationMode;
   landmarkToastMode: LandmarkToastMode;
   landmarkFontSize: LandmarkFontSize;
+  showPlacedBorders: boolean;
   referenceLinesVisible: boolean;
   elapsedSeconds: number;
   selectedPieceId: number | null;
@@ -327,6 +347,7 @@ export interface GameStateSnapshot {
   puzzleSeed: number | null;
   previewLinesVisible: boolean;
   hasSavedProgress: boolean;
+  geoidMultipliers: GeoidMultipliers | null;
   language: 'ja' | 'en' | 'fr';
   player: {
     x: number;
@@ -345,10 +366,14 @@ export interface GameHandle {
   setConfig(config: Partial<GameConfig>): void;
   setBaseContrast(contrast: number): void;
   setBaseBlur(blur: number): void;
+  setBaseBlurMode(mode: BaseBlurMode): void;
   setBaseSaturation(saturation: number): void;
   setRotationMode(mode: RotationMode): void;
   setLandmarkToastMode(mode: LandmarkToastMode): void;
   setLandmarkFontSize(size: LandmarkFontSize): void;
+  setShowPlacedBorders(show: boolean): void;
+  setGeoidMultipliers(opts: Partial<GeoidMultipliers>): void;
+  resetGeoidMultipliers(): void;
   setLanguage(lang: 'ja' | 'en' | 'fr'): void;
   levelNorth(): void;
   snapPiece(pieceId?: number): boolean;

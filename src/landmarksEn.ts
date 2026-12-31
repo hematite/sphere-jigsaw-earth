@@ -1623,9 +1623,9 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
     name: 'Central Indian Ocean & Chagos Gravity Trough',
     desc: 'The broad deep-blue basin extending south from the Indian Ocean Geoid Low across the Chagos–Laccadive Ridge, depressing sea level across the heart of the Indian Ocean.',
   },
-  'アラビア海・アデン湾低重力帯': {
-    name: 'Arabian Sea & Gulf of Aden Geoid Low',
-    desc: 'A blue negative anomaly forming the northwestern wing of the Indian Ocean Geoid Low, shaped by the Gulf of Aden spreading ridge and warm upper mantle.',
+  '東南極氷床（極扁平と氷の台地）': {
+    name: 'East Antarctic Ice Sheet (Polar Flattening & Ice Dome)',
+    desc: 'A massive ~3,800 m-high ice dome covering East Antarctica. Even where Earth’s rotation flattens the poles inward, this thick ice sheet raises a broad plateau above the surrounding Antarctic geoid lows.',
   },
   'スマトラ・ジャワ海溝ジオイド急変帯': {
     name: 'Sumatra–Java Trench Geoid Gradient',
@@ -1635,9 +1635,9 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
     name: 'Mid-Atlantic Ridge & Azores Geoid High',
     desc: 'A golden-orange swell (~+26 m) around the Azores in the North Atlantic, buoyed by the Mid-Atlantic triple junction and the Azores hotspot plume.',
   },
-  '北部アンデス・コロンビア高重力帯': {
-    name: 'Northern Andes & Colombia Geoid High',
-    desc: 'A warm orange-red positive anomaly (~+34 m) over Colombia and Ecuador, reflecting dense subducted slabs and crustal thickening along the Northern Andes.',
+  'チンボラソ山（地球中心からの最遠点）': {
+    name: 'Mount Chimborazo (Farthest Peak from Earth’s Center)',
+    desc: 'A 6,263 m Ecuadorian Andes volcano near the equator. Because Earth’s equatorial bulge (~21 km) and regional geoid high lift it outward, its summit sits ~2.1 km farther from Earth’s center than Mount Everest at true scale.',
   },
   '南東太平洋・ベリングスハウゼン低重力帯': {
     name: 'Southeast Pacific & Bellingshausen Low',
@@ -1651,13 +1651,138 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
     name: 'Aleutian Arc Geoid High',
     desc: 'An elongated yellow-orange ridge (~+22 m) tracing the Aleutian Islands in the North Pacific, aligned with Pacific Plate subduction beneath North America.',
   },
-  'ヒマラヤ・チベット重力勾配帯': {
-    name: 'Himalaya–Tibet Gravity Transition Zone',
-    desc: 'A dramatic continental gravity transition linking the Indian Ocean Low to the Central Asian trough, shaped by the thick crust of the India–Eurasia collision.',
+  'ヒマラヤ山脈・エベレスト（海抜最高峰）': {
+    name: 'Himalayas & Mount Everest (Highest Above Sea Level)',
+    desc: 'Rising 8,848 m above the geoid sea-level surface along the India–Eurasia collision zone. Although closer to Earth’s center than Chimborazo at true scale, it forms the tallest mountain peak on the 3D geoid model.',
   },
   '赤道膨らみと極扁平（回転楕円体）': {
     name: 'Equatorial Bulge & Polar Flattening',
     desc: 'Earth’s rotation bulges the equator outward by ~21 km relative to the poles; the 3D Geoid layers regional gravity undulations atop this oblate spheroid.',
+  },
+  // ================= EARTH_TELECOM_LANDMARKS (20) =================
+  'シャップ式腕木通信網（パリ中枢）': {
+    name: 'Chappe Optical Semaphore Network (Paris Hub)',
+    desc: 'The world’s first long-distance optical telegraph network, launched in France in 1794. Spanning ~5,000 km from Paris to Lille, Strasbourg, Lyon, Marseille, Bordeaux, and Brest, it extended toward Brussels, Amsterdam, Venice, and Madrid and inspired semaphore networks across Europe.',
+  },
+  '大西洋横断海底電信ケーブル（バレンティア島）': {
+    name: 'Transatlantic Telegraph Cable (Valentia Island)',
+    desc: 'European landing point of the historic 1858 and permanent 1866 transatlantic telegraph cables. Laid by SS Great Eastern, it slashed Europe–America message times from ten days by steamship to mere minutes.',
+  },
+  'ハーツ・コンテント陸揚げ局（大西洋電信・北米端）': {
+    name: 'Heart’s Content Cable Station (Newfoundland)',
+    desc: 'North American terminus of the 1866 transatlantic telegraph cable, linking onward via Halifax to New York and heralding the dawn of instant intercontinental communication.',
+  },
+  'ポースカーノ海底ケーブル局（オール・レッド・ライン起点）': {
+    name: 'Porthcurno Telegraph Station (All-Red Line Hub)',
+    desc: 'A Cornish cove that served as the beating heart of the British Empire’s "All-Red Line" submarine telegraph network, radiating sepia-marked cables to Lisbon, Gibraltar, Suez, India, Singapore, and Australia.',
+  },
+  'ジブラルタル〜マルタ〜スエズ海底通信回廊': {
+    name: 'Gibraltar–Malta–Suez Submarine Corridor',
+    desc: 'The vital Mediterranean highway for Europe–Asia cables from 19th-century imperial telegraph lines to modern SEA-ME-WE fiber trunks, bundling numerous cyan optical routes through Marseille, Palermo, and Alexandria.',
+  },
+  '紅海・ジブチ海底光ファイバーチョークポイント': {
+    name: 'Red Sea & Djibouti Fiber Chokepoint',
+    desc: 'One of the world’s most critical submarine cable chokepoints through the Bab el-Mandeb Strait, where the historic Suez–Aden telegraph line meets today’s ultra-dense cyan Europe–Asia optical fiber bundles.',
+  },
+  'インド・ヨーロッパ電信線（ベルリン〜テヘラン〜カラチ）': {
+    name: 'Indo-European Telegraph Line (1870)',
+    desc: 'An 11,000 km overland telegraph completed by Siemens in 1870, connecting London via Berlin, Warsaw, Odessa, Tbilisi, and Tehran to Karachi and Calcutta—delivering telegrams in under 30 minutes.',
+  },
+  'ムンバイ・チェンナイ海底ケーブル陸揚げ拠点': {
+    name: 'Mumbai & Chennai Submarine Cable Hubs',
+    desc: 'South Asia’s premier submarine fiber landing gateways, tying Arabian Sea links from Europe and the Middle East to Bay of Bengal routes toward Southeast Asia and Australia via Indian terrestrial backbones.',
+  },
+  'シンガポール・マラッカ海峡光ファイバー結節点': {
+    name: 'Singapore & Malacca Strait Fiber Hub',
+    desc: 'Asia’s foremost submarine cable crossroads linking the Indian Ocean, South China Sea, and Java Sea. Following 1870s imperial telegraph lines, dozens of modern international fiber cables converge here.',
+  },
+  'オーストラリア大陸縦断電信線（ダーウィン〜アデレード）': {
+    name: 'Australian Overland Telegraph Line (1872)',
+    desc: 'Completed in 1872 across 3,200 km of Outback desert, this overland line connected Adelaide to the Java Sea submarine cable at Darwin, linking Australian cities with London in just hours.',
+  },
+  'シベリア横断電信線（モスクワ〜イルクーツク〜ウラジオストク）': {
+    name: 'Trans-Siberian Telegraph Line (1871)',
+    desc: 'Completed in 1871 across northern Eurasia, this long-distance overland telegraph stretched from St. Petersburg and Moscow across the Urals and Siberia to Vladivostok, uniting Europe with East Asia.',
+  },
+  '長崎・大北電信会社海底ケーブル（日本初の国際電信）': {
+    name: 'Nagasaki Great Northern Telegraph Cable (1871)',
+    desc: 'Japan’s first international submarine telegraph cables, landed in Nagasaki from Vladivostok and Shanghai in 1871 by the Danish Great Northern Telegraph Company, plugging Meiji Japan into the global telegraph web.',
+  },
+  '房総・志摩 太平洋横断光ファイバー陸揚げ拠点': {
+    name: 'Chiba & Shima Trans-Pacific Fiber Hubs',
+    desc: 'Japan’s primary Pacific submarine cable landing zones at Chikura and Shima, where high-capacity trans-Pacific fiber trunks to North America intersect major Asian cables from Hong Kong, Taiwan, and Singapore.',
+  },
+  'グアム・ミッドウェー 太平洋海底ケーブル中継点': {
+    name: 'Guam & Midway Trans-Pacific Relay Hubs',
+    desc: 'Strategic Pacific island relay hubs first linked by the 1903 Commercial Pacific telegraph cable and still serving today as major intersections for optical fiber linking Japan, Southeast Asia, Australia, and the US.',
+  },
+  'ハワイ・ファニング島 歴史的太平洋横断電信網': {
+    name: 'Hawaii & Fanning Island Historic Pacific Cables',
+    desc: 'Completed in 1902–1903, both the US Commercial Pacific Cable (San Francisco–Hawaii–Manila) and the British All-Red Pacific Cable (Canada–Fanning Island–Fiji–Australia) finally closed the global telegraph loop.',
+  },
+  '北米大陸横断電信線（ニューヨーク〜サンフランシスコ）': {
+    name: 'First Transcontinental Telegraph (1861)',
+    desc: 'Built by Western Union in 1861 via Omaha and Salt Lake City to join New York and San Francisco, this coast-to-coast telegraph immediately rendered the legendary Pony Express obsolete.',
+  },
+  '大西洋光ファイバー幹線（ニューヨーク〜欧州）': {
+    name: 'North Atlantic Optical Fiber Trunk',
+    desc: 'The world’s highest-capacity subsea corridor, carrying ultra-low-latency fiber cables such as MAREA and TAT systems between the US East Coast (New York, Virginia Beach) and the UK, France, and Spain.',
+  },
+  'フォルタレザ南大西洋海底ケーブルハブ': {
+    name: 'Fortaleza South Atlantic Cable Hub',
+    desc: 'Northeastern Brazil’s major submarine cable nexus—a key point since the 1874 South Atlantic telegraph cable and now home to modern direct fiber routes to Europe (EllaLink) and Africa (SACS).',
+  },
+  'アフリカ周回海底光ファイバー網（2Africa・喜望峰）': {
+    name: 'Circum-African Fiber Ring (2Africa & Cape Town)',
+    desc: 'A ~45,000 km modern subsea fiber ring encircling Africa from Europe via West Africa, the Cape of Good Hope, East Africa, and the Red Sea, adding high-capacity resilience across both oceans.',
+  },
+  'シドニー〜オークランド〜北米 南太平洋光ケーブル網': {
+    name: 'South Pacific Fiber Corridor (Southern Cross)',
+    desc: 'High-capacity optical cables linking Australia and New Zealand to the US West Coast via Fiji and Hawaii—tracing the same island-hopping Pacific stepping stones pioneered by the 1902 All-Red telegraph cable.',
+  },
+  'イースタン・エクステンション南方電信網（シンガポール〜香港〜上海）': {
+    name: 'Eastern Extension Southern Cable (Singapore–Hong Kong–Shanghai)',
+    desc: 'Opened in 1871 by the British Eastern Extension Company via Saigon and Fuzhou, and linked to Manila in 1880, this southern submarine trunk united India and Europe directly with China and Japan.',
+  },
+  '東アジア海底電信網（長崎〜釜山〜京城・琉球〜台湾）': {
+    name: 'East Asian Submarine Telegraph Web (Korea, Ryukyu & Taiwan)',
+    desc: 'Spanning the 1884 Nagasaki–Busan–Seoul link, the 1887–1897 Ryukyu–Taipei–Fuzhou cables, and the 1906 Tokyo–Bonin–Guam Pacific line, these routes tightly connected Meiji Japan with East Asia and the Pacific.',
+  },
+  '大西洋オール・レッド線（カーボベルデ〜セントヘレナ〜ケープタウン）': {
+    name: 'Atlantic All-Red Line (Cape Verde–St. Helena–Cape Town)',
+    desc: 'Laid in 1899–1901 from Lisbon and Cape Verde via Ascension and St. Helena to Cape Town, complementing the West African coastal cable to give the British Empire an independent South Atlantic route.',
+  },
+  '東アフリカ・インド洋オール・レッド電信網（アデン〜ザンジバル〜モーリシャス〜パース）': {
+    name: 'East Africa & Indian Ocean All-Red Telegraph Network',
+    desc: 'Combining the 1879 Aden–Zanzibar–Mozambique–Durban–Cape Town coastal line with the 1901 Durban–Mauritius–Cocos Islands–Perth trans-Indian Ocean cable, linking Southern Africa directly with Australia.',
+  },
+  'アンデス横断電信線・南米太平洋沿岸ケーブル': {
+    name: 'Trans-Andean Telegraph & South American Pacific Cable',
+    desc: 'The 1872 overland line across the Andes from Buenos Aires to Valparaíso joined the 1875–1882 Pacific coastal cables via Lima, Guayaquil, and Panama to the Gulf of Mexico and North America.',
+  },
+  'カリブ海・中米海底電信網（ハバナ〜キングストン〜パナマ）': {
+    name: 'Caribbean & Central American Submarine Telegraph (1867–1874)',
+    desc: 'Starting with the 1867 Key West–Havana cable, this early Caribbean web fanned out from Kingston, Jamaica to Panama, Puerto Rico, Trinidad, and northeastern Brazil (Belém–Recife).',
+  },
+  'ドーバー海峡海底電信ケーブル（カレー〜ドーバー・1850〜1851年）': {
+    name: 'Dover Strait Submarine Telegraph Cable (Calais–Dover, 1850–1851)',
+    desc: 'The world’s first practical international submarine telegraph cable—first laid in 1850 and permanently armored in 1851—linking Calais and Dover to connect Paris–Lille directly with London.',
+  },
+  '英国海軍腕木通信網（ロンドン〜ポーツマス・プリマス・ディール）': {
+    name: 'British Admiralty Optical Telegraph (Portsmouth, Plymouth & Deal)',
+    desc: 'Operated from 1796 to 1847, the Royal Navy’s shutter and semaphore chains linked London with Portsmouth, Plymouth, and Deal/Dover, flashing fleet orders across southern England in minutes.',
+  },
+  'プロイセン王立腕木通信線（ベルリン〜マクデブルク〜ケルン〜コブレンツ）': {
+    name: 'Prussian Optical Telegraph (Berlin–Magdeburg–Cologne–Koblenz)',
+    desc: 'Running 550 km across 62 stations from 1832 to 1849, Prussia’s optical semaphore line connected Berlin and Potsdam via Magdeburg to the Rhineland hubs of Cologne and Koblenz.',
+  },
+  'スウェーデン光学腕木通信網（ストックホルム〜イェーヴレ・カルスクルーナ・ヨーテボリ）': {
+    name: 'Swedish Edelcrantz Optical Telegraph Network (1794–1881)',
+    desc: 'Pioneered by Abraham Edelcrantz in 1794, Sweden’s coastal and archipelago shutter-telegraph chains radiated from Stockholm to Gävle, the naval base of Karlskrona, and Gothenburg until 1881.',
+  },
+  'ロシア帝国腕木通信線（サンクトペテルブルク〜クロンシュタット・ワルシャワ）': {
+    name: 'Russian Imperial Optical Telegraph (St. Petersburg–Kronstadt & Warsaw)',
+    desc: 'Following the 1833 St. Petersburg–Kronstadt naval fortress line, the 1,200 km, 149-station St. Petersburg–Warsaw semaphore line (1839) stood as the world’s longest single optical telegraph route.',
   },
 };
 

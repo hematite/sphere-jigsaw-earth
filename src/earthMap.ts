@@ -58,6 +58,8 @@ export interface GlobeVariationMeta {
   gridColor?: number;
   filterLabels?: { all: string; land: string; ocean: string; polar: string };
   badgeLabels?: { land: string; ocean: string; polar: string };
+  /** When true, kept internally as a base asset/model but omitted from user-facing variation menus. */
+  hidden?: boolean;
 }
 
 export interface ResolvedGlobeStyle {
@@ -209,14 +211,35 @@ export const GLOBE_VARIATIONS: Record<GlobeTheme, GlobeVariationMeta[]> = {
     {
       id: 'geoid',
       label: 'ジオイド',
-      subtitle: '重力異常・非球面',
+      subtitle: '重力・立体地形',
       textureUrl: 'assets/textures/earth_geoid_v7_1.png',
-      swatch: ['#3450cc', '#dc4e3e'],
+      swatch: ['#243ca8', '#d97646'],
       atmosphereColor: '#7de2f5',
       sideColor: 0xf4f2eb,
       gridColor: 0xa4e2f8,
       filterLabels: { all: 'すべて', land: '高重力', ocean: '低重力', polar: '極' },
       badgeLabels: { land: '高', ocean: '低', polar: '極' },
+    },
+    {
+      id: 'telecom',
+      label: '通信網',
+      subtitle: '光ケーブル・古電信網',
+      textureUrl: 'assets/textures/earth_comm_network_v2.png',
+      swatch: ['#0e2f51', '#458a82'],
+      atmosphereColor: '#5da6d4',
+      sideColor: 0x1d2d3f,
+      gridColor: 0x7abce0,
+    },
+    {
+      id: 'coastline_test',
+      label: '精密海岸線（テスト）',
+      subtitle: 'WGS84基準ベース',
+      textureUrl: 'assets/textures/earth_coastline_test.png',
+      swatch: ['#1a4e7a', '#b8bec2'],
+      atmosphereColor: '#76c8ec',
+      sideColor: 0x273a4e,
+      gridColor: 0x8ad4f0,
+      hidden: true,
     },
   ],
   moon: [
@@ -321,6 +344,16 @@ export const GLOBE_VARIATIONS: Record<GlobeTheme, GlobeVariationMeta[]> = {
       sideColor: 0xf8f3ea,
       gridColor: 0xf5b076,
     },
+    {
+      id: 'pony',
+      label: 'ポニー',
+      subtitle: 'たてがみとブチ模様',
+      textureUrl: 'assets/textures/animal_pony.png',
+      swatch: ['#d8aa82', '#74523e'],
+      atmosphereColor: '#f3d8b8',
+      sideColor: 0xf7efe4,
+      gridColor: 0xe6be96,
+    },
   ],
 };
 
@@ -336,7 +369,7 @@ export function isThermohalineVariation(v: unknown): boolean {
 
 export function normalizeVariation(theme: GlobeTheme, v: unknown): GlobeVariation {
   let migrated = v;
-  if (theme === 'earth' && v === 'topo') {
+  if (theme === 'earth' && (v === 'topo' || v === 'coastline_test')) {
     migrated = 'standard';
   } else if (theme === 'earth' && v === 'antique2') {
     migrated = 'antique';
@@ -354,10 +387,23 @@ export function normalizeVariation(theme: GlobeTheme, v: unknown): GlobeVariatio
     !isValidVariation(theme, v)
   ) {
     migrated = 'geoid';
+  } else if (
+    theme === 'earth' &&
+    typeof v === 'string' &&
+    (v.startsWith('telecom') || v.startsWith('comm_network')) &&
+    !isValidVariation(theme, v)
+  ) {
+    migrated = 'telecom';
   } else if (theme === 'moon' && (v === 'terraformed2' || v === 'terraformed3')) {
     migrated = 'terraformed';
   }
-  if (isValidVariation(theme, migrated)) return migrated;
+  const list = GLOBE_VARIATIONS[theme];
+  if (Array.isArray(list)) {
+    const matched = list.find((item) => item.id === migrated && !item.hidden);
+    if (matched) return matched.id;
+    const firstVisible = list.find((item) => !item.hidden);
+    if (firstVisible) return firstVisible.id;
+  }
   return GLOBE_VARIATIONS[theme]?.[0]?.id ?? 'standard';
 }
 
@@ -482,6 +528,11 @@ function classifyThemePixel(
       const isMarking = isWaterOrBubble || isBeak || isDarkFeature;
       return { isLand: isMarking, isPolar, elevation: isMarking ? 0.25 : 0.05 };
     }
+    if (variation === 'pony') {
+      // Dark brown mane/forelock/tail/hooves/eyes/spots (lum < 155) or cream snout (lum > 205)
+      const isMarking = lum < 155 || lum > 205;
+      return { isLand: isMarking, isPolar, elevation: isMarking ? 0.25 : 0.05 };
+    }
     const isMarking = lum < 195 || sat > 38;
     return { isLand: isMarking, isPolar, elevation: isMarking ? 0.25 : 0.05 };
   }
@@ -529,6 +580,23 @@ function classifyThemePixel(
     // Keep artificial elevation at 0 so the true 3D geoid radius function defines surface relief cleanly.
     const isPositiveAnomaly = r > g + 14 && r > b + 14;
     return { isLand: isPositiveAnomaly, isPolar, elevation: 0 };
+  }
+
+  if (variation === 'telecom' || variation === 'coastline_test') {
+    const isPolar = absLat > 66;
+    const maxC = r > g ? (r > b ? r : b) : g > b ? g : b;
+    const minC = r < g ? (r < b ? r : b) : g < b ? g : b;
+    const sat = maxC - minC;
+    // Calm neutral gray continents vs atlas/midnight-navy oceans
+    const isGrayLand =
+      variation === 'telecom'
+        ? sat < 30 && lum >= 92 && lum <= 165
+        : sat < 30 && lum >= 135 && lum <= 240;
+    return {
+      isLand: isGrayLand,
+      isPolar,
+      elevation: isGrayLand ? 0.24 : 0,
+    };
   }
 
   // Standard, Topographic, and Illustrated Atlas Earth
@@ -717,7 +785,7 @@ function buildBlurredCoreTextures(
   const isNightEarth = theme === 'earth' && variation === 'night';
   const isThermohaline = theme === 'earth' && isThermohalineVariation(variation);
   const isGeoid = isGeoidVariation(theme, variation);
-  const isAntiqueStyle = variation === 'antique' || variation === 'retro';
+  const isAntiqueStyle = variation === 'antique';
 
   for (let p = 0; p < coreW * coreH; p++) {
     const i = p * 4;
