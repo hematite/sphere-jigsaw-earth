@@ -157,9 +157,9 @@ const DATASET_META: Record<string, DatasetOverviewMeta> = {
   },
   'moon:standard': {
     title: {
-      ja: '月面：標準',
-      en: 'Moon: Standard',
-      fr: 'Lune : Standard',
+      ja: '月面（標準・標高）',
+      en: 'Moon (Standard & Elevation)',
+      fr: 'Lune (Standard & Relief)',
     },
     themeLabel: { ja: '月面', en: 'Moon', fr: 'Lune' },
     summary: {
@@ -168,9 +168,9 @@ const DATASET_META: Record<string, DatasetOverviewMeta> = {
       fr: 'Mers lunaires emblématiques, cratères à rayons brillants (Tycho, Copernic) et grands bassins de la face cachée.',
     },
     editorialPolicy: {
-      ja: '明暗コントラスト（暗い玄武岩の月海と明るい高地・光条）とアポロ着陸地点などの探査史を組み合わせて解説しています。',
-      en: 'Combines dark-mare vs. bright-highland visual cues with Apollo and robotic lunar exploration history.',
-      fr: 'Allie repères visuels (mers sombres, hauts plateaux clairs) et histoire de l’exploration lunaire.',
+      ja: '標準月面の明暗コントラストとLOLA風標高マップの高低差、アポロ着陸地点などの探査史を組み合わせて解説しています。',
+      en: 'Combines dark-mare vs. bright-highland visual cues, LOLA elevation relief, and Apollo/robotic lunar exploration history.',
+      fr: 'Allie repères visuels (mers sombres, hauts plateaux, relief LOLA) et histoire de l’exploration lunaire.',
     },
   },
   'moon:terraformed': {
@@ -193,9 +193,9 @@ const DATASET_META: Record<string, DatasetOverviewMeta> = {
   },
   'mars:standard': {
     title: {
-      ja: '火星（標準・テラフォーム・標高）',
-      en: 'Mars (All Variations)',
-      fr: 'Mars (Toutes variantes)',
+      ja: '火星（標準・標高）',
+      en: 'Mars (Standard & Elevation)',
+      fr: 'Mars (Standard & Relief)',
     },
     themeLabel: { ja: '火星', en: 'Mars', fr: 'Mars' },
     summary: {
@@ -204,9 +204,27 @@ const DATASET_META: Record<string, DatasetOverviewMeta> = {
       fr: 'Olympus Mons, Valles Marineris, volcans de Tharsis, bassin d’Hellas, calottes polaires et sites d’atterrissage des rovers.',
     },
     editorialPolicy: {
-      ja: '標準・テラフォーム・MOLA標高マップの3バリエーションすべてで共通して参照できる代表的地形を中心に解説しています。',
-      en: 'Shared landmark set designed to orient players across Standard, Terraformed, and MOLA Elevation Mars globes.',
-      fr: 'Jeu de repères commun aux trois variantes martiennes (Standard, Terraformée et Altitude MOLA).',
+      ja: '標準火星の明暗模様とMOLA準拠の標高マップの高低差（北半球低地・南半球高地・巨大火山・衝突盆地）を組み合わせて解説しています。',
+      en: 'Combines classic Mars albedo features with true MOLA elevation relief (northern lowlands, southern highlands, giant volcanoes, and impact basins).',
+      fr: 'Allie les contrastes d’albédo classiques au relief altimétrique MOLA (plaines nord, hautes terres sud, volcans géants et bassins).',
+    },
+  },
+  'mars:terraformed': {
+    title: {
+      ja: '火星：テラフォーム',
+      en: 'Mars: Terraformed',
+      fr: 'Mars : Terraformée',
+    },
+    themeLabel: { ja: '火星', en: 'Mars', fr: 'Mars' },
+    summary: {
+      ja: 'MOLA標高基準（海面 -1.85 km）と気候・植生モデルに基づき、北半球のボレアリス大洋やヘラス・アルギュレ内海、冠雪火山と緑の大陸を解説します。',
+      en: 'Explores the Borealis Ocean, Hellas & Argyre inland seas, snow-capped shield volcanoes, and climate-driven biomes modeled from MOLA topography (-1.85 km sea level).',
+      fr: 'Explore l’océan Boréal, les mers d’Hellas et d’Argyre, les volcans enneigés et les biomes climatiques modélisés sur la topographie MOLA (niveau marin -1,85 km).',
+    },
+    editorialPolicy: {
+      ja: 'MOLA実測標高に基づく水没判定・大陸棚・高度減率による冠雪・海洋性保湿や雨陰効果・古典的「〜の海」の海盆化など、テラフォーム化処理の知見を交えて解説しています。',
+      en: 'Incorporates terraforming insights—MOLA sea-level flooding, continental shelves, lapse-rate snowlines, maritime moisture vs. rain shadows, and flooded classical Martian maria.',
+      fr: 'Intègre les principes de terraformation : submersion MOLA, plateaux continentaux, neiges d’altitude, humidité maritime ou ombres pluviométriques et mers martiennes classiques.',
     },
   },
   'celestial:standard': {
@@ -344,9 +362,9 @@ function formatCoord(lat: number, lon: number, isCelestial: boolean): string {
 function getEquirectMapUrl(ds: LandmarkDatasetInfo): string {
   if (ds.theme === 'earth') return 'assets/textures/earth_coastline_test.png';
   if (ds.theme === 'moon') {
-    return ds.variation === 'terraformed'
-      ? 'assets/textures/moon_terraformed.png'
-      : 'assets/textures/moon_albedo.png';
+    if (ds.variation === 'terraformed') return 'assets/textures/moon_terraformed.png';
+    if (ds.variation === 'elevation') return 'assets/textures/moon_elevation.png';
+    return 'assets/textures/moon_albedo.png';
   }
   if (ds.theme === 'mars') return 'assets/textures/mars_albedo.png';
   if (ds.theme === 'celestial') {

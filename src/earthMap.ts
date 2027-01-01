@@ -262,6 +262,18 @@ export const GLOBE_VARIATIONS: Record<GlobeTheme, GlobeVariationMeta[]> = {
       filterLabels: { all: 'すべて', land: '陸', ocean: '海', polar: '極冠' },
       badgeLabels: { land: '陸', ocean: '海', polar: '極' },
     },
+    {
+      id: 'elevation',
+      label: '標高マップ',
+      subtitle: 'LOLA風',
+      textureUrl: 'assets/textures/moon_elevation.png',
+      swatch: ['#244eb8', '#e66c38'],
+      atmosphereColor: '#a8c4f0',
+      sideColor: 0xe2e4ec,
+      gridColor: 0xa8c8f0,
+      filterLabels: { all: 'すべて', land: '高地', ocean: '低地', polar: '極' },
+      badgeLabels: { land: '高', ocean: '低', polar: '極' },
+    },
   ],
   mars: [
     {
@@ -292,6 +304,8 @@ export const GLOBE_VARIATIONS: Record<GlobeTheme, GlobeVariationMeta[]> = {
       atmosphereColor: '#a8c4f0',
       sideColor: 0xe4e0da,
       gridColor: 0xa8c8f0,
+      filterLabels: { all: 'すべて', land: '高地', ocean: '低地', polar: '極' },
+      badgeLabels: { land: '高', ocean: '低', polar: '極' },
     },
   ],
   celestial: [
@@ -472,6 +486,12 @@ function classifyThemePixel(
       if (isOcean) return { isLand: false, isPolar, elevation: 0 };
       const elev = isIceCap ? 0.34 : Math.min(0.75, 0.22 + (r / 255) * 0.42);
       return { isLand: true, isPolar, elevation: elev };
+    }
+    if (variation === 'elevation') {
+      const isPolar = absLat > 68;
+      const isBasin = b > r + 16 && b > 105;
+      const elev = isBasin ? 0.05 : Math.min(0.72, 0.22 + (r / 255) * 0.48);
+      return { isLand: !isBasin, isPolar, elevation: elev };
     }
     const isPolar = absLat > 68;
     const isHighland = lum > 138;

@@ -111,8 +111,8 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     },
     {
       badge: 'テーマ・月面',
-      title: '地球地図風の月「テラフォーム」',
-      body: 'クレーターが並ぶ標準月面に加え、月海に青い海と緑の大地・海岸線が広がる地球地図風の「テラフォーム」も遊べます。',
+      title: 'テラフォーム月面＆LOLA風標高マップ',
+      body: 'クレーターが並ぶ標準月面に加え、LOLA高低差をベースに海と緑が広がる「テラフォーム」や、表裏の高度差が鮮やかな「標高マップ」も遊べます。',
     },
     {
       badge: 'テーマ・火星',
@@ -230,8 +230,8 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     },
     {
       badge: 'Moon Theme',
-      title: 'Earth-Style Terraformed Moon',
-      body: 'Beyond classic craters, explore a Terraformed Moon with deep blue seas, turquoise coasts, and lush green highlands.',
+      title: 'Terraformed Moon & LOLA Elevation',
+      body: 'Beyond classic craters, explore a LOLA-based Terraformed Moon with blue seas and green continents, or a vivid LOLA-style elevation color map.',
     },
     {
       badge: 'Mars Theme',
@@ -349,8 +349,8 @@ export const MENU_FEATURE_TIPS_BY_LANG: Record<Language, readonly MenuFeatureTip
     },
     {
       badge: 'Thème Lune',
-      title: 'Lune terraformée façon Terre',
-      body: 'Au-delà des cratères classiques, explorez une Lune terraformée aux mers bleues, côtes turquoise et hauts plateaux verdoyants.',
+      title: 'Lune terraformée & Relief LOLA',
+      body: 'Au-delà des cratères classiques, explorez une Lune terraformée issue des altitudes LOLA ou une carte de relief aux couleurs vives.',
     },
     {
       badge: 'Thème Mars',
@@ -641,6 +641,12 @@ export const VARIATION_TEXTS: Record<
         filterLabels: TERRAFORM_FILTERS_JA,
         badgeLabels: TERRAFORM_BADGES_JA,
       },
+      elevation: {
+        label: '標高マップ',
+        subtitle: 'LOLA風',
+        filterLabels: { all: 'すべて', land: '高地', ocean: '低地', polar: '極' },
+        badgeLabels: { land: '高', ocean: '低', polar: '極' },
+      },
     },
     mars: {
       standard: { label: '標準', subtitle: '赤い惑星' },
@@ -650,7 +656,12 @@ export const VARIATION_TEXTS: Record<
         filterLabels: TERRAFORM_FILTERS_JA,
         badgeLabels: TERRAFORM_BADGES_JA,
       },
-      elevation: { label: '標高マップ', subtitle: 'MOLA風' },
+      elevation: {
+        label: '標高マップ',
+        subtitle: 'MOLA風',
+        filterLabels: { all: 'すべて', land: '高地', ocean: '低地', polar: '極' },
+        badgeLabels: { land: '高', ocean: '低', polar: '極' },
+      },
     },
     celestial: {
       standard: { label: '星座図', subtitle: '星座線あり' },
@@ -689,6 +700,12 @@ export const VARIATION_TEXTS: Record<
         filterLabels: TERRAFORM_FILTERS_EN,
         badgeLabels: TERRAFORM_BADGES_EN,
       },
+      elevation: {
+        label: 'Elevation',
+        subtitle: 'LOLA Style',
+        filterLabels: { all: 'All', land: 'Highlands', ocean: 'Lowlands', polar: 'Polar' },
+        badgeLabels: { land: 'Hi', ocean: 'Lo', polar: 'Pol' },
+      },
     },
     mars: {
       standard: { label: 'Standard', subtitle: 'Red Planet' },
@@ -698,7 +715,12 @@ export const VARIATION_TEXTS: Record<
         filterLabels: TERRAFORM_FILTERS_EN,
         badgeLabels: TERRAFORM_BADGES_EN,
       },
-      elevation: { label: 'Elevation', subtitle: 'MOLA Style' },
+      elevation: {
+        label: 'Elevation',
+        subtitle: 'MOLA Style',
+        filterLabels: { all: 'All', land: 'Highlands', ocean: 'Lowlands', polar: 'Polar' },
+        badgeLabels: { land: 'Hi', ocean: 'Lo', polar: 'Pol' },
+      },
     },
     celestial: {
       standard: { label: 'Constellations', subtitle: 'Star Lines' },
@@ -737,6 +759,12 @@ export const VARIATION_TEXTS: Record<
         filterLabels: TERRAFORM_FILTERS_FR,
         badgeLabels: TERRAFORM_BADGES_FR,
       },
+      elevation: {
+        label: 'Relief',
+        subtitle: 'Style LOLA',
+        filterLabels: { all: 'Tous', land: 'Hauts pl.', ocean: 'Bassins', polar: 'Pôles' },
+        badgeLabels: { land: 'Ht', ocean: 'Bs', polar: 'Pôl' },
+      },
     },
     mars: {
       standard: { label: 'Standard', subtitle: 'Planète rouge' },
@@ -746,7 +774,12 @@ export const VARIATION_TEXTS: Record<
         filterLabels: TERRAFORM_FILTERS_FR,
         badgeLabels: TERRAFORM_BADGES_FR,
       },
-      elevation: { label: 'Relief', subtitle: 'Style MOLA' },
+      elevation: {
+        label: 'Relief',
+        subtitle: 'Style MOLA',
+        filterLabels: { all: 'Tous', land: 'Hauts pl.', ocean: 'Bassins', polar: 'Pôles' },
+        badgeLabels: { land: 'Ht', ocean: 'Bs', polar: 'Pôl' },
+      },
     },
     celestial: {
       standard: { label: 'Constellations', subtitle: 'Lignes stellaires' },

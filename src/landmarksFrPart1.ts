@@ -294,7 +294,7 @@ export const LANDMARK_FR_PART1: Record<string, LocalizedLandmarkText> = {
   },
   '嵐の大洋': {
     name: 'Océan des Tempêtes (Oceanus Procellarum)',
-    desc: 'La plus vaste étendue gris foncé occupant l’ouest de la face visible, ponctuée sur ses bords de cratères rayonnants lumineux.',
+    desc: 'La plus vaste étendue gris foncé à l’ouest de la face visible ; contrairement aux « mers » martiennes, les données LOLA confirment un vrai bassin basaltique bas ponctué de cratères rayonnants.',
   },
   'ティコ・クレーター': {
     name: 'Cratère Tycho',
@@ -318,15 +318,15 @@ export const LANDMARK_FR_PART1: Record<string, LocalizedLandmarkText> = {
   },
   'オリエンタレ盆地': {
     name: 'Bassin de la mer Orientale (Mare Orientale)',
-    desc: 'Un colossal bassin d’impact à anneaux multiples en forme de cible, à cheval sur la limite ouest entre les faces visible et cachée de la Lune.',
+    desc: 'Un bassin à anneaux multiples en cible sur le limbe ouest ; malgré son nom de « mer Orientale », LOLA montre que seul son centre sombre est bas tandis que ses anneaux externes culminent en montagnes.',
   },
   '南極エイトケン盆地': {
     name: 'Bassin Pôle Sud-Aitken',
-    desc: 'Une vaste dépression circulaire nettement plus sombre couvrant une grande partie du sud de la face cachée au milieu de hautes terres plus claires.',
+    desc: 'Une immense dépression de la face cachée : jamais nommée « mer » et bien plus claire que les mers visibles, elle révèle pourtant sur LOLA le plus profond bassin de toute la Lune (~-8,5 km).',
   },
   'モスクワの海': {
     name: 'Mer de Moscou (Mare Moscoviense)',
-    desc: 'Une rare plaine circulaire sombre aux contours nets se détachant sur les hautes terres pâles du nord de la face cachée.',
+    desc: 'Une rare plaine circulaire sombre dans les hautes terres claires du nord de la face cachée — l’un des rares endroits où l’épaisse croûte cachée s’abaisse vraiment en altimétrie LOLA.',
   },
   'ケプラー・クレーター': {
     name: 'Cratère Kepler',
@@ -366,7 +366,7 @@ export const LANDMARK_FR_PART1: Record<string, LocalizedLandmarkText> = {
   },
   'アリスタルコス・クレーター': {
     name: 'Cratère Aristarque',
-    desc: 'Un point blanc d’une brillance éclatante muni d’un éventail de rayons pâles, brillant au nord-ouest de la sombre Oceanus Procellarum.',
+    desc: 'Un point blanc éblouissant muni de rayons pâles au nord-ouest de la sombre Oceanus Procellarum ; LOLA révèle qu’il couronne un plateau surélevé d’environ 2 km au-dessus de la mer basse.',
   },
   'グリマルディ・クレーター': {
     name: 'Cratère Grimaldi',
@@ -382,15 +382,15 @@ export const LANDMARK_FR_PART1: Record<string, LocalizedLandmarkText> = {
   },
   'アポロ盆地': {
     name: 'Bassin Apollo',
-    desc: 'Un immense bassin à double anneau de la face cachée sur la bordure nord-est de Pôle Sud-Aitken, marqué de taches de lave sombres et incurvées.',
+    desc: 'Un grand bassin à double anneau sur le rebord nord-est de Pôle Sud-Aitken ; seuls de fins arcs paraissent sombres en vue standard, mais son fond est profondément abaissé en altimétrie LOLA.',
   },
   'ヘルツシュプルング盆地': {
     name: 'Bassin Hertzsprung',
-    desc: 'Un vaste bassin d’impact à double anneau aux contours adoucis, près de l’équateur à l’ouest de la face cachée.',
+    desc: 'Un vaste bassin d’impact à double anneau près de l’équateur de la face cachée ; malgré son ampleur, l’épaisse croûte cachée maintient son altitude LOLA bien au-dessus du niveau de référence.',
   },
   'コロリョフ・クレーター': {
     name: 'Cratère Korolev',
-    desc: 'Un grand cratère circulaire à double rempart net dans les hautes terres occidentales claires, juste au sud de l’équateur de la face cachée.',
+    desc: 'Un grand cratère à double rempart dans les hautes terres claires de la face cachée ; bien qu’en cuvette, il repose sur la crête la plus élevée de la Lune et reste très haut sur LOLA.',
   },
   'メンデレーエフ・クレーター': {
     name: 'Cratère Mendeleïev',
@@ -436,15 +436,15 @@ export const LANDMARK_FR_PART1: Record<string, LocalizedLandmarkText> = {
   },
   'ヘラス盆地': {
     name: 'Hellas Planitia',
-    desc: 'Un énorme bassin d’impact ovale d’une luminosité frappante brillant au milieu des hautes terres australes sombres de l’hémisphère Est.',
+    desc: 'Un énorme bassin ovale très lumineux au cœur des hautes terres sombres ; sa poussière claire masque un paradoxe : c’est la dépression MOLA la plus profonde de Mars (~-8 km).',
   },
   'シルチス大台地': {
     name: 'Syrtis Major Planum',
-    desc: 'Un coin triangulaire sombre brun violacé pointant vers le nord juste au-dessus de l’équateur, au nord du bassin d’Hellas.',
+    desc: 'Un coin triangulaire brun violacé au nord d’Hellas ; pris autrefois pour une mer (« mer du Sablier »), il s’agit en altimétrie MOLA d’un plateau volcanique surélevé.',
   },
   'エリシウム山': {
     name: 'Elysium Mons',
-    desc: 'Un massif volcanique arrondi se détachant dans les plaines septentrionales orange vif à l’est, flanqué de sommets voisins plus petits.',
+    desc: 'Un massif volcanique arrondi dans les plaines orange vif à l’est ; bien que la poussière éclaire Elysium Planitia, MOLA la place dans les basses plaines boréales.',
   },
   'ゲール・クレーター': {
     name: 'Cratère Gale',
@@ -464,7 +464,7 @@ export const LANDMARK_FR_PART1: Record<string, LocalizedLandmarkText> = {
   },
   'アルギュレ盆地': {
     name: 'Argyre Planitia',
-    desc: 'Un bassin arrondi lumineux au sud-est de Valles Marineris dans l’hémisphère Sud, encerclé de remparts de cratères escarpés.',
+    desc: 'Un bassin arrondi lumineux au sud-est de Valles Marineris ; bien qu’éclairé par la poussière et le givre, il plonge en données MOLA à environ 5 km sous les hautes terres.',
   },
   'ユートピア平原': {
     name: 'Utopia Planitia',
@@ -476,15 +476,15 @@ export const LANDMARK_FR_PART1: Record<string, LocalizedLandmarkText> = {
   },
   'クリュセ平原': {
     name: 'Chryse Planitia',
-    desc: 'Une plaine basse orange en éventail s’ouvrant vers le nord depuis l’embouchure orientale de Valles Marineris vers la sombre Acidalia.',
+    desc: 'Une plaine orange lumineuse s’ouvrant de Valles Marineris vers la sombre Acidalia ; malgré son albédo clair, MOLA y mesure une profonde plaine basse (-3,5 à -4 km).',
   },
   'イシディス平原': {
     name: 'Isidis Planitia',
-    desc: 'Un bassin lumineux nettement circulaire blotti contre le flanc oriental de la sombre Syrtis Major triangulaire.',
+    desc: 'Un bassin circulaire clair jouxtant la sombre Syrtis Major — à l’inverse de leur contraste visuel, MOLA place la sombre Syrtis en hauteur et la claire Isidis en bassin bas (~-3,8 km).',
   },
   'アマゾニス平原': {
     name: 'Amazonis Planitia',
-    desc: 'Une étendue désertique orange vif remarquablement plate et uniforme s’étirant à l’ouest d’Olympus Mons.',
+    desc: 'Un désert orange vif remarquablement plat à l’ouest d’Olympus Mons ; sa poussière claire cache qu’elle figure sur MOLA parmi les plus basses plaines boréales (-3,5 à -4 km).',
   },
   'アラビア大陸': {
     name: 'Arabia Terra',
@@ -500,19 +500,19 @@ export const LANDMARK_FR_PART1: Record<string, LocalizedLandmarkText> = {
   },
   'マルガリティフェル大陸': {
     name: 'Margaritifer Terra',
-    desc: 'Une zone complexe de taches sombres et de chenaux d’écoulement sinueux juste au-delà de l’extrémité orientale de Valles Marineris.',
+    desc: 'Une zone complexe de taches sombres et de vallées à l’est de Valles Marineris ; le basalte sombre au sud fut nommé « Mare Erythraeum », mais MOLA révèle un haut plateau.',
   },
   'サバ大陸': {
     name: 'Terra Sabaea',
-    desc: 'Une ceinture sombre brun violacé s’étendant vers l’ouest depuis Syrtis Major juste au sud de l’équateur.',
+    desc: 'Une ceinture basaltique brun violacé à l’ouest de Syrtis Major ; malgré son teint sombre autrefois pris pour une mer, MOLA confirme qu’elle appartient aux hautes terres australes.',
   },
   'キンメリア大陸': {
     name: 'Terra Cimmeria',
-    desc: 'Une bande de hautes terres sombres fortement cratérisée s’étirant d’est en ouest dans l’hémisphère Sud sous Elysium.',
+    desc: 'Une bande sombre très cratérisée dans l’hémisphère Sud ; baptisée « Mare Cimmerium » à cause de son basalte sombre, elle culmine pourtant entre +1 et +3 km sur MOLA.',
   },
   'シレヌム大陸': {
     name: 'Terra Sirenum',
-    desc: 'Une ceinture de hautes terres sombres au sud-ouest de Tharsis, bordée de petits cratères denses le long des plaines plus claires.',
+    desc: 'Une ceinture sombre au sud-ouest de Tharsis ; sa bordure nord fut nommée « Mare Sirenum » par les anciens astronomes, mais MOLA y mesure des hautes terres (+1 à +3 km).',
   },
   'カセイ渓谷': {
     name: 'Kasei Valles',
@@ -540,11 +540,11 @@ export const LANDMARK_FR_PART1: Record<string, LocalizedLandmarkText> = {
   },
   'ホイヘンス・クレーター': {
     name: 'Cratère Huygens',
-    desc: 'Un grand cratère circulaire aux rebords nets se détachant dans les hautes terres sombres au nord-ouest du lumineux bassin d’Hellas.',
+    desc: 'Un grand cratère dans les hautes terres sombres au nord-ouest d’Hellas ; comme la sombre « Mare Tyrrhenum » au nord-est d’Hellas, son basalte foncé cache une haute altitude MOLA.',
   },
   'マレ・アウストラレ': {
     name: 'Mare Australe',
-    desc: 'Un anneau de hautes terres polaires sombre et densément cratérisé entourant immédiatement la calotte polaire Sud blanc éclatant.',
+    desc: 'Un anneau polaire sombre très cratérisé autour de la calotte Sud ; malgré son nom classique de « mer Australe », MOLA prouve qu’il s’agit d’un haut plateau élevé.',
   },
 
   // ================= CELESTIAL_LANDMARKS (32) =================

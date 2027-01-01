@@ -1,0 +1,7 @@
+{
+  "name": "globe-jigsaw-3d",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  }
+}

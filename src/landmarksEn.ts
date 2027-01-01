@@ -303,7 +303,7 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   },
   '嵐の大洋': {
     name: 'Ocean of Storms (Oceanus Procellarum)',
-    desc: 'The largest dark-gray expanse filling the western near side, dotted around its edges with bright ray craters.',
+    desc: 'The largest dark-gray expanse filling the western near side; unlike Mars’s highland “seas,” LOLA confirms it is genuinely a low basalt basin dotted with bright ray craters.',
   },
   'ティコ・クレーター': {
     name: 'Tycho Crater',
@@ -327,15 +327,15 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   },
   'オリエンタレ盆地': {
     name: 'Mare Orientale Basin',
-    desc: 'A colossal bullseye-like multi-ring impact basin straddling the western border between the Moon’s near and far sides.',
+    desc: 'A bullseye-like multi-ring basin on the western limb; though named “Eastern Sea,” LOLA shows only its small dark center is low while its outer rings tower kilometers high as mountains.',
   },
   '南極エイトケン盆地': {
     name: 'South Pole–Aitken Basin',
-    desc: 'A vast, noticeably darker circular depression spanning much of the southern far side amid brighter highlands.',
+    desc: 'A vast far-side depression—never called a “Mare” and far brighter than near-side maria in standard view, yet LOLA reveals it is the deepest, largest lowland on the Moon (~-8.5 km).',
   },
   'モスクワの海': {
     name: 'Sea of Moscow (Mare Moscoviense)',
-    desc: 'A rare, sharply defined dark circular plain standing out against the pale highlands of the northern far side.',
+    desc: 'A rare, sharply defined dark circular plain in the bright northern far-side highlands—one of the few spots where thick far-side crust drops to genuinely low LOLA elevation.',
   },
   'ケプラー・クレーター': {
     name: 'Kepler Crater',
@@ -375,7 +375,7 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   },
   'アリスタルコス・クレーター': {
     name: 'Aristarchus Crater',
-    desc: 'A blazingly bright white pinpoint with a pale fan of rays shining out from dark northwestern Oceanus Procellarum.',
+    desc: 'A blazingly bright white pinpoint with pale rays inside dark Oceanus Procellarum; LOLA shows it sits atop an elevated plateau rising ~2 km above the surrounding low mare.',
   },
   'グリマルディ・クレーター': {
     name: 'Grimaldi Crater',
@@ -391,15 +391,15 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   },
   'アポロ盆地': {
     name: 'Apollo Basin',
-    desc: 'A huge double-ringed far-side basin on the northeastern rim of South Pole–Aitken, marked by dark curved lava patches.',
+    desc: 'A huge double-ringed basin on the northeastern rim of South Pole–Aitken; only thin arcs look dark in standard view, yet LOLA shows its floor sits deeply depressed.',
   },
   'ヘルツシュプルング盆地': {
     name: 'Hertzsprung Basin',
-    desc: 'A vast, softly defined double-ring impact basin near the western far-side equator.',
+    desc: 'A vast double-ring impact basin near the western far-side equator; despite its size, the thick far-side crust keeps its LOLA elevation well above the lunar datum.',
   },
   'コロリョフ・クレーター': {
     name: 'Korolev Crater',
-    desc: 'A large, sharply double-rimmed circular crater in the bright western highlands just south of the far-side equator.',
+    desc: 'A large double-rimmed crater in the bright western far-side highlands; though it looks like a deep bowl, LOLA places its floor high above the lunar datum atop the farside crest.',
   },
   'メンデレーエフ・クレーター': {
     name: 'Mendeleev Crater',
@@ -445,15 +445,15 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   },
   'ヘラス盆地': {
     name: 'Hellas Planitia',
-    desc: 'An enormous, strikingly bright oval impact basin shining out from the dark southern highlands of the eastern hemisphere.',
+    desc: 'A strikingly bright oval basin amid dark southern highlands—deceptively bright with dust, yet MOLA reveals it is Mars’s deepest depression (~-8 km).',
   },
   'シルチス大台地': {
     name: 'Syrtis Major Planum',
-    desc: 'A bold dark purplish-brown triangular wedge pointing north just above the equator north of Hellas Basin.',
+    desc: 'A bold dark purplish-brown triangular wedge north of Hellas; early observers mistook it for a sea (“Hourglass Sea”), yet MOLA proves it is an elevated volcanic shield.',
   },
   'エリシウム山': {
     name: 'Elysium Mons',
-    desc: 'A rounded volcanic rise standing out in the bright orange eastern northern plains alongside smaller companion peaks.',
+    desc: 'A rounded volcanic rise in the bright orange eastern plains; though dust makes surrounding Elysium Planitia look desert-bright, MOLA shows it sits in the low northern plains.',
   },
   'ゲール・クレーター': {
     name: 'Gale Crater',
@@ -473,7 +473,7 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   },
   'アルギュレ盆地': {
     name: 'Argyre Planitia',
-    desc: 'A bright, rounded basin southeast of Valles Marineris in the southern hemisphere, encircled by rugged crater rims.',
+    desc: 'A bright, rounded southern basin encircled by crater rims; though dust and frost make it glow brightly, MOLA shows it drops ~5 km deep below the surrounding highlands.',
   },
   'ユートピア平原': {
     name: 'Utopia Planitia',
@@ -485,15 +485,15 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   },
   'クリュセ平原': {
     name: 'Chryse Planitia',
-    desc: 'A fan-shaped orange lowland opening northward from the eastern mouth of Valles Marineris into dark Acidalia.',
+    desc: 'A bright orange fan-shaped plain opening north from Valles Marineris into dark Acidalia; despite its bright dust, MOLA shows it is a deep lowland (-3.5 to -4 km).',
   },
   'イシディス平原': {
     name: 'Isidis Planitia',
-    desc: 'A bright, cleanly circular basin nestled right against the eastern flank of dark triangular Syrtis Major.',
+    desc: 'A bright circular basin right beside dark Syrtis Major—reversing their visual contrast, MOLA shows dark Syrtis is highland while bright Isidis is a deep lowland (~-3.8 km).',
   },
   'アマゾニス平原': {
     name: 'Amazonis Planitia',
-    desc: 'A remarkably flat, featureless, bright orange desert expanse stretching west of Olympus Mons.',
+    desc: 'A remarkably flat, bright orange desert west of Olympus Mons; bright dust hides the fact that MOLA places it among Mars’s lowest northern lowlands (-3.5 to -4 km).',
   },
   'アラビア大陸': {
     name: 'Arabia Terra',
@@ -509,19 +509,19 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   },
   'マルガリティフェル大陸': {
     name: 'Margaritifer Terra',
-    desc: 'An intricate zone of dark patches and winding outflow channels just beyond the eastern end of Valles Marineris.',
+    desc: 'An intricate zone of dark patches and outflow channels east of Valles Marineris; dark basalt to its south was classically named “Mare Erythraeum,” yet MOLA proves it is highland.',
   },
   'サバ大陸': {
     name: 'Terra Sabaea',
-    desc: 'A dark purplish-brown belt extending westward from Syrtis Major just south of the equator.',
+    desc: 'A dark purplish-brown basalt belt extending west from Syrtis Major; though dark albedo once led observers to imagine a sea, MOLA confirms it is elevated southern highland.',
   },
   'キンメリア大陸': {
     name: 'Terra Cimmeria',
-    desc: 'A heavily cratered dark highland band stretching east to west across the southern hemisphere below Elysium.',
+    desc: 'A heavily cratered dark highland band across the eastern southern hemisphere; classically dubbed “Mare Cimmerium” for its dark basalt, yet MOLA reveals high terrain (+1 to +3 km).',
   },
   'シレヌム大陸': {
     name: 'Terra Sirenum',
-    desc: 'A dark highland belt southwest of Tharsis lined with dense small craters along its border with brighter plains.',
+    desc: 'A dark highland belt southwest of Tharsis; its dark northern margin was classically named “Mare Sirenum,” contradicting MOLA data showing +1 to +3 km highland elevation.',
   },
   'カセイ渓谷': {
     name: 'Kasei Valles',
@@ -549,11 +549,11 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   },
   'ホイヘンス・クレーター': {
     name: 'Huygens Crater',
-    desc: 'A large, sharp-rimmed circular crater standing out in the dark highlands northwest of bright Hellas Basin.',
+    desc: 'A sharp-rimmed crater in dark highlands northwest of bright Hellas; like dark “Mare Tyrrhenum” northeast of Hellas, its dark basalt belies its high MOLA elevation.',
   },
   'マレ・アウストラレ': {
     name: 'Mare Australe',
-    desc: 'A dark, densely cratered polar highland ring immediately surrounding the bright white South Polar Cap.',
+    desc: 'A dark, densely cratered polar highland ring around the South Polar Cap; despite its classical name meaning “Southern Sea,” MOLA shows it is elevated highland terrain.',
   },
 
   // ================= CELESTIAL_LANDMARKS (32) =================
@@ -1032,10 +1032,10 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
     desc: 'Blue-white 1st-magnitude Achernar paired with the misty rounded cloud of the Large Magellanic Cloud near the southern pole.',
   },
 
-  // ================= MOON_TERRAFORMED_LANDMARKS (26) =================
+  // ================= MOON_TERRAFORMED_LANDMARKS (27) =================
   '嵐の大洋（西の青い大海洋）': {
     name: 'Ocean of Storms (Western Blue Ocean)',
-    desc: 'The Moon’s largest deep-blue ocean filling the western near side, framed by lush green coasts and scattered islands.',
+    desc: 'The Moon’s largest deep-blue ocean; unlike Mars’s highland “seas,” LOLA confirms lunar maria are genuinely low basalt basins that flood naturally into lush-shored oceans.',
   },
   '雨の海と緑のアペニン山脈': {
     name: 'Sea of Rains & Green Apennines',
@@ -1103,15 +1103,15 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   },
   'オリエンタレ環状海盆': {
     name: 'Orientale Concentric Basin',
-    desc: 'A colossal bullseye-like basin straddling the western limb, where green valleys and ochre mountain rings alternate.',
+    desc: 'Though classically named “Eastern Sea” (Mare Orientale), LOLA elevation floods only its compact central core while its colossal concentric rings tower as green-and-ochre mountains.',
   },
   '南極エイトケン緑の湖水盆地': {
-    name: 'South Pole–Aitken Lake Basin',
-    desc: 'A massive green grassland and lake-studded basin covering the southern far side, contrasting sharply with ochre highlands.',
+    name: 'South Pole–Aitken Inland Ocean',
+    desc: 'Never called a “Mare” and pale in standard imagery, yet LOLA’s deepest lunar basin (~-8.5 km) floods into an immense deep-blue far-side ocean framed by lush green shores.',
   },
   'モスクワの海（裏側の青い円形湖）': {
     name: 'Sea of Moscow (Far-Side Blue Lake)',
-    desc: 'A solitary green-rimmed circular blue lake standing out unmistakably in the ochre highlands of the northern far side.',
+    desc: 'One of the rare genuinely low LOLA basins on the thick far-side crust, living up to its “Mare” name as a solitary green-rimmed circular blue sea amid ochre highlands.',
   },
   'ジオルダーノ・ブルーノ白条山': {
     name: 'Giordano Bruno White-Ray Peak',
@@ -1123,11 +1123,15 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   },
   'アポロ湖盆': {
     name: 'Apollo Lake Basin',
-    desc: 'A grand double-ringed basin on the northeastern rim of South Pole–Aitken cradling a crescent-shaped blue lake.',
+    desc: 'Not named a “Mare,” yet its low LOLA floor inside South Pole–Aitken floods naturally into a crescent-shaped blue sea nestled between double mountain rings.',
   },
   'ペタヴィウス渓谷クレーター': {
     name: 'Petavius Valley Crater',
     desc: 'A large circular crater south of the blue Sea of Fertility featuring green rims and a central peak in ochre highlands.',
+  },
+  '縁の海（高地に留まる「縁の海」）': {
+    name: 'Mare Marginis (Unflooded “Border Sea”)',
+    desc: 'Named “Sea of the Edge” on the eastern limb, yet its LOLA elevation sits slightly above the -1.45 km sea level—remaining verdant coastal highland overlooking deep Mare Smythii.',
   },
   '北極氷冠（北の氷雪地帯）': {
     name: 'North Polar Ice Cap',
@@ -1136,6 +1140,144 @@ const LANDMARK_EN_BY_JA_NAME: Record<string, LocalizedLandmarkText> = {
   '南極氷冠（南の氷雪地帯）': {
     name: 'South Polar Ice Cap',
     desc: 'A gleaming white ice sheet crowning the South Pole beside the green Aitken Basin and glacial blue lakes.',
+  },
+
+  // ================= MARS_TERRAFORMED_LANDMARKS (34) =================
+  'オリンポス山（冠雪の巨大火山島）': {
+    name: 'Olympus Mons (Snow-Capped Mega-Volcano)',
+    desc: 'A colossal basaltic shield rising sheer from the northwestern Borealis Ocean; extreme lapse-rate cooling above +21 km MOLA elevation crowns its caldera in eternal snow.',
+  },
+  'マリネリス峡谷（深海フィヨルド海峡）': {
+    name: 'Valles Marineris (Deep-Sea Fjord)',
+    desc: 'At a -1.85 km MOLA sea level, ocean water floods this tectonic rift across Tharsis; sheer canyon walls leave almost no shelf, dropping straight into a navy fjord opening to Chryse Gulf.',
+  },
+  'タルシス三山（雪を戴く三連火山列）': {
+    name: 'Tharsis Montes (Snow-Crowned Volcanic Chain)',
+    desc: 'Three giant shield volcanoes aligned diagonally across the Tharsis Rise; their 14–18 km summits pierce the lapse-rate snowline above arid terracotta-and-basalt flanks.',
+  },
+  'アルバ・モンス（北へ張り出す緩傾斜半島）': {
+    name: 'Alba Mons (Broad Northern Peninsula)',
+    desc: 'A vast, gently sloping volcanic dome jutting north from Tharsis into the Borealis Ocean as a green peninsula fringed by broad turquoise continental shelves.',
+  },
+  'ヘラス海（南半球最大の深海内海）': {
+    name: 'Hellas Sea (Deepest Southern Inland Sea)',
+    desc: 'Dust-bright in standard view yet Mars’s deepest MOLA basin (~-8 km), Hellas floods into an immense navy inland sea whose lake-effect moisture nurtures a lush emerald shore.',
+  },
+  'シルチス大台地（暗色玄武岩の緑の岬）': {
+    name: 'Syrtis Major (Verdant Basalt Promontory)',
+    desc: 'Mistaken by early astronomers for an “Hourglass Sea” due to dark basalt, true MOLA data shows an elevated shield that stays dry land—greened by moisture from Isidis Gulf.',
+  },
+  'エリシウム山（東洋の冠雪火山半島）': {
+    name: 'Elysium Mons (Snow-Capped Eastern Peninsula)',
+    desc: 'The volcanic centerpiece of the Elysium Rise jutting into the eastern Borealis Ocean; maritime humidity cloaks its lower slopes in deep forest while its high peak bears rock and snow.',
+  },
+  'ゲール・クレーター（中央島を抱く沿岸湖）': {
+    name: 'Gale Crater (Coastal Lake & Central Island)',
+    desc: 'A preserved landmark crater along the hemispheric dichotomy boundary whose floor floods into a circular coastal lake with Mount Sharp rising as a central island.',
+  },
+  'ジェゼロ・クレーター（イシディス西岸の入江）': {
+    name: 'Jezero Crater (Isidis Western Cove)',
+    desc: 'An ancient river-delta crater on the western shore of Isidis Gulf; post-terraforming sea level connects it to the bay, creating a fertile green coastal inlet.',
+  },
+  '北極冠（プラヌム・ボレウム氷海）': {
+    name: 'Planum Boreum (North Polar Ice Cap)',
+    desc: 'A white polar ice cap sculpted with 3D spherical noise boundaries crowning the northern Borealis Ocean, contrasting crisply against the deep-blue polar sea.',
+  },
+  '南極冠（プラヌム・アウストラレ氷床）': {
+    name: 'Planum Australe (South Polar Ice Sheet)',
+    desc: 'An expansive white ice sheet atop the elevated southern polar plateau; high altitude and high latitude combine to extend ice further equatorward into subpolar tundra.',
+  },
+  'アルギュレ海（南西の円形内海）': {
+    name: 'Argyre Sea (Southwestern Circular Inland Sea)',
+    desc: 'Bright in standard albedo yet ~5 km deep in MOLA, Argyre floods into a striking circular inland sea—a green highland oasis contrasting with unflooded “Mare Erythraeum” to its north.',
+  },
+  'ユートピア海盆（東ボレアリス深海）': {
+    name: 'Utopia Basin (Eastern Borealis Abyss)',
+    desc: 'The vast eastern northern lowland floods into a deep cobalt-to-navy abyssal basin of the Borealis Ocean, where subtle shaded bathymetry textures the seafloor.',
+  },
+  'アキダリア海盆（北中央の広大な深海）': {
+    name: 'Acidalia Basin (Central Northern Abyss)',
+    desc: 'Lying at -4 to -5 km MOLA elevation northeast of Valles Marineris, this broad depression becomes the deep oceanic heart linking Chryse Gulf to the polar sea.',
+  },
+  'クリュセ湾（流出谷が注ぐ浅海湾）': {
+    name: 'Chryse Gulf (Shallow Outflow Bay)',
+    desc: 'A sweeping embayment receiving Valles Marineris, Kasei, and Ares outflow channels; gentle seafloor slopes produce wide, glowing turquoise continental shelves.',
+  },
+  'イシディス湾（シルチス東の円形海湾）': {
+    name: 'Isidis Gulf (Circular Eastern Bay)',
+    desc: 'A circular impact basin opening northeast into Utopia Sea, filling with turquoise-to-cobalt water and carving a crisp coastline beside Syrtis Major.',
+  },
+  'アマゾニス浅海（オリンポス西の海域）': {
+    name: 'Amazonis Sea (Western Shallow Shelf)',
+    desc: 'Bright orange desert in standard view yet deeply low in MOLA, these flat plains flood into the western Borealis Ocean with broad turquoise shelves bordering Medusae Fossae.',
+  },
+  'アラビア大陸（内陸乾燥帯を抱く大半島）': {
+    name: 'Arabia Continent (Semi-Arid Heartland)',
+    desc: 'A broad northern-hemisphere peninsula where maritime coasts grow lush and green while subtropical aridity preserves Martian ochre-and-terracotta plateaus inland.',
+  },
+  'ノクティス・ラビリントゥス（峡谷源流の迷宮高地）': {
+    name: 'Noctis Labyrinthus (Rift Headwaters Plateau)',
+    desc: 'A high-elevation maze of intersecting fractures at the western head of Valles Marineris; well above sea level, it forms dramatic headwater canyons dropping into the eastern fjord.',
+  },
+  'ソリス・プランム（タルシス南の乾燥高台）': {
+    name: 'Solis Planum (Rain-Shadow Highland)',
+    desc: 'A broad +4 to +6 km volcanic plateau south of Valles Marineris; Tharsis rain-shadow aridity and high altitude turn it into ochre steppe, terracotta desert, and exposed highland rock.',
+  },
+  'マルガリティフェル大陸（河川網が潤す緑の陸橋）': {
+    name: 'Margaritifer Terra (Riparian Corridor)',
+    desc: 'Crossed by meandering Ares and Uzboi–Ladon–Morava rivers; because “Mare Erythraeum” to its south is actually highland in MOLA, unbroken land bridges greened by river valleys stretch south.',
+  },
+  'サバ大陸（赤道南の緑とサバンナの帯）': {
+    name: 'Terra Sabaea (Equatorial Savanna Belt)',
+    desc: 'Equatorial highlands stretching west from Syrtis Major; far from both northern and southern seas, its interior transitions smoothly from green woodland to warm savanna.',
+  },
+  'キンメリア大陸（海にならなかった「キンメリアの海」）': {
+    name: 'Terra Cimmeria (The “Sea” That Stayed Highland)',
+    desc: 'Early astronomers mistook this dark basalt belt for an ocean (“Mare Cimmerium”), yet MOLA proves it sits +1 to +3 km high—staying green-and-ochre highlands even when terraformed.',
+  },
+  'シレヌム大陸（海にならなかった「シレヌム海」）': {
+    name: 'Terra Sirenum (The “Sirenum Sea” Paradox)',
+    desc: 'Classically dubbed “Mare Sirenum” for its dark albedo, this southwestern zone is actually elevated highland in MOLA data—never flooding into a sea, but remaining ochre plateau and steppe.',
+  },
+  'エリュトゥラー海（海にならなかった「紅海」高地）': {
+    name: 'Mare Erythraeum (The Unflooded “Red Sea” Plateau)',
+    desc: 'Southeast of Valles Marineris, dark basalt led early observers to name this the “Erythraean Sea”; true MOLA elevation proves it is high land, turning into a river-crossed green-and-ochre plateau.',
+  },
+  'ティレニア海（海にならなかった高地台地）': {
+    name: 'Mare Tyrrhenum (The Highland “Tyrrhenian Sea”)',
+    desc: 'Northeast of the Hellas Sea lies dark basalt classically named “Mare Tyrrhenum,” yet MOLA altimetry places it high above sea level—remaining verdant-and-terracotta highland after terraforming.',
+  },
+  'カセイ渓谷（北東へ曲がる大河口峡谷）': {
+    name: 'Kasei Valles (Great Meandering Estuary)',
+    desc: 'The massive curved outflow canyon northeast of Tharsis becomes a 3D domain-warped meandering river and estuary, carving a vivid green riparian ribbon into Chryse Gulf.',
+  },
+  'テンペ大陸（アキダリア西の緑の半島）': {
+    name: 'Tempe Terra (Lush Western Peninsula)',
+    desc: 'A fractured highland peninsula jutting into the Acidalia Basin; surrounded on three sides by the Borealis Ocean, maritime warmth cloaks it in rich temperate and boreal forests.',
+  },
+  'メドゥサエ・フォッサエ（赤道西端の多島海）': {
+    name: 'Medusae Fossae (Equatorial Archipelago)',
+    desc: 'Equatorial ridges straddling the -1.85 km shoreline undergo multi-octave 3D fractal coastal erosion, breaking into narrow green peninsulas and chains of coastal islands.',
+  },
+  'アルカディア海（西ボレアリス外洋）': {
+    name: 'Arcadia Sea (Western Borealis Open Ocean)',
+    desc: 'Smooth northwestern lowlands flood seamlessly across the ±180° meridian into Utopia Sea, completing a continuous global ocean belt around the northern hemisphere.',
+  },
+  'ヴァスティタス・ボレアリス（北半球のボレアリス大洋）': {
+    name: 'Vastitas Borealis (Global Northern Ocean)',
+    desc: 'Driven by Mars’s hemispheric crustal dichotomy, this vast circumpolar lowland floods into the Borealis Ocean—covering ~36% of the planet and encircling the North Polar Cap.',
+  },
+  'スキャパレリ・クレーター（アラビア南縁の環状盆地）': {
+    name: 'Schiaparelli Crater (Preserved Highland Ring)',
+    desc: 'Deliberately retained while fine crater noise is smoothed during terraforming, this 460 km ring stands out in crisp hillshade along Arabia’s southern savanna margin.',
+  },
+  'ホイヘンス・クレーター（ヘラス北西の高地環状地形）': {
+    name: 'Huygens Crater (Highland Ring Northwest of Hellas)',
+    desc: 'A preserved 450 km landmark crater northwest of the Hellas Sea, where inland-sea moisture and nearby watersheds paint its rim and floor in temperate green and ochre.',
+  },
+  'マレ・アウストラレ（海にならなかった「南の海」）': {
+    name: 'Mare Australe (The “Southern Sea” That Isn’t)',
+    desc: 'Named “Southern Sea” for its dark albedo in classical charts, MOLA reveals a high polar plateau; even after terraforming, no sea forms here—only subpolar tundra north of the South Polar Ice Sheet.',
   },
 
   // ================= EARTH_THERMOHALINE_LANDMARKS (26) =================

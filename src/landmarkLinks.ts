@@ -1109,6 +1109,172 @@ const WIKI_BY_JA_NAME: Record<string, WikiArticles> = {
     en: 'Petavius (crater)',
     fr: 'Petavius (cratère)',
   },
+  '縁の海（高地に留まる「縁の海」）': {
+    ja: '縁の海',
+    en: 'Mare Marginis',
+    fr: 'Mer Marginale',
+  },
+
+  // ================= MARS_TERRAFORMED_LANDMARKS (34) =================
+  'オリンポス山（冠雪の巨大火山島）': {
+    ja: 'オリンポス山 (火星)',
+    en: 'Olympus Mons',
+    fr: 'Olympus Mons',
+  },
+  'マリネリス峡谷（深海フィヨルド海峡）': {
+    ja: 'マリネリス峡谷',
+    en: 'Valles Marineris',
+    fr: 'Valles Marineris',
+  },
+  'タルシス三山（雪を戴く三連火山列）': {
+    ja: 'タルシス三山',
+    en: 'Tharsis Montes',
+    fr: 'Tharsis Montes',
+  },
+  'アルバ・モンス（北へ張り出す緩傾斜半島）': {
+    ja: 'アルバ・モンス',
+    en: 'Alba Mons',
+    fr: 'Alba Mons',
+  },
+  'ヘラス海（南半球最大の深海内海）': {
+    ja: 'ヘラス平原',
+    en: 'Hellas Planitia',
+    fr: 'Hellas Planitia',
+  },
+  'シルチス大台地（暗色玄武岩の緑の岬）': {
+    ja: '大シルチス',
+    en: 'Syrtis Major Planum',
+    fr: 'Syrtis Major Planum',
+  },
+  'エリシウム山（東洋の冠雪火山半島）': {
+    ja: 'エリシウム山',
+    en: 'Elysium Mons',
+    fr: 'Elysium Mons',
+  },
+  'ゲール・クレーター（中央島を抱く沿岸湖）': {
+    ja: 'ゲール (クレーター)',
+    en: 'Gale (crater)',
+    fr: 'Gale (cratère)',
+  },
+  'ジェゼロ・クレーター（イシディス西岸の入江）': {
+    ja: 'ジェゼロ (クレーター)',
+    en: 'Jezero (crater)',
+    fr: 'Jezero (cratère)',
+  },
+  '北極冠（プラヌム・ボレウム氷海）': {
+    ja: '火星の極冠',
+    en: 'Planum Boreum',
+    fr: 'Planum Boreum',
+  },
+  '南極冠（プラヌム・アウストラレ氷床）': {
+    ja: '火星の極冠',
+    en: 'Planum Australe',
+    fr: 'Planum Australe',
+  },
+  'アルギュレ海（南西の円形内海）': {
+    ja: 'アルギュレ平原',
+    en: 'Argyre Planitia',
+    fr: 'Argyre Planitia',
+  },
+  'ユートピア海盆（東ボレアリス深海）': {
+    ja: 'ユートピア平原',
+    en: 'Utopia Planitia',
+    fr: 'Utopia Planitia',
+  },
+  'アキダリア海盆（北中央の広大な深海）': {
+    ja: 'アキダリア平原',
+    en: 'Acidalia Planitia',
+    fr: 'Acidalia Planitia',
+  },
+  'クリュセ湾（流出谷が注ぐ浅海湾）': {
+    ja: 'クリュセ平原',
+    en: 'Chryse Planitia',
+    fr: 'Chryse Planitia',
+  },
+  'イシディス湾（シルチス東の円形海湾）': {
+    ja: 'イシディス平原',
+    en: 'Isidis Planitia',
+    fr: 'Isidis Planitia',
+  },
+  'アマゾニス浅海（オリンポス西の海域）': {
+    ja: 'アマゾニス平原',
+    en: 'Amazonis Planitia',
+    fr: 'Amazonis Planitia',
+  },
+  'アラビア大陸（内陸乾燥帯を抱く大半島）': {
+    ja: 'アラビア大陸 (火星)',
+    en: 'Arabia Terra',
+    fr: 'Arabia Terra',
+  },
+  'ノクティス・ラビリントゥス（峡谷源流の迷宮高地）': {
+    ja: 'ノクティス迷宮',
+    en: 'Noctis Labyrinthus',
+    fr: 'Noctis Labyrinthus',
+  },
+  'ソリス・プランム（タルシス南の乾燥高台）': {
+    en: 'Solis Planum',
+    fr: 'Solis Planum',
+  },
+  'マルガリティフェル大陸（河川網が潤す緑の陸橋）': {
+    en: 'Margaritifer Terra',
+    fr: 'Margaritifer Terra',
+  },
+  'サバ大陸（赤道南の緑とサバンナの帯）': {
+    en: 'Terra Sabaea',
+    fr: 'Terra Sabaea',
+  },
+  'キンメリア大陸（海にならなかった「キンメリアの海」）': {
+    en: 'Terra Cimmeria',
+    fr: 'Terra Cimmeria',
+  },
+  'シレヌム大陸（海にならなかった「シレヌム海」）': {
+    en: 'Terra Sirenum',
+    fr: 'Terra Sirenum',
+  },
+  'エリュトゥラー海（海にならなかった「紅海」高地）': {
+    en: 'Mare Erythraeum',
+    fr: 'Mare Erythraeum',
+  },
+  'ティレニア海（海にならなかった高地台地）': {
+    en: 'Mare Tyrrhenum',
+    fr: 'Mare Tyrrhenum',
+  },
+  'カセイ渓谷（北東へ曲がる大河口峡谷）': {
+    ja: 'カセイ谷',
+    en: 'Kasei Valles',
+    fr: 'Kasei Valles',
+  },
+  'テンペ大陸（アキダリア西の緑の半島）': {
+    en: 'Tempe Terra',
+    fr: 'Tempe Terra',
+  },
+  'メドゥサエ・フォッサエ（赤道西端の多島海）': {
+    en: 'Medusae Fossae Formation',
+    fr: 'Medusae Fossae',
+  },
+  'アルカディア海（西ボレアリス外洋）': {
+    ja: 'アルカディア平原',
+    en: 'Arcadia Planitia',
+    fr: 'Arcadia Planitia',
+  },
+  'ヴァスティタス・ボレアリス（北半球のボレアリス大洋）': {
+    ja: 'ヴァスティタス・ボレアリス',
+    en: 'Vastitas Borealis',
+    fr: 'Vastitas Borealis',
+  },
+  'スキャパレリ・クレーター（アラビア南縁の環状盆地）': {
+    ja: 'スキアパレッリ (火星のクレーター)',
+    en: 'Schiaparelli (Martian crater)',
+    fr: 'Schiaparelli (cratère martien)',
+  },
+  'ホイヘンス・クレーター（ヘラス北西の高地環状地形）': {
+    en: 'Huygens (crater)',
+    fr: 'Huygens (cratère)',
+  },
+  'マレ・アウストラレ（海にならなかった「南の海」）': {
+    en: 'Mare Australe (Mars)',
+    fr: 'Mare Australe',
+  },
 
   // ================= EARTH_THERMOHALINE_LANDMARKS (selected direct articles) =================
   'グリーンランド海（深層水の沈み込み域）': {

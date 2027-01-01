@@ -229,10 +229,10 @@ export const LANDMARK_FR_PART2: Record<string, LocalizedLandmarkText> = {
     desc: 'Achernar, étoile bleu-blanc de première magnitude, accompagnée du nuage rond et brumeux du Grand Nuage de Magellan près du pôle Sud.',
   },
 
-  // ================= MOON_TERRAFORMED_LANDMARKS (26) =================
+  // ================= MOON_TERRAFORMED_LANDMARKS (27) =================
   '嵐の大洋（西の青い大海洋）': {
     name: 'Océan des Tempêtes (grand océan bleu occidental)',
-    desc: 'Le plus vaste océan bleu profond de la Lune, occupant l’ouest de la face visible, bordé de côtes verdoyantes et d’îles éparses.',
+    desc: 'Le plus vaste océan bleu profond de la Lune : contrairement aux « mers » martiennes, LOLA confirme que les mers lunaires sont de vrais bassins basaltiques bas naturellement inondés.',
   },
   '雨の海と緑のアペニン山脈': {
     name: 'Mer des Pluies et monts Apennins verdoyants',
@@ -300,15 +300,15 @@ export const LANDMARK_FR_PART2: Record<string, LocalizedLandmarkText> = {
   },
   'オリエンタレ環状海盆': {
     name: 'Bassin concentrique d’Orientale',
-    desc: 'Un bassin colossal en forme de cible chevauchant le limbe ouest, où alternent vallées verdoyantes et anneaux montagneux ocre.',
+    desc: 'Bien que baptisé « mer Orientale », seul son cœur central passe sous le niveau marin LOLA, entouré d’immenses anneaux concentriques montagneux verts et ocre.',
   },
   '南極エイトケン緑の湖水盆地': {
-    name: 'Bassin lacustre Pôle Sud–Aitken',
-    desc: 'Un immense bassin de prairies vertes parsemé de lacs couvrant le sud de la face cachée, tranchant nettement avec les hauts plateaux ocre.',
+    name: 'Océan intérieur Pôle Sud–Aitken',
+    desc: 'Jamais nommé « mer » et pâle en vue standard, le plus profond bassin LOLA de la Lune (~-8,5 km) s’inonde pourtant en un immense océan bleu profond bordé de rivages verdoyants.',
   },
   'モスクワの海（裏側の青い円形湖）': {
     name: 'Mer de Moscou (lac bleu de la face cachée)',
-    desc: 'Un lac bleu circulaire solitaire bordé de vert, immédiatement repérable au milieu des hautes terres ocre du nord de la face cachée.',
+    desc: 'L’un des rares vrais bassins profonds LOLA sur l’épaisse croûte cachée, fidèle à son nom de « mer » en devenant un lac bleu circulaire solitaire au cœur des plateaux ocre.',
   },
   'ジオルダーノ・ブルーノ白条山': {
     name: 'Pic aux rayons blancs Giordano Bruno',
@@ -320,11 +320,15 @@ export const LANDMARK_FR_PART2: Record<string, LocalizedLandmarkText> = {
   },
   'アポロ湖盆': {
     name: 'Bassin lacustre Apollo',
-    desc: 'Un majestueux bassin à double anneau sur le rebord nord-est de Pôle Sud–Aitken, abritant un lac bleu en croissant.',
+    desc: 'Sans porter le nom de « mer », son fond bas sur LOLA dans Pôle Sud–Aitken s’inonde naturellement en une mer bleue en croissant nichée entre deux anneaux montagneux.',
   },
   'ペタヴィウス渓谷クレーター': {
     name: 'Cratère à vallée Petavius',
     desc: 'Un grand cratère circulaire au sud de la mer bleue de la Fécondité, doté de remparts verts et d’un pic central dans des terres ocre.',
+  },
+  '縁の海（高地に留まる「縁の海」）': {
+    name: 'Mer Marginale (la « mer » restée haut plateau)',
+    desc: 'Nommée « mer du Bord » sur le limbe oriental, mais son altitude LOLA dépasse légèrement le niveau marin de -1,45 km : elle demeure un haut plateau vert dominant la mer de Smyth.',
   },
   '北極氷冠（北の氷雪地帯）': {
     name: 'Calotte glaciaire du pôle Nord',
@@ -333,6 +337,144 @@ export const LANDMARK_FR_PART2: Record<string, LocalizedLandmarkText> = {
   '南極氷冠（南の氷雪地帯）': {
     name: 'Calotte glaciaire du pôle Sud',
     desc: 'Une nappe de glace d’un blanc étincelant couronnant le pôle Sud, voisine du bassin vert d’Aitken et de lacs bleus glaciaires.',
+  },
+
+  // ================= MARS_TERRAFORMED_LANDMARKS (34) =================
+  'オリンポス山（冠雪の巨大火山島）': {
+    name: 'Olympus Mons (méga-volcan enneigé)',
+    desc: 'Un volcan bouclier colossal jaillissant de l’océan Boréal nord-ouest ; le refroidissement d’altitude au-delà de +21 km MOLA couronne sa caldeira de neiges éternelles.',
+  },
+  'マリネリス峡谷（深海フィヨルド海峡）': {
+    name: 'Valles Marineris (fjord abyssal)',
+    desc: 'Avec un niveau marin MOLA à -1,85 km, l’océan envahit ce rift tectonique ; ses falaises abruptes plongent sans plateau continental en un fjord bleu nuit ouvrant sur Chryse.',
+  },
+  'タルシス三山（雪を戴く三連火山列）': {
+    name: 'Tharsis Montes (chaîne volcanique enneigée)',
+    desc: 'Trois volcans géants alignés en diagonale sur le dôme de Tharsis ; leurs sommets de 14 à 18 km dépassent la limite des neiges au-dessus de flancs ocre et basaltiques.',
+  },
+  'アルバ・モンス（北へ張り出す緩傾斜半島）': {
+    name: 'Alba Mons (large péninsule septentrionale)',
+    desc: 'Un vaste volcan bouclier à pente douce s’avançant au nord de Tharsis en péninsule verdoyante, bordée dans l’océan Boréal de larges plateaux continentaux turquoise.',
+  },
+  'ヘラス海（南半球最大の深海内海）': {
+    name: 'Mer d’Hellas (grande mer intérieure australe)',
+    desc: 'Clair en vue standard mais bassin MOLA le plus profond (~-8 km), Hellas s’inonde en une immense mer bleu nuit dont l’humidité fait fleurir une ceinture côtière émeraude.',
+  },
+  'シルチス大台地（暗色玄武岩の緑の岬）': {
+    name: 'Syrtis Major (cap basaltique verdoyant)',
+    desc: 'Pris jadis pour une « mer du Sablier » à cause de son basalte sombre, ce plateau reste émergé en altimétrie MOLA et capte l’humidité d’Isidis pour former un cap verdoyant.',
+  },
+  'エリシウム山（東洋の冠雪火山半島）': {
+    name: 'Elysium Mons (péninsule volcanique enneigée)',
+    desc: 'Volcan central du dôme d’Elysium avançant dans l’océan Boréal oriental ; l’air marin recouvre ses pentes basses de forêts denses tandis que son sommet porte roche et neige.',
+  },
+  'ゲール・クレーター（中央島を抱く沿岸湖）': {
+    name: 'Cratère Gale (lac côtier à île centrale)',
+    desc: 'Cratère emblématique préservé sur la limite de la dichotomie hémisphérique : son fond inondé forme un lac circulaire d’où émerge le mont Sharp en île centrale.',
+  },
+  'ジェゼロ・クレーター（イシディス西岸の入江）': {
+    name: 'Cratère Jezero (anse occidentale d’Isidis)',
+    desc: 'Ancien cratère à delta sur la rive ouest du golfe d’Isidis ; la montée des eaux le relie à la baie en une crique fertile bordée d’une végétation côtière dense.',
+  },
+  '北極冠（プラヌム・ボレウム氷海）': {
+    name: 'Planum Boreum (calotte polaire nord)',
+    desc: 'Une calotte blanche aux contours fractals sphériques 3D couronnant le nord de l’océan Boréal, offrant un contraste net avec la mer polaire bleu profond.',
+  },
+  '南極冠（プラヌム・アウストラレ氷床）': {
+    name: 'Planum Australe (inlandsis polaire sud)',
+    desc: 'Une vaste nappe de glace posée sur les hauts plateaux austraux ; haute latitude et altitude élevée étendent la glace plus loin vers la toundra subpolaire.',
+  },
+  'アルギュレ海（南西の円形内海）': {
+    name: 'Mer d’Argyre (mer intérieure circulaire)',
+    desc: 'Lumineux en albédo standard mais profond d’environ 5 km sur MOLA, Argyre devient une mer circulaire verte de rives — à l’opposé de « Mare Erythraeum », restée terre haute au nord.',
+  },
+  'ユートピア海盆（東ボレアリス深海）': {
+    name: 'Bassin d’Utopia (abysses boréaux orientaux)',
+    desc: 'Les vastes plaines du nord-est s’inondent en un profond bassin bleu cobalt à bleu nuit de l’océan Boréal, animé par un subtil relief bathymétrique.',
+  },
+  'アキダリア海盆（北中央の広大な深海）': {
+    name: 'Bassin d’Acidalia (abysses boréaux centraux)',
+    desc: 'Située entre -4 et -5 km MOLA au nord-est de Valles Marineris, cette vaste dépression devient le cœur abyssal reliant le golfe de Chryse à la mer polaire.',
+  },
+  'クリュセ湾（流出谷が注ぐ浅海湾）': {
+    name: 'Golfe de Chryse (baie peu profonde des vallées)',
+    desc: 'Large baie recevant Valles Marineris ainsi que les vallées Kasei et Ares ; sa pente douce dessine de vastes plateaux continentaux turquoise lumineux.',
+  },
+  'イシディス湾（シルチス東の円形海湾）': {
+    name: 'Golfe d’Isidis (baie circulaire orientale)',
+    desc: 'Bassin d’impact circulaire ouvert au nord-est sur la mer d’Utopia, empli d’eaux turquoise à cobalt qui tracent une côte nette face à Syrtis Major.',
+  },
+  'アマゾニス浅海（オリンポス西の海域）': {
+    name: 'Mer d’Amazonis (plateau peu profond occidental)',
+    desc: 'Désert orange vif en vue standard mais plaine très basse sur MOLA, elle s’inonde en mer occidentale de l’océan Boréal avec de larges hauts-fonds turquoise près de Medusae.',
+  },
+  'アラビア大陸（内陸乾燥帯を抱く大半島）': {
+    name: 'Continent d’Arabia (péninsule semi-aride)',
+    desc: 'Grande péninsule boréale où le climat maritime verdit les côtes, tandis que la ceinture subtropicale conserve à l’intérieur des plateaux ocre et terre cuite.',
+  },
+  'ノクティス・ラビリントゥス（峡谷源流の迷宮高地）': {
+    name: 'Noctis Labyrinthus (labyrinthe des sources)',
+    desc: 'Réseau de fractures à haute altitude à la tête ouest de Valles Marineris ; bien au-dessus du niveau marin, il forme des gorges d’amont plongeant vers le fjord.',
+  },
+  'ソリス・プランム（タルシス南の乾燥高台）': {
+    name: 'Solis Planum (haut plateau d’ombre pluviométrique)',
+    desc: 'Plateau volcanique de +4 à +6 km au sud de Valles Marineris ; l’ombre pluviométrique de Tharsis et l’altitude y créent steppes ocre, déserts et roches nues.',
+  },
+  'マルガリティフェル大陸（河川網が潤す緑の陸橋）': {
+    name: 'Margaritifer Terra (corridor fluvial verdoyant)',
+    desc: 'Traversée par les fleuves Ares et Uzboi–Ladon–Morava ; comme « Mare Erythraeum » au sud reste émergée sur MOLA, des corridors forestiers continus s’étirent loin vers le sud.',
+  },
+  'サバ大陸（赤道南の緑とサバンナの帯）': {
+    name: 'Terra Sabaea (ceinture de savane équatoriale)',
+    desc: 'Hauts plateaux équatoriaux à l’ouest de Syrtis Major ; loin des mers du nord et du sud, l’intérieur passe doucement des forêts vertes à la savane dorée.',
+  },
+  'キンメリア大陸（海にならなかった「キンメリアの海」）': {
+    name: 'Terra Cimmeria (la « mer » restée haut plateau)',
+    desc: 'Les premiers astronomes prirent cette bande basaltique sombre pour une mer (« Mare Cimmerium »), mais MOLA mesure +1 à +3 km : elle reste un haut plateau vert et ocre.',
+  },
+  'シレヌム大陸（海にならなかった「シレヌム海」）': {
+    name: 'Terra Sirenum (le paradoxe de la « mer des Sirènes »)',
+    desc: 'Baptisée « Mare Sirenum » pour son albédo sombre, cette zone du sud-ouest est un haut plateau MOLA qui ne s’inonde jamais et demeure steppe ocre et terres hautes.',
+  },
+  'エリュトゥラー海（海にならなかった「紅海」高地）': {
+    name: 'Mare Erythraeum (la « mer Rouge » restée plateau)',
+    desc: 'Au sud-est de Valles Marineris, un basalte sombre valut à cette région le nom de « mer Érythrée » ; l’altimétrie MOLA prouve qu’il s’agit d’un haut plateau traversé de rivières.',
+  },
+  'ティレニア海（海にならなかった高地台地）': {
+    name: 'Mare Tyrrhenum (le haut plateau « mer Tyrrhénienne »)',
+    desc: 'Au nord-est de la mer d’Hellas, cette bande sombre fut nommée « Mare Tyrrhenum », mais MOLA la place bien au-dessus du niveau marin : elle reste un plateau vert et terre cuite.',
+  },
+  'カセイ渓谷（北東へ曲がる大河口峡谷）': {
+    name: 'Kasei Valles (grand estuaire méandrant)',
+    desc: 'L’immense vallée de débâcle courbée au nord-est de Tharsis devient un grand fleuve méandrant et un estuaire bordé d’un vif ruban forestier vers Chryse.',
+  },
+  'テンペ大陸（アキダリア西の緑の半島）': {
+    name: 'Tempe Terra (péninsule verdoyante occidentale)',
+    desc: 'Péninsule fracturée s’avançant dans le bassin d’Acidalia ; baignée sur trois côtés par l’océan Boréal, la douceur maritime la couvre de forêts tempérées et boréales.',
+  },
+  'メドゥサエ・フォッサエ（赤道西端の多島海）': {
+    name: 'Medusae Fossae (archipel équatorial)',
+    desc: 'Crêtes équatoriales proches du rivage de -1,85 km sculptées par une érosion côtière fractale 3D en péninsules effilées et chapelets d’îles verdoyantes.',
+  },
+  'アルカディア海（西ボレアリス外洋）': {
+    name: 'Mer d’Arcadia (haute mer boréale occidentale)',
+    desc: 'Les plaines lisses du nord-ouest s’inondent sans couture de part et d’autre du méridien ±180° jusqu’à la mer d’Utopia, formant une ceinture océanique continue.',
+  },
+  'ヴァスティタス・ボレアリス（北半球のボレアリス大洋）': {
+    name: 'Vastitas Borealis (grand océan Boréal)',
+    desc: 'Fruit de la dichotomie crustale nord–sud, cette vaste plaine circumpolaire s’inonde en un océan couvrant ~36 % de Mars tout autour de la calotte nord.',
+  },
+  'スキャパレリ・クレーター（アラビア南縁の環状盆地）': {
+    name: 'Cratère Schiaparelli (anneau préservé d’Arabia)',
+    desc: 'Volontairement conservé malgré le lissage des petits cratères lors de la terraformation, cet anneau de 460 km se découpe en relief sur la savane sud d’Arabia.',
+  },
+  'ホイヘンス・クレーター（ヘラス北西の高地環状地形）': {
+    name: 'Cratère Huygens (anneau au nord-ouest d’Hellas)',
+    desc: 'Grand cratère repère de 450 km préservé au nord-ouest de la mer d’Hellas, où l’humidité lacustre colore son rempart et son fond en vert tempéré et ocre.',
+  },
+  'マレ・アウストラレ（海にならなかった「南の海」）': {
+    name: 'Mare Australe (la « mer Australe » restée terre ferme)',
+    desc: 'Nommée « mer Australe » sur les cartes classiques à cause de son albédo sombre, MOLA révèle un haut plateau polaire qui reste toundra subpolaire au nord de l’inlandsis sud.',
   },
 
   // ================= EARTH_THERMOHALINE_LANDMARKS (26) =================
