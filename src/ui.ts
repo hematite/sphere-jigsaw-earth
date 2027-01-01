@@ -45,6 +45,7 @@ import {
   type PieceInfo,
   type SubdivisionMethod,
   type TrayFilter,
+  type TrayTouchMode,
 } from './types';
 
 type SubdivisionSelectionMode = 'any' | SubdivisionMethod;
@@ -164,6 +165,12 @@ export class GameUI {
   private pauseSaturationValue: HTMLElement;
   private pauseRotationButtons: NodeListOf<HTMLButtonElement>;
   private pauseRotationDesc: HTMLElement;
+  private pauseTrayTouchButtons: NodeListOf<HTMLButtonElement>;
+  private pauseTrayTouchDesc: HTMLElement;
+  private trayTouchMode: TrayTouchMode = 'two_finger_scroll';
+  private trayTwoFingerActive = false;
+  private trayTwoFingerLastY = 0;
+  private trayActiveTouchPointers = new Set<number>();
   private hudSeBtn: HTMLButtonElement;
   private hudMenuBtn: HTMLButtonElement;
   private hudMenuLabelEl: HTMLElement;
@@ -194,7 +201,6 @@ export class GameUI {
     linkTextEl: HTMLElement;
     linkBadgeEl: HTMLElement;
     bodyEl: HTMLElement;
-    closeBtnEl: HTMLButtonElement;
   }> = [];
 
   private trayGrid: HTMLElement;
@@ -328,6 +334,10 @@ export class GameUI {
     this.pauseSaturationValue = document.getElementById('pause-saturation-value')!;
     this.pauseRotationButtons = document.querySelectorAll<HTMLButtonElement>('[data-rotation-mode]');
     this.pauseRotationDesc = document.getElementById('pause-rotation-desc')!;
+    this.pauseTrayTouchButtons = document.querySelectorAll<HTMLButtonElement>(
+      '[data-tray-touch-mode]',
+    );
+    this.pauseTrayTouchDesc = document.getElementById('pause-tray-touch-desc')!;
     this.hudSeBtn = document.getElementById('btn-hud-se') as HTMLButtonElement;
     this.hudMenuBtn = document.getElementById('btn-hud-menu') as HTMLButtonElement;
     this.hudMenuLabelEl = document.getElementById('hud-menu-label')!;
@@ -697,6 +707,16 @@ export class GameUI {
         btn.dataset.rotationMode === 'orbit' ? s.pauseRotationOrbit : s.pauseRotationFree;
     });
     this.pauseLevelNorthBtn.textContent = s.pauseLevelNorth;
+    setText('pause-tray-touch-label', s.pauseTrayTouchLabel);
+    document
+      .getElementById('pause-tray-touch-group')
+      ?.setAttribute('aria-label', s.pauseTrayTouchLabel);
+    this.pauseTrayTouchButtons.forEach((btn) => {
+      btn.textContent =
+        btn.dataset.trayTouchMode === 'standard'
+          ? s.pauseTrayTouchStandard
+          : s.pauseTrayTouchTwoFinger;
+    });
     setText('pause-underlay-label', s.pauseUnderlayLabel);
     setText('pause-label-slider-contrast', s.sliderContrast);
     setText('pause-label-slider-blur', s.sliderBlur);
@@ -1978,6 +1998,15 @@ export class GameUI {
       });
     });
 
+    this.pauseTrayTouchButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode: TrayTouchMode =
+          btn.dataset.trayTouchMode === 'standard' ? 'standard' : 'two_finger_scroll';
+        this.game.sound.playUi();
+        this.game.setTrayTouchMode(mode);
+      });
+    });
+
     this.hudHintBtn.addEventListener('click', () => {
       const enabled = this.game.toggleHint();
       const s = t(this.currentLang);
@@ -2218,6 +2247,80 @@ export class GameUI {
         this.renderTray();
       });
     });
+
+    // Two-finger tray scroll (when trayTouchMode === 'two_finger_scroll')
+    this.trayGrid.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.pointerType !== 'touch') return;
+        this.trayActiveTouchPointers.add(e.pointerId);
+        if (
+          this.trayTouchMode === 'two_finger_scroll' &&
+          this.trayActiveTouchPointers.size >= 2
+        ) {
+          this.trayTwoFingerActive = true;
+          this.game.cancelActiveDrag();
+        }
+      },
+      { capture: true },
+    );
+
+    const onTrayTouchPointerEnd = (e: PointerEvent) => {
+      if (this.trayActiveTouchPointers.delete(e.pointerId)) {
+        if (this.trayActiveTouchPointers.size === 0) {
+          this.trayTwoFingerActive = false;
+        }
+      }
+    };
+    window.addEventListener('pointerup', onTrayTouchPointerEnd);
+    window.addEventListener('pointercancel', onTrayTouchPointerEnd);
+
+    this.trayGrid.addEventListener(
+      'touchstart',
+      (e) => {
+        if (this.trayTouchMode !== 'two_finger_scroll') return;
+        if (e.touches.length >= 2) {
+          e.preventDefault();
+          this.trayTwoFingerActive = true;
+          this.trayTwoFingerLastY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          this.game.cancelActiveDrag();
+        }
+      },
+      { passive: false },
+    );
+
+    this.trayGrid.addEventListener(
+      'touchmove',
+      (e) => {
+        if (this.trayTouchMode !== 'two_finger_scroll') return;
+        if (e.touches.length >= 2) {
+          e.preventDefault();
+          const avgY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          if (!this.trayTwoFingerActive) {
+            this.trayTwoFingerActive = true;
+            this.trayTwoFingerLastY = avgY;
+            this.game.cancelActiveDrag();
+            return;
+          }
+          const dy = avgY - this.trayTwoFingerLastY;
+          this.trayTwoFingerLastY = avgY;
+          this.trayGrid.scrollTop -= dy;
+        } else if (this.trayTwoFingerActive) {
+          e.preventDefault();
+        }
+      },
+      { passive: false },
+    );
+
+    const onTrayTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        this.trayTwoFingerLastY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      } else if (e.touches.length === 0) {
+        this.trayTwoFingerActive = false;
+      }
+    };
+    this.trayGrid.addEventListener('touchend', onTrayTouchEnd);
+    this.trayGrid.addEventListener('touchcancel', onTrayTouchEnd);
 
     // Pause modal buttons
     document.getElementById('btn-resume')?.addEventListener('click', () => {
@@ -2655,6 +2758,21 @@ export class GameUI {
     this.pauseRotationDesc.textContent =
       snap.rotationMode === 'free' ? s.pauseRotationDescFree : s.pauseRotationDescOrbit;
 
+    this.trayTouchMode = snap.trayTouchMode;
+    const isTwoFingerScroll = snap.trayTouchMode === 'two_finger_scroll';
+    this.trayGrid.classList.toggle('tray-two-finger-scroll', isTwoFingerScroll);
+    if (!isTwoFingerScroll) {
+      this.trayTwoFingerActive = false;
+    }
+    this.pauseTrayTouchButtons.forEach((btn) => {
+      const isActive = btn.dataset.trayTouchMode === snap.trayTouchMode;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+    this.pauseTrayTouchDesc.textContent = isTwoFingerScroll
+      ? s.pauseTrayTouchDescTwoFinger
+      : s.pauseTrayTouchDescStandard;
+
     const isCoarse = window.matchMedia('(pointer: coarse)').matches;
     if (snap.rotationMode === 'free') {
       this.hudControlHint.textContent = isCoarse
@@ -2771,6 +2889,15 @@ export class GameUI {
 
       const pointerId = e.pointerId;
       const isTouch = e.pointerType === 'touch';
+
+      if (isTouch && this.trayTouchMode === 'two_finger_scroll') {
+        if (this.trayTwoFingerActive || this.trayActiveTouchPointers.size >= 2) return;
+        e.preventDefault();
+        this.prepareDragGhost(piece.thumbnailUrl, true);
+        this.game.beginTrayDrag(piece.id, pointerId, e.clientX, e.clientY, true);
+        return;
+      }
+
       const startX = e.clientX;
       const startY = e.clientY;
       let latestX = startX;
@@ -2975,11 +3102,11 @@ export class GameUI {
   private updateLandmarkToastContent(
     item: {
       landmark: GlobeLandmark;
+      el: HTMLElement;
       linkEl: HTMLAnchorElement;
       linkTextEl: HTMLElement;
       linkBadgeEl: HTMLElement;
       bodyEl: HTMLElement;
-      closeBtnEl: HTMLButtonElement;
     },
     lang: Language,
   ): void {
@@ -2987,6 +3114,7 @@ export class GameUI {
     const link = getLandmarkLink(item.landmark, lang);
     const closeTitle = t(lang).hudToastCloseTitle;
 
+    item.el.title = closeTitle;
     item.linkEl.href = link.url;
     item.linkTextEl.textContent = `📍 ${loc.name}`;
     item.linkBadgeEl.textContent = link.kind === 'wikipedia' ? 'Wikipedia ↗' : 'Google ↗';
@@ -3003,8 +3131,6 @@ export class GameUI {
             ? `Rechercher « ${link.label} » sur Google`
             : `Search "${link.label}" on Google`;
     item.bodyEl.textContent = loc.desc;
-    item.closeBtnEl.title = closeTitle;
-    item.closeBtnEl.setAttribute('aria-label', closeTitle);
   }
 
   private updateLandmarkToastControls(): void {
@@ -3028,21 +3154,16 @@ export class GameUI {
       el.setAttribute('role', 'status');
       el.dataset.landmarkName = landmark.name;
 
-      const closeBtnEl = document.createElement('button');
-      closeBtnEl.type = 'button';
-      closeBtnEl.className = 'hud-toast-close';
-      closeBtnEl.textContent = '×';
-      closeBtnEl.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-      });
-      closeBtnEl.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.game.sound.playUi();
-        this.dismissSingleLandmarkToast(landmark.name);
-      });
-
       const titleEl = document.createElement('div');
       titleEl.className = 'hud-toast-title';
+      // Title container holds the external link (and not the body text);
+      // stop propagation here so clicking the link area never dismisses the toast.
+      titleEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+      titleEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
 
       const linkEl = document.createElement('a');
       linkEl.className = 'hud-toast-link';
@@ -3069,20 +3190,22 @@ export class GameUI {
       const bodyEl = document.createElement('div');
       bodyEl.className = 'hud-toast-body';
 
-      el.appendChild(closeBtnEl);
       el.appendChild(titleEl);
       el.appendChild(bodyEl);
 
-      // Prevent pointer/click events on the toast body from passing through to the 3D globe;
-      // dismissal is handled exclusively by the close button so links can be clicked safely.
+      // Clicking anywhere on the toast outside the title/link container dismisses it
+      // along with its corresponding 3D red arrow marker.
       el.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
       });
       el.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (titleEl.contains(e.target as Node)) return;
+        this.game.sound.playUi();
+        this.dismissSingleLandmarkToast(landmark.name);
       });
 
-      const item = { landmark, el, titleEl, linkEl, linkTextEl, linkBadgeEl, bodyEl, closeBtnEl };
+      const item = { landmark, el, titleEl, linkEl, linkTextEl, linkBadgeEl, bodyEl };
       this.updateLandmarkToastContent(item, lang);
       this.activeLandmarkToasts.push(item);
       frag.appendChild(el);

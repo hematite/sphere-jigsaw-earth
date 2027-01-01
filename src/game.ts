@@ -60,12 +60,32 @@ import {
   type RotationMode,
   type SavedPuzzleProgress,
   type SubdivisionMethod,
+  type TrayTouchMode,
 } from './types';
 
 const STORAGE_KEY = 'spherical_jigsaw_earth_records_v1';
 const PROGRESS_STORAGE_KEY = 'spherical_jigsaw_earth_progress_v1';
 const LANDMARK_PREFS_STORAGE_KEY = 'spherical_jigsaw_landmark_prefs_v1';
 const PLACED_BORDERS_STORAGE_KEY = 'spherical_jigsaw_placed_borders_v1';
+const TRAY_TOUCH_MODE_STORAGE_KEY = 'spherical_jigsaw_tray_touch_mode_v1';
+
+function loadTrayTouchModePref(): TrayTouchMode {
+  try {
+    const raw = window.localStorage?.getItem(TRAY_TOUCH_MODE_STORAGE_KEY);
+    if (raw === 'standard' || raw === 'two_finger_scroll') return raw;
+  } catch {
+    // Ignore storage access failures
+  }
+  return 'two_finger_scroll';
+}
+
+function saveTrayTouchModePref(mode: TrayTouchMode): void {
+  try {
+    window.localStorage?.setItem(TRAY_TOUCH_MODE_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage access failures
+  }
+}
 
 function loadPlacedBordersPref(): boolean {
   try {
@@ -125,6 +145,7 @@ function saveLandmarkPrefs(mode: LandmarkToastMode, fontSize: LandmarkFontSize):
 
 const INITIAL_LANDMARK_PREFS = loadLandmarkPrefs();
 const INITIAL_SHOW_PLACED_BORDERS = loadPlacedBordersPref();
+const INITIAL_TRAY_TOUCH_MODE = loadTrayTouchModePref();
 
 const HINT_DETAILS_STORAGE_KEY = 'globe_puzzle_hint_details_v1';
 
@@ -184,6 +205,7 @@ const DEFAULT_CONFIG: GameConfig = {
   baseBlurMode: 'gaussian',
   baseSaturation: 1.0,
   rotationMode: 'free',
+  trayTouchMode: INITIAL_TRAY_TOUCH_MODE,
   landmarkToastMode: INITIAL_LANDMARK_PREFS.landmarkToastMode,
   landmarkFontSize: INITIAL_LANDMARK_PREFS.landmarkFontSize,
   showPlacedBorders: INITIAL_SHOW_PLACED_BORDERS,
@@ -3176,6 +3198,13 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.emitState();
   }
 
+  cancelActiveDrag(): void {
+    if (this.draggingPieceId === null) return;
+    this.cancelDrag();
+    this.syncControlsEnabled();
+    this.emitState();
+  }
+
   private cancelDrag(): void {
     if (this.draggingPieceId !== null) {
       const p = this.pieces[this.draggingPieceId];
@@ -3229,6 +3258,14 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       this.saveCurrentProgress();
       this.emitState();
     }
+  }
+
+  setTrayTouchMode(mode: TrayTouchMode): void {
+    const nextMode: TrayTouchMode = mode === 'standard' ? 'standard' : 'two_finger_scroll';
+    if (this.config.trayTouchMode === nextMode) return;
+    this.config.trayTouchMode = nextMode;
+    saveTrayTouchModePref(nextMode);
+    this.emitState();
   }
 
   setShowPlacedBorders(show: boolean): void {
@@ -3872,6 +3909,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       baseBlurMode: this.config.baseBlurMode,
       baseSaturation: this.config.baseSaturation,
       rotationMode: this.config.rotationMode,
+      trayTouchMode: this.config.trayTouchMode,
       landmarkToastMode: this.config.landmarkToastMode,
       landmarkFontSize: this.config.landmarkFontSize,
       showPlacedBorders: this.config.showPlacedBorders,
@@ -3994,6 +4032,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       setBaseBlurMode: (mode) => this.setBaseBlurMode(mode, true),
       setBaseSaturation: (saturation) => this.setBaseSaturation(saturation, true),
       setRotationMode: (mode) => this.setRotationMode(mode),
+      setTrayTouchMode: (mode) => this.setTrayTouchMode(mode),
       setLandmarkToastMode: (mode) => this.setLandmarkToastMode(mode),
       setLandmarkFontSize: (size) => this.setLandmarkFontSize(size),
       setShowPlacedBorders: (show) => this.setShowPlacedBorders(show),

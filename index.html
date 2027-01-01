@@ -945,7 +945,7 @@
       align-items: center;
       gap: 8px;
       height: calc(32px + env(safe-area-inset-top));
-      padding: env(safe-area-inset-top) 12px 0 max(52px, env(safe-area-inset-left));
+      padding: env(safe-area-inset-top) 12px 0 0;
       background: rgba(12, 20, 34, 0.88);
       border-bottom: 1px solid rgba(132, 232, 236, 0.28);
       backdrop-filter: blur(10px);
@@ -1419,12 +1419,12 @@
       border-radius: 13px;
       border-color: rgba(255, 217, 125, 0.42);
       border-left-color: var(--accent-gold);
-      padding: 9px 34px 9px 13px;
+      padding: 9px 13px;
     }
 
     .hud-landmark-toasts.is-multi .hud-toast.is-landmark {
       width: 100%;
-      padding: 7px 32px 7px 11px;
+      padding: 7px 11px;
       gap: 2px;
     }
 
@@ -1437,18 +1437,14 @@
       cursor: pointer;
     }
 
-    .hud-toast.is-landmark.visible {
-      cursor: default;
-    }
-
     .hud-toast.visible:hover {
       background: rgba(22, 36, 58, 0.96);
       border-color: rgba(132, 232, 236, 0.62);
     }
 
     .hud-toast.is-landmark.visible:hover {
-      background: rgba(16, 26, 42, 0.95);
-      border-color: rgba(255, 217, 125, 0.56);
+      background: rgba(22, 36, 58, 0.96);
+      border-color: rgba(255, 217, 125, 0.68);
     }
 
     .hud-toast-close {
@@ -1461,46 +1457,6 @@
       opacity: 0.74;
       pointer-events: none;
       transition: opacity 0.14s ease, color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
-    }
-
-    button.hud-toast-close {
-      top: 6px;
-      right: 6px;
-      width: 24px;
-      height: 24px;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text-sub);
-      opacity: 0.88;
-      pointer-events: auto;
-      cursor: pointer;
-      font-family: inherit;
-      font-size: 15px;
-      line-height: 1;
-    }
-
-    button.hud-toast-close::after {
-      content: '';
-      position: absolute;
-      inset: -6px;
-    }
-
-    button.hud-toast-close:hover,
-    button.hud-toast-close:focus-visible {
-      opacity: 1;
-      color: var(--text-main);
-      background: rgba(255, 255, 255, 0.18);
-      border-color: rgba(255, 217, 125, 0.55);
-      outline: none;
-    }
-
-    button.hud-toast-close:active {
-      transform: scale(0.92);
     }
 
     .hud-toast.visible:hover .hud-toast-close {
@@ -1519,6 +1475,7 @@
     .hud-toast.is-landmark .hud-toast-title {
       font-size: 14px;
       line-height: 1.28;
+      cursor: default;
     }
 
     .hud-landmark-toasts.is-multi .hud-toast.is-landmark .hud-toast-title {
@@ -1606,14 +1563,14 @@
 
     .hud-landmark-toasts[data-font-size="small"] .hud-toast.is-landmark {
       min-width: min(220px, calc(100vw - 140px));
-      padding: 6px 30px 6px 10px;
+      padding: 6px 10px;
       gap: 2px;
       border-radius: 10px;
       border-left-width: 3.5px;
     }
 
     .hud-landmark-toasts[data-font-size="small"].is-multi .hud-toast.is-landmark {
-      padding: 5px 28px 5px 9px;
+      padding: 5px 9px;
       gap: 1.5px;
     }
 
@@ -1642,14 +1599,6 @@
       line-height: 1.3;
     }
 
-    .hud-landmark-toasts[data-font-size="small"] button.hud-toast-close {
-      top: 4px;
-      right: 4px;
-      width: 22px;
-      height: 22px;
-      font-size: 14px;
-    }
-
     /* Landmark toast font size: Large (generous readability) */
     .hud-landmark-toasts[data-font-size="large"] {
       gap: 8px;
@@ -1657,14 +1606,14 @@
 
     .hud-landmark-toasts[data-font-size="large"] .hud-toast.is-landmark {
       min-width: min(300px, calc(100vw - 140px));
-      padding: 12px 38px 12px 16px;
+      padding: 12px 16px;
       gap: 5px;
       border-radius: 15px;
       border-left-width: 4.5px;
     }
 
     .hud-landmark-toasts[data-font-size="large"].is-multi .hud-toast.is-landmark {
-      padding: 10px 36px 10px 14px;
+      padding: 10px 14px;
       gap: 3.5px;
     }
 
@@ -1691,14 +1640,6 @@
     .hud-landmark-toasts[data-font-size="large"].is-multi .hud-toast.is-landmark .hud-toast-body {
       font-size: 14px;
       line-height: 1.46;
-    }
-
-    .hud-landmark-toasts[data-font-size="large"] button.hud-toast-close {
-      top: 8px;
-      right: 8px;
-      width: 28px;
-      height: 28px;
-      font-size: 17px;
     }
 
     .pause-sub-option {
@@ -2546,6 +2487,11 @@
       transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
     }
 
+    .tray-grid.tray-two-finger-scroll,
+    .tray-grid.tray-two-finger-scroll .piece-card {
+      touch-action: none;
+    }
+
     .tray-grid.is-zoomed .piece-card {
       border-radius: 14px;
       padding: 4px;
@@ -3318,25 +3264,18 @@
       }
       .hud-toast.is-landmark {
         min-width: min(210px, calc(100vw - 32px));
-        padding: 7px 32px 7px 10px;
+        padding: 7px 10px;
         gap: 2px;
         border-radius: 11px;
       }
       .hud-landmark-toasts.is-multi .hud-toast.is-landmark {
-        padding: 6px 30px 6px 9px;
+        padding: 6px 9px;
         gap: 2px;
       }
       .hud-toast-close {
         top: 8px;
         right: 10px;
         font-size: 16px;
-      }
-      button.hud-toast-close {
-        top: 5px;
-        right: 5px;
-        width: 24px;
-        height: 24px;
-        font-size: 14px;
       }
       .hud-toast-title {
         font-size: 14.5px;
@@ -3366,7 +3305,7 @@
         line-height: 1.34;
       }
       .hud-landmark-toasts[data-font-size="small"] .hud-toast.is-landmark {
-        padding: 5px 28px 5px 8px;
+        padding: 5px 8px;
         gap: 1.5px;
       }
       .hud-landmark-toasts[data-font-size="small"] .hud-toast.is-landmark .hud-toast-title {
@@ -3384,7 +3323,7 @@
         font-size: 9.5px;
       }
       .hud-landmark-toasts[data-font-size="large"] .hud-toast.is-landmark {
-        padding: 9px 36px 9px 12px;
+        padding: 9px 12px;
         gap: 3.5px;
       }
       .hud-landmark-toasts[data-font-size="large"] .hud-toast.is-landmark .hud-toast-title {
@@ -3637,6 +3576,7 @@
       }
 
       #hud-overlay {
+        z-index: 15;
         padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
       }
 
@@ -3739,11 +3679,13 @@
       }
 
       .hud-toast-stack {
+        position: fixed;
         left: max(8px, env(safe-area-inset-left));
-        bottom: calc(max(8px, env(safe-area-inset-bottom)) + 48px);
-        max-width: min(320px, calc(100% - 16px));
-        max-height: calc(100% - 110px);
+        bottom: max(5px, env(safe-area-inset-bottom));
+        max-width: min(320px, calc(100vw - 16px));
+        max-height: calc(100dvh - 110px);
         gap: 5px;
+        padding: 2px 2px 0;
       }
 
       .hud-landmark-toasts {
@@ -3751,7 +3693,7 @@
       }
 
       .hud-landmark-toasts.is-multi {
-        gap: 4px;
+        gap: 5px;
       }
 
       .hud-toast {
@@ -3762,13 +3704,13 @@
 
       .hud-toast.is-landmark {
         min-width: min(210px, calc(100vw - 32px));
-        padding: 8px 32px 8px 11px;
+        padding: 8px 11px;
         gap: 2.5px;
         border-radius: 12px;
       }
 
       .hud-landmark-toasts.is-multi .hud-toast.is-landmark {
-        padding: 6.5px 30px 6.5px 10px;
+        padding: 6.5px 10px;
         gap: 2px;
       }
 
@@ -3776,14 +3718,6 @@
         top: 8px;
         right: 10px;
         font-size: 16px;
-      }
-
-      button.hud-toast-close {
-        top: 5px;
-        right: 5px;
-        width: 24px;
-        height: 24px;
-        font-size: 14.5px;
       }
 
       .hud-toast-title {
@@ -3821,7 +3755,7 @@
       }
 
       .hud-landmark-toasts[data-font-size="small"] .hud-toast.is-landmark {
-        padding: 6px 28px 6px 9px;
+        padding: 6px 9px;
         gap: 1.5px;
       }
 
@@ -3844,7 +3778,7 @@
       }
 
       .hud-landmark-toasts[data-font-size="large"] .hud-toast.is-landmark {
-        padding: 10px 36px 10px 13px;
+        padding: 10px 13px;
         gap: 4px;
       }
 
@@ -4016,6 +3950,7 @@
       box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62);
       overflow: hidden;
       color: #eaf4fc;
+      color-scheme: dark;
     }
 
     .lv-header {
@@ -4354,6 +4289,51 @@
       background: rgba(7, 15, 27, 0.55);
     }
 
+    .lv-scroll,
+    .lv-detail-pane {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(120, 165, 205, 0.28) transparent;
+    }
+
+    .lv-scroll::-webkit-scrollbar,
+    .lv-detail-pane::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    .lv-scroll::-webkit-scrollbar-track,
+    .lv-detail-pane::-webkit-scrollbar-track {
+      background: transparent;
+      margin: 4px 0;
+    }
+
+    .lv-scroll::-webkit-scrollbar-thumb,
+    .lv-detail-pane::-webkit-scrollbar-thumb {
+      background: rgba(120, 165, 205, 0.26);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+
+    .lv-scroll::-webkit-scrollbar-thumb:hover,
+    .lv-detail-pane::-webkit-scrollbar-thumb:hover {
+      background: rgba(138, 190, 228, 0.48);
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+
+    .lv-scroll::-webkit-scrollbar-thumb:active,
+    .lv-detail-pane::-webkit-scrollbar-thumb:active {
+      background: rgba(138, 190, 228, 0.62);
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+
+    .lv-scroll::-webkit-scrollbar-corner,
+    .lv-detail-pane::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
     .lv-detail-inner {
       max-width: 680px;
       display: flex;
@@ -4466,6 +4446,140 @@
       color: #cde3f3;
     }
 
+    .lv-column-item {
+      background: rgba(244, 188, 92, 0.08);
+      border-color: rgba(244, 188, 92, 0.24);
+      margin-bottom: 6px;
+    }
+
+    .lv-column-item:hover {
+      background: rgba(244, 188, 92, 0.14);
+      border-color: rgba(248, 206, 124, 0.42);
+    }
+
+    .lv-column-item.active {
+      background: rgba(244, 188, 92, 0.18);
+      border-color: rgba(250, 212, 134, 0.62);
+      color: #ffffff;
+    }
+
+    .lv-column-badge {
+      display: inline-block;
+      align-self: flex-start;
+      font-size: 10px;
+      font-weight: 700;
+      color: #ffd98a;
+      background: rgba(244, 188, 92, 0.18);
+      border: 1px solid rgba(250, 208, 126, 0.42);
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    .lv-badge-column {
+      color: #ffe09e;
+      background: rgba(244, 188, 92, 0.18);
+      border-color: rgba(250, 208, 126, 0.46);
+    }
+
+    .lv-column-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .lv-column-section-title {
+      margin: 4px 0 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffd98a;
+      letter-spacing: 0.02em;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(244, 188, 92, 0.26);
+    }
+
+    .lv-column-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .lv-column-card {
+      padding: 13px 15px;
+      border-radius: 11px;
+      border: 1px solid rgba(120, 175, 220, 0.2);
+      background: rgba(14, 28, 48, 0.76);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .lv-column-card-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #eef7ff;
+      line-height: 1.4;
+    }
+
+    .lv-column-card-body {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.72;
+      color: #cde3f3;
+    }
+
+    .lv-spec-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 6px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(120, 175, 220, 0.14);
+    }
+
+    .lv-spec-row {
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      gap: 10px;
+      align-items: baseline;
+    }
+
+    .lv-spec-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #8cecd9;
+      background: rgba(74, 224, 198, 0.11);
+      border: 1px solid rgba(114, 240, 216, 0.25);
+      border-radius: 6px;
+      padding: 2px 7px;
+      text-align: center;
+      line-height: 1.45;
+    }
+
+    .lv-spec-text {
+      font-size: 13px;
+      line-height: 1.65;
+      color: #d6eaf8;
+    }
+
+    @media (max-width: 600px) {
+      .lv-spec-row {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+
+      .lv-spec-label {
+        justify-self: start;
+      }
+    }
+
+    .lv-action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
     .lv-primary-action {
       align-self: flex-start;
       min-height: 40px;
@@ -4481,6 +4595,23 @@
 
     .lv-primary-action:hover {
       background: rgba(74, 224, 198, 0.28);
+    }
+
+    .lv-secondary-action {
+      align-self: flex-start;
+      min-height: 40px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(250, 208, 126, 0.48);
+      background: rgba(244, 188, 92, 0.14);
+      color: #ffefc8;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .lv-secondary-action:hover {
+      background: rgba(244, 188, 92, 0.24);
     }
 
     .lv-detail-links {
@@ -5120,6 +5251,16 @@
           </div>
           <div id="pause-rotation-desc" class="pause-rotation-desc">
             両極を越えて全方向へ自由に回転（Shift/右ドラッグ・二本指ひねりで傾き調整）
+          </div>
+        </div>
+        <div class="setup-section" style="text-align:left;">
+          <span id="pause-tray-touch-label" class="setup-label">トレイ操作（タッチ）</span>
+          <div id="pause-tray-touch-group" class="segmented-toggle" role="group" aria-label="トレイ操作（タッチ）">
+            <button type="button" class="seg-btn active" data-tray-touch-mode="two_finger_scroll" aria-pressed="true">2本指スクロール</button>
+            <button type="button" class="seg-btn" data-tray-touch-mode="standard" aria-pressed="false">標準</button>
+          </div>
+          <div id="pause-tray-touch-desc" class="pause-rotation-desc">
+            1本指で即ピースをつかんで移動、2本指の上下スワイプでトレイをスクロール
           </div>
         </div>
         <div class="setup-section" style="text-align:left;">

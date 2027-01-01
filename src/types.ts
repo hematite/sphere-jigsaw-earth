@@ -276,6 +276,7 @@ export function getSubdivisionEquivalenceInfo(
 
 export type GameMode = 'relax' | 'timeattack';
 export type RotationMode = 'free' | 'orbit';
+export type TrayTouchMode = 'two_finger_scroll' | 'standard';
 export type LandmarkToastMode = 'all' | 'single' | 'off';
 export type LandmarkFontSize = 'small' | 'medium' | 'large';
 export type GlobeTheme = 'earth' | 'moon' | 'mars' | 'celestial' | 'animal';
@@ -323,6 +324,7 @@ export interface GameConfig {
   baseBlurMode: BaseBlurMode; // 'standard' | 'gaussian' | 'luma_preserve' | 'box'
   baseSaturation: number; // 0.0 (grayscale) .. 1.0 (full color), default 1.0
   rotationMode: RotationMode; // 'free' (trackball) | 'orbit' (north-up clamped)
+  trayTouchMode: TrayTouchMode; // 'two_finger_scroll' | 'standard'
   landmarkToastMode: LandmarkToastMode; // 'all' | 'single' | 'off'
   landmarkFontSize: LandmarkFontSize; // 'small' | 'medium' | 'large'
   showPlacedBorders: boolean; // opt-in: draw jigsaw borders between placed pieces (default false)
@@ -339,6 +341,7 @@ export type PersistedConfig = Omit<
   | 'baseBlurMode'
   | 'baseSaturation'
   | 'rotationMode'
+  | 'trayTouchMode'
   | 'landmarkToastMode'
   | 'landmarkFontSize'
   | 'showPlacedBorders'
@@ -401,6 +404,7 @@ export interface GameStateSnapshot {
   baseBlurMode: BaseBlurMode;
   baseSaturation: number;
   rotationMode: RotationMode;
+  trayTouchMode: TrayTouchMode;
   landmarkToastMode: LandmarkToastMode;
   landmarkFontSize: LandmarkFontSize;
   showPlacedBorders: boolean;
@@ -437,6 +441,7 @@ export interface GameHandle {
   setBaseBlurMode(mode: BaseBlurMode): void;
   setBaseSaturation(saturation: number): void;
   setRotationMode(mode: RotationMode): void;
+  setTrayTouchMode(mode: TrayTouchMode): void;
   setLandmarkToastMode(mode: LandmarkToastMode): void;
   setLandmarkFontSize(size: LandmarkFontSize): void;
   setShowPlacedBorders(show: boolean): void;

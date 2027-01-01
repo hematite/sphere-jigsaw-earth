@@ -1202,6 +1202,11 @@ export interface UiStrings {
   pauseRotationDescFree: string;
   pauseRotationDescOrbit: string;
   pauseLevelNorth: string;
+  pauseTrayTouchLabel: string;
+  pauseTrayTouchTwoFinger: string;
+  pauseTrayTouchStandard: string;
+  pauseTrayTouchDescTwoFinger: string;
+  pauseTrayTouchDescStandard: string;
   pauseHintLabel: string;
   pauseHintDetailsLabel: string;
   hintOptGrid: string;
@@ -1373,6 +1378,11 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     pauseRotationDescFree: '両極を越えて全方向へ自由に回転（Shift/右ドラッグ・Q/E・二本指ひねりで傾き調整）',
     pauseRotationDescOrbit: '北極を上にした安定操作（北極・南極付近で上下回転が止まります）',
     pauseLevelNorth: '北を上へ戻す',
+    pauseTrayTouchLabel: 'トレイ操作（タッチ）',
+    pauseTrayTouchTwoFinger: '2本指スクロール',
+    pauseTrayTouchStandard: '標準',
+    pauseTrayTouchDescTwoFinger: '1本指で即ピースをつかんで移動、2本指の上下スワイプでトレイをスクロール',
+    pauseTrayTouchDescStandard: '1本指の上下スワイプでトレイをスクロール、長押し・横ドラッグでピース移動',
     pauseHintLabel: 'ヒント表示',
     pauseHintDetailsLabel: 'ヒント項目（個別設定）',
     hintOptGrid: '分割線ガイド',
@@ -1536,6 +1546,11 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     pauseRotationDescFree: 'Rotate freely over both poles (Shift/Right-drag, Q/E, or two-finger twist to roll)',
     pauseRotationDescOrbit: 'Keeps North Pole upright (vertical rotation stops near the poles)',
     pauseLevelNorth: 'Align North Up',
+    pauseTrayTouchLabel: 'Tray Touch',
+    pauseTrayTouchTwoFinger: '2-Finger Scroll',
+    pauseTrayTouchStandard: 'Standard',
+    pauseTrayTouchDescTwoFinger: '1 finger grabs & drags pieces immediately; 2 fingers scroll the tray',
+    pauseTrayTouchDescStandard: '1-finger vertical swipe scrolls the tray; hold or drag sideways to grab a piece',
     pauseHintLabel: 'Hints',
     pauseHintDetailsLabel: 'Hint Options',
     hintOptGrid: 'Grid Lines',
@@ -1699,6 +1714,11 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     pauseRotationDescFree: 'Tournez librement par-dessus les pôles (Maj/Clic droit, Q/E ou rotation à deux doigts)',
     pauseRotationDescOrbit: 'Garde le pôle Nord en haut (la rotation verticale s’arrête près des pôles)',
     pauseLevelNorth: 'Remettre le Nord en haut',
+    pauseTrayTouchLabel: 'Tactile plateau',
+    pauseTrayTouchTwoFinger: 'Défilement à 2 doigts',
+    pauseTrayTouchStandard: 'Standard',
+    pauseTrayTouchDescTwoFinger: '1 doigt saisit immédiatement la pièce ; 2 doigts font défiler le plateau',
+    pauseTrayTouchDescStandard: '1 doigt vertical fait défiler ; appui long ou glissement latéral pour saisir',
     pauseHintLabel: 'Indices',
     pauseHintDetailsLabel: 'Options d’indices',
     hintOptGrid: 'Grille',
