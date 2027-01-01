@@ -841,7 +841,7 @@ export function getCustomSubdivisionConstraintText(
   if (lang === 'en') {
     switch (method) {
       case 'cube':
-        return 'Square 6-face grid (even 4-sided faces) has base 1, allowing any positive integer edge split (1 × n).';
+        return 'Square 6-face grid (even 4-sided faces) has base 1, allowing any integer edge split ≥ 2 (including odd grids ≥ 3: 1 × n).';
       case 'triacontahedron':
         return '30 golden rhombic faces (4-sided quads) have base 1, allowing any positive integer edge split (1 × n).';
       case 'fullerene':
@@ -853,7 +853,7 @@ export function getCustomSubdivisionConstraintText(
   if (lang === 'fr') {
     switch (method) {
       case 'cube':
-        return 'Les 6 faces carrées (4 côtés) ont une base de 1 : tout entier naturel de division par arête est autorisé (1 × n).';
+        return 'Les 6 faces carrées (4 côtés) ont une base de 1 : tout entier ≥ 2 par arête est autorisé, y compris les grilles impaires ≥ 3 (1 × n).';
       case 'triacontahedron':
         return 'Les 30 losanges d’or (4 côtés) ont une base de 1 : tout entier naturel de division par arête est autorisé (1 × n).';
       case 'fullerene':
@@ -864,7 +864,7 @@ export function getCustomSubdivisionConstraintText(
   }
   switch (method) {
     case 'cube':
-      return '正方形（4辺）ベースのためベース数は 1 です。奇数・偶数を含むすべての自然数（1 × 倍率）で辺を分割できます。';
+      return '正方形（4辺）ベースのためベース数は 1 です。2以上（3以上の奇数・偶数）の整数（1 × 倍率）で辺を分割できます。';
     case 'triacontahedron':
       return '黄金菱形（4辺）ベースのためベース数は 1 です。奇数・偶数を含むすべての自然数（1 × 倍率）で辺を分割できます。';
     case 'fullerene':
@@ -881,9 +881,9 @@ export function getLocalizedSubdivisionDualInfo(
   if (lang === 'fr') {
     switch (method) {
       case 'octahedron':
-        return 'Polyèdre dual : Cube. Géométriquement identique au Cube dans ce jeu pour tous les nombres de pièces communs — diviser chaque face de l’octaèdre en 3 quadrilatères produit exactement le même maillage sphérique de 24 quadrilatères qu’un découpage 2×2 par face du cube.';
+        return 'Polyèdre dual : Cube. Géométriquement identique aux divisions paires du Cube (2×2, 4×4, 6×6…) — diviser chaque face de l’octaèdre en 3 quadrilatères produit exactement le même maillage sphérique de 24 quadrilatères qu’un découpage 2×2 par face du cube.';
       case 'cube':
-        return 'Polyèdre dual : Octaèdre. Géométriquement identique à l’Octaèdre dans ce jeu pour tous les nombres de pièces communs — un découpage 2×2 par face du cube produit exactement le même maillage sphérique de 24 quadrilatères que la division de chaque face de l’octaèdre en 3 quadrilatères.';
+        return 'Polyèdre dual : Octaèdre. Ses divisions paires par arête (2×2, 4×4, 6×6…) sont géométriquement identiques à l’Octaèdre (24, 96, 216… pièces), tandis que ses grilles impaires (3×3 = 54, 5×5 = 150…) sont propres au Cube.';
       case 'tetrahedron':
         return 'Polyèdre dual : Tétraèdre (auto-dual). Avec 4 sommets et 4 faces, échanger faces et sommets redonne un tétraèdre régulier — le seul solide de Platon auto-dual.';
       case 'triacontahedron':
@@ -897,9 +897,9 @@ export function getLocalizedSubdivisionDualInfo(
   if (lang === 'en') {
     switch (method) {
       case 'octahedron':
-        return 'Dual polyhedron: Cube. Geometrically identical to Cube in this game at all matching piece counts—splitting each octahedron face into 3 quads produces the exact same 24-quad spherical mesh as a 2×2 split per cube face.';
+        return 'Dual polyhedron: Cube. Geometrically identical to Cube’s even grid divisions (2×2, 4×4, 6×6…)—splitting each octahedron face into 3 quads produces the exact same 24-quad spherical mesh as a 2×2 split per cube face.';
       case 'cube':
-        return 'Dual polyhedron: Octahedron. Geometrically identical to Octahedron in this game at all matching piece counts—a 2×2 split per cube face produces the exact same 24-quad spherical mesh as splitting each octahedron face into 3 quads.';
+        return 'Dual polyhedron: Octahedron. Its even grid divisions (2×2, 4×4, 6×6…) are geometrically identical to Octahedron (24, 96, 216… pieces), while its odd grid divisions (3×3 = 54, 5×5 = 150…) are unique to Cube.';
       case 'tetrahedron':
         return 'Dual polyhedron: Tetrahedron (self-dual). With 4 vertices and 4 faces, swapping faces and vertices produces another regular tetrahedron—the only self-dual Platonic solid.';
       case 'triacontahedron':
@@ -913,9 +913,9 @@ export function getLocalizedSubdivisionDualInfo(
 
   switch (method) {
     case 'octahedron':
-      return '双対多面体：立方体（正六面体）。このゲーム内の「立方体」と全ピース数で幾何学的に同一の分割になります。正八面体の各面3分割（24四角形）と立方体の各面2×2分割が完全に一致します。';
+      return '双対多面体：立方体（正六面体）。このゲーム内の「立方体」の偶数分割（2×2・4×4・6×6…）と幾何学的に同一の分割になります。正八面体の各面3分割（24四角形）と立方体の各面2×2分割が完全に一致します。';
     case 'cube':
-      return '双対多面体：正八面体。このゲーム内の「正八面体」と全ピース数で幾何学的に同一の分割になります。立方体の各面2×2分割と正八面体の各面3分割（24四角形）が完全に一致します。';
+      return '双対多面体：正八面体。立方体の偶数分割（2×2＝24・4×4＝96・6×6＝216…）は「正八面体」と幾何学的に完全に一致し、奇数分割（3×3＝54・5×5＝150…）は立方体固有の分割になります。';
     case 'tetrahedron':
       return '双対多面体：正四面体（自己双対）。頂点と面がどちらも4つずつあり、面と頂点を入れ替えても再び同じ正四面体になる唯一のプラトン立体です。';
     case 'triacontahedron':
@@ -1091,6 +1091,8 @@ export interface UiStrings {
   otherVariationsLabel: string;
   otherVariationsSub: (count: number) => string;
   otherVariationsDropdownAria: string;
+  anySubdivisionLabel: string;
+  anySubdivisionSub: string;
   otherSubdivisionsLabel: string;
   otherSubdivisionsSub: (count: number) => string;
   otherSubdivisionsDropdownAria: string;
@@ -1168,6 +1170,11 @@ export interface UiStrings {
   pauseRotationDescOrbit: string;
   pauseLevelNorth: string;
   pauseHintLabel: string;
+  pauseHintDetailsLabel: string;
+  hintOptGrid: string;
+  hintOptCore: string;
+  hintOptGlow: string;
+  hintOptAnswer: string;
   pausePlacedBordersLabel: string;
   pauseLandmarkLabel: string;
   pauseLandmarkAll: string;
@@ -1260,6 +1267,8 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     otherVariationsLabel: 'その他',
     otherVariationsSub: (count) => `${count}種類`,
     otherVariationsDropdownAria: 'その他の地球バリエーションを選択',
+    anySubdivisionLabel: '指定なし',
+    anySubdivisionSub: '全手法',
     otherSubdivisionsLabel: 'その他',
     otherSubdivisionsSub: (count) => `${count}種類`,
     otherSubdivisionsDropdownAria: 'その他の分割手法を選択',
@@ -1332,6 +1341,11 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     pauseRotationDescOrbit: '北極を上にした安定操作（北極・南極付近で上下回転が止まります）',
     pauseLevelNorth: '北を上へ戻す',
     pauseHintLabel: 'ヒント表示',
+    pauseHintDetailsLabel: 'ヒント項目（個別設定）',
+    hintOptGrid: '分割線ガイド',
+    hintOptCore: '下絵の明るさ',
+    hintOptGlow: '接近発光',
+    hintOptAnswer: '正解の場所',
     pausePlacedBordersLabel: '配置済み境界線',
     pauseLandmarkLabel: 'ランドマーク解説',
     pauseLandmarkAll: 'すべて表示',
@@ -1416,6 +1430,8 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     otherVariationsLabel: 'Other',
     otherVariationsSub: (count) => `${count} styles`,
     otherVariationsDropdownAria: 'Select other Earth variations',
+    anySubdivisionLabel: 'Any',
+    anySubdivisionSub: 'All methods',
     otherSubdivisionsLabel: 'Other',
     otherSubdivisionsSub: (count) => `${count} methods`,
     otherSubdivisionsDropdownAria: 'Select other subdivision methods',
@@ -1488,6 +1504,11 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     pauseRotationDescOrbit: 'Keeps North Pole upright (vertical rotation stops near the poles)',
     pauseLevelNorth: 'Align North Up',
     pauseHintLabel: 'Hints',
+    pauseHintDetailsLabel: 'Hint Options',
+    hintOptGrid: 'Grid Lines',
+    hintOptCore: 'Bright Base',
+    hintOptGlow: 'Target Glow',
+    hintOptAnswer: 'Show Answer',
     pausePlacedBordersLabel: 'Placed Borders',
     pauseLandmarkLabel: 'Landmark Info',
     pauseLandmarkAll: 'All',
@@ -1572,6 +1593,8 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     otherVariationsLabel: 'Autres',
     otherVariationsSub: (count) => `${count} styles`,
     otherVariationsDropdownAria: 'Choisir une autre variante de la Terre',
+    anySubdivisionLabel: 'Libre',
+    anySubdivisionSub: 'Toutes',
     otherSubdivisionsLabel: 'Autres',
     otherSubdivisionsSub: (count) => `${count} méthodes`,
     otherSubdivisionsDropdownAria: 'Choisir une autre méthode de subdivision',
@@ -1644,6 +1667,11 @@ const UI_STRINGS: Record<Language, UiStrings> = {
     pauseRotationDescOrbit: 'Garde le pôle Nord en haut (la rotation verticale s’arrête près des pôles)',
     pauseLevelNorth: 'Remettre le Nord en haut',
     pauseHintLabel: 'Indices',
+    pauseHintDetailsLabel: 'Options d’indices',
+    hintOptGrid: 'Grille',
+    hintOptCore: 'Fond clair',
+    hintOptGlow: 'Halo cible',
+    hintOptAnswer: 'Réponse',
     pausePlacedBordersLabel: 'Bordures posées',
     pauseLandmarkLabel: 'Infos repères',
     pauseLandmarkAll: 'Tout',

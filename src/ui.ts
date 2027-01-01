@@ -29,6 +29,7 @@ import { LandmarkViewerController } from './landmarkViewer';
 import {
   APP_VERSION,
   SUBDIVISION_METHODS,
+  getAllSubdivisionPieceOptions,
   getCustomSubdivisionSpec,
   getMultiplierForPieceCount,
   getPieceCountForMultiplier,
@@ -37,6 +38,7 @@ import {
   type GameStateSnapshot,
   type GlobeTheme,
   type GlobeVariation,
+  type HintFeatureKey,
   type LandmarkFontSize,
   type LandmarkToastMode,
   type PieceCount,
@@ -45,8 +47,11 @@ import {
   type TrayFilter,
 } from './types';
 
+type SubdivisionSelectionMode = 'any' | SubdivisionMethod;
+
 const MENU_TIP_INTERVAL_MS = 30_000;
 const OTHER_SUBDIVISION_METHODS: readonly SubdivisionMethod[] = [
+  'octahedron',
   'cube',
   'triacontahedron',
   'icosahedron',
@@ -67,10 +72,11 @@ export class GameUI {
   private activeFilter: TrayFilter = 'all';
   private activeTheme: GlobeTheme = 'earth';
   private activeVariation: GlobeVariation = 'standard';
-  private activeSubdivision: SubdivisionMethod | null = null;
+  private subdivisionSelectionMode: SubdivisionSelectionMode = 'any';
+  private activeSubdivision: SubdivisionSelectionMode | null = null;
   private renderedVariationTheme: GlobeTheme | null = null;
   private renderedSubdivisionDropdownLang: Language | null = null;
-  private lastDropdownPieceCount = new Map<SubdivisionMethod, PieceCount>();
+  private lastDropdownPieceCount = new Map<SubdivisionSelectionMode, PieceCount>();
   private trayZoomed = false;
   private wasCompleted = false;
   private toastTimeout: number | null = null;
@@ -142,6 +148,8 @@ export class GameUI {
   private pauseSeBtn: HTMLButtonElement;
   private pauseFocusBtn: HTMLButtonElement;
   private pauseHintButtons: NodeListOf<HTMLButtonElement>;
+  private pauseHintDetailsWrap: HTMLElement;
+  private pauseHintFeatureButtons: NodeListOf<HTMLButtonElement>;
   private pausePlacedBordersButtons: NodeListOf<HTMLButtonElement>;
   private pauseLandmarkModeButtons: NodeListOf<HTMLButtonElement>;
   private pauseLandmarkFontWrap: HTMLElement;
@@ -296,6 +304,10 @@ export class GameUI {
     this.pauseSeBtn = document.getElementById('btn-pause-se') as HTMLButtonElement;
     this.pauseFocusBtn = document.getElementById('btn-pause-focus') as HTMLButtonElement;
     this.pauseHintButtons = document.querySelectorAll<HTMLButtonElement>('[data-pause-hint]');
+    this.pauseHintDetailsWrap = document.getElementById('pause-hint-details-wrap')!;
+    this.pauseHintFeatureButtons = document.querySelectorAll<HTMLButtonElement>(
+      '[data-hint-feature]',
+    );
     this.pausePlacedBordersButtons = document.querySelectorAll<HTMLButtonElement>(
       '[data-pause-placed-borders]',
     );
@@ -515,7 +527,9 @@ export class GameUI {
     setText('title-subtitle', s.gameSubtitle);
     const titleVersionEl = document.getElementById('title-version');
     if (titleVersionEl) {
-      titleVersionEl.textContent = APP_VERSION;
+      titleVersionEl.textContent = APP_VERSION.startsWith('Build')
+        ? APP_VERSION
+        : `Build: ${APP_VERSION}`;
       titleVersionEl.setAttribute('aria-label', s.titleVersionAria(APP_VERSION));
     }
     setText('label-theme', s.sectionTheme);
@@ -541,12 +555,18 @@ export class GameUI {
 
     // Subdivision cards
     document.querySelectorAll<HTMLButtonElement>('[data-subdivision]').forEach((btn) => {
-      const method = btn.dataset.subdivision as SubdivisionMethod;
-      const meta = SUBDIVISION_TEXTS[lang][method];
-      if (!meta) return;
+      const raw = btn.dataset.subdivision;
       const numEl = btn.querySelector('.choice-num');
       const subEl = btn.querySelector('.choice-sub');
       const badgeEl = btn.querySelector('.piece-info-btn');
+      if (raw === 'any') {
+        if (numEl) numEl.textContent = s.anySubdivisionLabel;
+        if (subEl) subEl.textContent = s.anySubdivisionSub;
+        return;
+      }
+      const method = raw as SubdivisionMethod;
+      const meta = SUBDIVISION_TEXTS[lang][method];
+      if (!meta) return;
       if (numEl) numEl.textContent = meta.label;
       if (subEl) subEl.textContent = meta.subtitle;
       if (badgeEl) badgeEl.setAttribute('aria-label', s.infoBadgeAria);
@@ -626,6 +646,23 @@ export class GameUI {
     setText('pause-hint-label', s.pauseHintLabel);
     this.pauseHintButtons.forEach((btn) => {
       btn.textContent = btn.dataset.pauseHint === 'on' ? s.hintOnShort : s.hintOffShort;
+    });
+    setText('pause-hint-details-label', s.pauseHintDetailsLabel);
+    this.pauseHintDetailsWrap
+      .querySelector('.pause-hint-chips')
+      ?.setAttribute('aria-label', s.pauseHintDetailsLabel);
+    this.pauseHintFeatureButtons.forEach((btn) => {
+      const f = btn.dataset.hintFeature;
+      const labelEl = btn.querySelector('.chip-label');
+      if (!labelEl) return;
+      labelEl.textContent =
+        f === 'gridLines'
+          ? s.hintOptGrid
+          : f === 'coreHighlight'
+            ? s.hintOptCore
+            : f === 'proximityGlow'
+              ? s.hintOptGlow
+              : s.hintOptAnswer;
     });
     setText('pause-placed-borders-label', s.pausePlacedBordersLabel);
     document
@@ -1123,10 +1160,11 @@ export class GameUI {
     return badge;
   }
 
-  private renderSubdivisionDropdown(activeMethod: SubdivisionMethod): void {
+  private renderSubdivisionDropdown(selectionMode: SubdivisionSelectionMode): void {
     const lang = this.currentLang;
     const s = t(lang);
-    const isOtherActive = OTHER_SUBDIVISION_METHODS.includes(activeMethod);
+    const isOtherActive =
+      selectionMode !== 'any' && OTHER_SUBDIVISION_METHODS.includes(selectionMode);
 
     if (this.renderedSubdivisionDropdownLang !== lang) {
       this.renderedSubdivisionDropdownLang = lang;
@@ -1172,6 +1210,7 @@ export class GameUI {
           }
           this.closeSubdivisionDropdown();
           this.hideInfoTooltip(undefined, true);
+          this.subdivisionSelectionMode = method;
           this.game.setConfig({ subdivisionMethod: method });
         });
 
@@ -1182,7 +1221,7 @@ export class GameUI {
     this.otherSubdivisionCardEl.classList.toggle('active', isOtherActive);
     this.otherSubdivisionCardEl.classList.toggle('has-info-badge', isOtherActive);
     if (isOtherActive) {
-      const activeText = SUBDIVISION_TEXTS[lang][activeMethod];
+      const activeText = SUBDIVISION_TEXTS[lang][selectionMode];
       this.otherSubdivisionNumEl.textContent = activeText.label;
       this.otherSubdivisionSubEl.textContent = activeText.subtitle;
       if (this.otherSubdivisionInfoBadgeEl) {
@@ -1201,7 +1240,7 @@ export class GameUI {
       .querySelectorAll<HTMLButtonElement>('[data-subdivision-dropdown-option]')
       .forEach((optBtn) => {
         const isSelected =
-          isOtherActive && optBtn.dataset.subdivisionDropdownOption === activeMethod;
+          isOtherActive && optBtn.dataset.subdivisionDropdownOption === selectionMode;
         optBtn.classList.toggle('active', isSelected);
         optBtn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
       });
@@ -1396,34 +1435,71 @@ export class GameUI {
     }
   }
 
-  private renderPieceCountCards(method: SubdivisionMethod, activeCount: PieceCount): void {
+  private renderPieceCountCards(
+    selectionMode: SubdivisionSelectionMode,
+    actualMethod: SubdivisionMethod,
+    activeCount: PieceCount,
+  ): void {
     const lang = this.currentLang;
     const s = t(lang);
-    const meta = SUBDIVISION_METHODS[method] ?? SUBDIVISION_METHODS.octahedron;
-    const subText = SUBDIVISION_TEXTS[lang][method] ?? SUBDIVISION_TEXTS[lang].octahedron;
-    this.pieceCountLabelEl.textContent = s.sectionPieceCount(subText.label, subText.subtitle);
+    const isAnyMode = selectionMode === 'any';
 
-    const isQuickOption = meta.quickOptions.some((o) => o.count === activeCount);
-    const isPresetInDropdown = meta.dropdownOptions.some((o) => o.count === activeCount);
+    let quickItems: { count: PieceCount; method: SubdivisionMethod; subText: string }[];
+    let dropdownItems: { count: PieceCount; method: SubdivisionMethod; subText: string }[];
+
+    if (isAnyMode) {
+      this.pieceCountLabelEl.textContent = s.sectionPieceCount(
+        s.anySubdivisionLabel,
+        s.anySubdivisionSub,
+      );
+      const anyOpts = getAllSubdivisionPieceOptions(250);
+      quickItems = anyOpts.quickOptions.map((o) => ({
+        count: o.count,
+        method: o.method,
+        subText: SUBDIVISION_TEXTS[lang][o.method]?.label ?? SUBDIVISION_METHODS[o.method].label,
+      }));
+      dropdownItems = anyOpts.dropdownOptions.map((o) => ({
+        count: o.count,
+        method: o.method,
+        subText: SUBDIVISION_TEXTS[lang][o.method]?.label ?? SUBDIVISION_METHODS[o.method].label,
+      }));
+    } else {
+      const meta = SUBDIVISION_METHODS[selectionMode] ?? SUBDIVISION_METHODS.octahedron;
+      const subText = SUBDIVISION_TEXTS[lang][selectionMode] ?? SUBDIVISION_TEXTS[lang].octahedron;
+      this.pieceCountLabelEl.textContent = s.sectionPieceCount(subText.label, subText.subtitle);
+      quickItems = meta.quickOptions.map((o) => ({
+        count: o.count,
+        method: selectionMode,
+        subText: getPerFaceSplitLabel(selectionMode, o.count, lang),
+      }));
+      dropdownItems = meta.dropdownOptions.map((o) => ({
+        count: o.count,
+        method: selectionMode,
+        subText: getPerFaceSplitLabel(selectionMode, o.count, lang),
+      }));
+    }
+
+    const isQuickOption = quickItems.some((o) => o.count === activeCount);
+    const isPresetInDropdown = dropdownItems.some((o) => o.count === activeCount);
     const isCustomCount = !isQuickOption && !isPresetInDropdown;
     const isInDropdown = isPresetInDropdown || isCustomCount;
     if (isInDropdown) {
-      this.lastDropdownPieceCount.set(method, activeCount);
+      this.lastDropdownPieceCount.set(selectionMode, activeCount);
     }
     const dropdownValue =
-      this.lastDropdownPieceCount.get(method) ?? meta.dropdownOptions[0]?.count ?? activeCount;
-    this.currentDropdownValue = meta.dropdownOptions.length > 0 ? dropdownValue : null;
+      this.lastDropdownPieceCount.get(selectionMode) ?? dropdownItems[0]?.count ?? activeCount;
+    this.currentDropdownValue = dropdownItems.length > 0 ? dropdownValue : null;
 
-    if (this.activeSubdivision !== method) {
-      this.activeSubdivision = method;
+    if (this.activeSubdivision !== selectionMode) {
+      this.activeSubdivision = selectionMode;
       this.closePieceDropdown();
       this.pieceDropdownAnchor = null;
       this.pieceCardsEl.innerHTML = '';
       this.pieceDropdownMenuEl.innerHTML = '';
-      const totalCards = meta.quickOptions.length + (meta.dropdownOptions.length > 0 ? 1 : 0);
+      const totalCards = quickItems.length + (dropdownItems.length > 0 ? 1 : 0);
       this.pieceCardsEl.classList.toggle('cols-2', totalCards === 2);
 
-      for (const opt of meta.quickOptions) {
+      for (const opt of quickItems) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'choice-card';
@@ -1435,7 +1511,7 @@ export class GameUI {
 
         const subEl = document.createElement('span');
         subEl.className = 'choice-sub';
-        subEl.textContent = getPerFaceSplitLabel(method, opt.count, lang);
+        subEl.textContent = opt.subText;
 
         btn.appendChild(numEl);
         btn.appendChild(subEl);
@@ -1444,13 +1520,17 @@ export class GameUI {
           this.closePieceDropdown();
           this.game.sound.playUi();
           this.hideInfoTooltip(undefined, true);
-          this.game.setConfig({ pieceCount: opt.count });
+          if (isAnyMode) {
+            this.game.setConfig({ subdivisionMethod: opt.method, pieceCount: opt.count });
+          } else {
+            this.game.setConfig({ pieceCount: opt.count });
+          }
         });
 
         this.pieceCardsEl.appendChild(btn);
       }
 
-      if (meta.dropdownOptions.length > 0) {
+      if (dropdownItems.length > 0) {
         const cardBtn = document.createElement('button');
         cardBtn.type = 'button';
         cardBtn.id = 'btn-high-pieces';
@@ -1492,7 +1572,7 @@ export class GameUI {
         this.pieceDropdownAnchor = cardBtn;
         this.pieceCardsEl.appendChild(cardBtn);
 
-        for (const opt of meta.dropdownOptions) {
+        for (const opt of dropdownItems) {
           const optBtn = document.createElement('button');
           optBtn.type = 'button';
           optBtn.className = 'piece-dropdown-option';
@@ -1506,18 +1586,22 @@ export class GameUI {
 
           const optSub = document.createElement('span');
           optSub.className = 'piece-dropdown-option-sub';
-          optSub.textContent = getPerFaceSplitLabel(method, opt.count, lang);
+          optSub.textContent = opt.subText;
 
           optBtn.appendChild(optNum);
           optBtn.appendChild(optSub);
 
           optBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            this.lastDropdownPieceCount.set(method, opt.count);
+            this.lastDropdownPieceCount.set(selectionMode, opt.count);
             this.closePieceDropdown();
             this.hideInfoTooltip(undefined, true);
             this.game.sound.playUi();
-            this.game.setConfig({ pieceCount: opt.count });
+            if (isAnyMode) {
+              this.game.setConfig({ subdivisionMethod: opt.method, pieceCount: opt.count });
+            } else {
+              this.game.setConfig({ pieceCount: opt.count });
+            }
           });
 
           this.pieceDropdownMenuEl.appendChild(optBtn);
@@ -1569,7 +1653,14 @@ export class GameUI {
     if (dropdownCard && numEl && subEl) {
       dropdownCard.classList.toggle('active', isInDropdown);
       numEl.textContent = s.pieceCountText(dropdownValue);
-      subEl.textContent = getPerFaceSplitLabel(method, dropdownValue, lang);
+      if (isAnyMode) {
+        const matchedOpt = dropdownItems.find((o) => o.count === dropdownValue);
+        const displayMethod = matchedOpt?.method ?? actualMethod;
+        subEl.textContent =
+          SUBDIVISION_TEXTS[lang][displayMethod]?.label ?? SUBDIVISION_METHODS[displayMethod].label;
+      } else {
+        subEl.textContent = getPerFaceSplitLabel(selectionMode, dropdownValue, lang);
+      }
 
       this.pieceDropdownMenuEl
         .querySelectorAll<HTMLButtonElement>('[data-piece-dropdown-option]')
@@ -1787,7 +1878,19 @@ export class GameUI {
 
     // Subdivision method selector cards (direct buttons + "Other" dropdown)
     document.querySelectorAll<HTMLButtonElement>('[data-subdivision]').forEach((btn) => {
-      const subdivisionMethod = btn.dataset.subdivision as SubdivisionMethod;
+      const raw = btn.dataset.subdivision;
+      if (raw === 'any') {
+        btn.addEventListener('click', () => {
+          this.closeSubdivisionDropdown();
+          this.game.sound.playUi();
+          this.hideInfoTooltip(undefined, true);
+          this.subdivisionSelectionMode = 'any';
+          const snap = this.game.getSnapshot();
+          this.syncState(snap);
+        });
+        return;
+      }
+      const subdivisionMethod = raw as SubdivisionMethod;
       const getDualInfo = () => getLocalizedSubdivisionDualInfo(subdivisionMethod, this.currentLang);
       if (getDualInfo()) {
         btn.appendChild(this.createPieceInfoBadge(btn, getDualInfo, subdivisionMethod));
@@ -1801,11 +1904,13 @@ export class GameUI {
           return;
         }
         this.hideInfoTooltip(undefined, true);
+        this.subdivisionSelectionMode = subdivisionMethod;
         this.game.setConfig({ subdivisionMethod });
       });
     });
 
     const getActiveOtherSubdivision = (): SubdivisionMethod | null => {
+      if (this.subdivisionSelectionMode === 'any') return null;
       const current = this.game.getSnapshot().subdivisionMethod;
       return OTHER_SUBDIVISION_METHODS.includes(current) ? current : null;
     };
@@ -1936,6 +2041,22 @@ export class GameUI {
         const enabled = this.game.toggleHint();
         const s = t(this.currentLang);
         this.showToast(enabled ? s.toastHintOn : s.toastHintOff);
+      });
+    });
+
+    this.pauseHintFeatureButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = btn.dataset.hintFeature;
+        if (
+          raw !== 'gridLines' &&
+          raw !== 'coreHighlight' &&
+          raw !== 'proximityGlow' &&
+          raw !== 'answerButton'
+        ) {
+          return;
+        }
+        this.game.sound.playUi();
+        this.game.toggleHintFeature(raw as HintFeatureKey);
       });
     });
 
@@ -2473,12 +2594,14 @@ export class GameUI {
       }
     }
 
+    const selectionMode: SubdivisionSelectionMode =
+      this.subdivisionSelectionMode === 'any' ? 'any' : snap.subdivisionMethod;
     document.querySelectorAll<HTMLButtonElement>('[data-subdivision]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.subdivision === snap.subdivisionMethod);
+      btn.classList.toggle('active', btn.dataset.subdivision === selectionMode);
     });
-    this.renderSubdivisionDropdown(snap.subdivisionMethod);
+    this.renderSubdivisionDropdown(selectionMode);
 
-    this.renderPieceCountCards(snap.subdivisionMethod, snap.pieceCount);
+    this.renderPieceCountCards(selectionMode, snap.subdivisionMethod, snap.pieceCount);
 
     const isTimeAttack = snap.mode === 'timeattack';
     this.timeAttackToggleBtn.classList.toggle('active', isTimeAttack);
@@ -2550,6 +2673,20 @@ export class GameUI {
       btn.classList.toggle('active', isActive);
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
+    this.pauseHintDetailsWrap.classList.toggle('hidden', !snap.hintEnabled);
+    this.pauseHintFeatureButtons.forEach((btn) => {
+      const f = btn.dataset.hintFeature;
+      const isActive =
+        f === 'gridLines'
+          ? snap.hintGridLines
+          : f === 'coreHighlight'
+            ? snap.hintCoreHighlight
+            : f === 'proximityGlow'
+              ? snap.hintProximityGlow
+              : snap.hintAnswerButton;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
     this.pausePlacedBordersButtons.forEach((btn) => {
       const isActive = (btn.dataset.pausePlacedBorders === 'on') === snap.showPlacedBorders;
       btn.classList.toggle('active', isActive);
@@ -2567,8 +2704,9 @@ export class GameUI {
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
     this.landmarkToastListEl.dataset.fontSize = snap.landmarkFontSize;
-    this.hudFocusBtn.classList.toggle('hidden', !snap.hintEnabled || snap.completed);
-    this.pauseFocusBtn.classList.toggle('hidden', !snap.hintEnabled || snap.completed);
+    const showAnswerBtn = snap.hintEnabled && snap.hintAnswerButton && !snap.completed;
+    this.hudFocusBtn.classList.toggle('hidden', !showAnswerBtn);
+    this.pauseFocusBtn.classList.toggle('hidden', !showAnswerBtn);
 
     const contrastPct = Math.round(Math.max(0, Math.min(1, snap.baseContrast)) * 100);
     if (this.hudContrastSlider.value !== String(contrastPct)) {
@@ -2924,6 +3062,7 @@ export class GameUI {
       linkBadgeEl.className = 'hud-toast-link-badge';
 
       linkEl.appendChild(linkTextEl);
+      linkEl.appendChild(document.createTextNode(' '));
       linkEl.appendChild(linkBadgeEl);
       titleEl.appendChild(linkEl);
 

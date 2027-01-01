@@ -50,6 +50,7 @@ import {
   type GeoidMultipliers,
   type GlobeTheme,
   type GlobeVariation,
+  type HintFeatureKey,
   type LandmarkFontSize,
   type LandmarkToastMode,
   type PersistedConfig,
@@ -125,6 +126,48 @@ function saveLandmarkPrefs(mode: LandmarkToastMode, fontSize: LandmarkFontSize):
 const INITIAL_LANDMARK_PREFS = loadLandmarkPrefs();
 const INITIAL_SHOW_PLACED_BORDERS = loadPlacedBordersPref();
 
+const HINT_DETAILS_STORAGE_KEY = 'globe_puzzle_hint_details_v1';
+
+interface HintDetailPrefs {
+  hintGridLines: boolean;
+  hintCoreHighlight: boolean;
+  hintProximityGlow: boolean;
+  hintAnswerButton: boolean;
+}
+
+function loadHintDetailPrefs(): HintDetailPrefs {
+  try {
+    const raw = window.localStorage?.getItem(HINT_DETAILS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<Record<keyof HintDetailPrefs, unknown>>;
+      return {
+        hintGridLines: typeof parsed.hintGridLines === 'boolean' ? parsed.hintGridLines : true,
+        hintCoreHighlight: typeof parsed.hintCoreHighlight === 'boolean' ? parsed.hintCoreHighlight : true,
+        hintProximityGlow: typeof parsed.hintProximityGlow === 'boolean' ? parsed.hintProximityGlow : true,
+        hintAnswerButton: typeof parsed.hintAnswerButton === 'boolean' ? parsed.hintAnswerButton : true,
+      };
+    }
+  } catch {
+    // Ignore storage access failures
+  }
+  return {
+    hintGridLines: true,
+    hintCoreHighlight: true,
+    hintProximityGlow: true,
+    hintAnswerButton: true,
+  };
+}
+
+function saveHintDetailPrefs(prefs: HintDetailPrefs): void {
+  try {
+    window.localStorage?.setItem(HINT_DETAILS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage access failures
+  }
+}
+
+const INITIAL_HINT_DETAILS = loadHintDetailPrefs();
+
 const DEFAULT_CONFIG: GameConfig = {
   pieceCount: 96,
   subdivisionMethod: 'octahedron',
@@ -132,6 +175,10 @@ const DEFAULT_CONFIG: GameConfig = {
   theme: 'earth',
   variation: 'standard',
   hintEnabled: true,
+  hintGridLines: INITIAL_HINT_DETAILS.hintGridLines,
+  hintCoreHighlight: INITIAL_HINT_DETAILS.hintCoreHighlight,
+  hintProximityGlow: INITIAL_HINT_DETAILS.hintProximityGlow,
+  hintAnswerButton: INITIAL_HINT_DETAILS.hintAnswerButton,
   baseContrast: 0.5,
   baseBlur: 0.5,
   baseBlurMode: 'gaussian',
@@ -1874,7 +1921,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
 
     // Hint grid lines on the globe core
     this.gridLines = new THREE.LineSegments(built.gridLineGeometry, this.gridLineMaterial);
-    this.gridLines.visible = !assembledPreview && this.config.hintEnabled;
+    this.gridLines.visible = !assembledPreview && this.isHintGridLinesActive();
     this.globeGroup.add(this.gridLines);
 
     // Temporary surface jigsaw boundary lines for the menu screen preview
@@ -2015,7 +2062,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
   private updateCoreAppearance(): void {
     if (this.gridLines) {
       this.gridLines.visible =
-        this.uiScreen === 'playing' && !this.completed && this.config.hintEnabled;
+        this.uiScreen === 'playing' && !this.completed && this.isHintGridLinesActive();
     }
     if (this.previewLines) {
       this.previewLines.visible = this.uiScreen === 'title';
@@ -2038,7 +2085,8 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
             : 0;
     this.coreContrastUniforms.uSaturation.value = s;
 
-    if (this.config.hintEnabled) {
+    const coreHighlight = this.isHintCoreHighlightActive();
+    if (coreHighlight) {
       this.coreMaterial.color.setHex(0xffffff);
     } else {
       this.coreMaterial.color
@@ -2048,7 +2096,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
 
     // Interpolate emissive intensity smoothly between v4 (0.0) and v5 (0.14 hint ON / 0.10 hint OFF);
     // keep emissive lower in Geoid mode so raking directional terrain shadows stay crisp.
-    const highEmissive = this.config.hintEnabled ? 0.14 : 0.10;
+    const highEmissive = coreHighlight ? 0.14 : 0.10;
     const geoidEmissiveScale = this.isGeoidActive ? 0.45 : 1.0;
     this.coreMaterial.emissiveIntensity = highEmissive * t * geoidEmissiveScale;
   }
@@ -2386,17 +2434,87 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
     this.emitState();
   }
 
+  private isHintGridLinesActive(): boolean {
+    return this.config.hintEnabled && this.config.hintGridLines;
+  }
+
+  private isHintCoreHighlightActive(): boolean {
+    return this.config.hintEnabled && this.config.hintCoreHighlight;
+  }
+
+  private isHintProximityGlowActive(): boolean {
+    return this.config.hintEnabled && this.config.hintProximityGlow;
+  }
+
+  private isHintAnswerButtonActive(): boolean {
+    return this.config.hintEnabled && this.config.hintAnswerButton;
+  }
+
+  private persistHintDetailPrefs(): void {
+    saveHintDetailPrefs({
+      hintGridLines: this.config.hintGridLines,
+      hintCoreHighlight: this.config.hintCoreHighlight,
+      hintProximityGlow: this.config.hintProximityGlow,
+      hintAnswerButton: this.config.hintAnswerButton,
+    });
+  }
+
   toggleHint(): boolean {
     this.config.hintEnabled = !this.config.hintEnabled;
+    if (
+      this.config.hintEnabled &&
+      !this.config.hintGridLines &&
+      !this.config.hintCoreHighlight &&
+      !this.config.hintProximityGlow &&
+      !this.config.hintAnswerButton
+    ) {
+      this.config.hintGridLines = true;
+      this.config.hintCoreHighlight = true;
+      this.config.hintProximityGlow = true;
+      this.config.hintAnswerButton = true;
+      this.persistHintDetailPrefs();
+    }
     this.records.lastConfig = toPersistedConfig(this.config);
     void saveState(STORAGE_KEY, this.records);
     this.updateCoreAppearance();
+    if (!this.isHintProximityGlowActive() && this.hintPulseTimer <= 0) {
+      this.slotGlowMaterial.uniforms.uIntensity.value = 0;
+    }
     this.sound.playUi();
     if (this.uiScreen === 'playing' && !this.completed) {
       this.saveCurrentProgress();
     }
     this.emitState();
     return this.config.hintEnabled;
+  }
+
+  toggleHintFeature(feature: HintFeatureKey): boolean {
+    let next = true;
+    switch (feature) {
+      case 'gridLines':
+        this.config.hintGridLines = !this.config.hintGridLines;
+        next = this.config.hintGridLines;
+        break;
+      case 'coreHighlight':
+        this.config.hintCoreHighlight = !this.config.hintCoreHighlight;
+        next = this.config.hintCoreHighlight;
+        break;
+      case 'proximityGlow':
+        this.config.hintProximityGlow = !this.config.hintProximityGlow;
+        next = this.config.hintProximityGlow;
+        if (!next && this.hintPulseTimer <= 0) {
+          this.slotGlowMaterial.uniforms.uIntensity.value = 0;
+        }
+        break;
+      case 'answerButton':
+        this.config.hintAnswerButton = !this.config.hintAnswerButton;
+        next = this.config.hintAnswerButton;
+        break;
+    }
+    this.persistHintDetailPrefs();
+    this.updateCoreAppearance();
+    this.emitState();
+    return next;
   }
 
   startGame(overrideConfig?: Partial<GameConfig>): void {
@@ -2560,6 +2678,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
    */
   focusHintForSelected(): void {
     if (this.uiScreen !== 'playing') return;
+    if (!this.isHintAnswerButtonActive()) return;
     const id = this.selectedPieceId ?? this.pieceOrder.find((pid) => !this.pieces[pid]?.placed) ?? null;
     if (id === null) return;
 
@@ -2912,7 +3031,7 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       p.mesh.visible = true;
 
       // Update glowing target hint intensity
-      if (this.config.hintEnabled && angle < hintAngle) {
+      if (this.isHintProximityGlowActive() && angle < hintAngle) {
         const proximity = 1 - angle / hintAngle;
         this.slotGlowMaterial.uniforms.uIntensity.value = Math.min(1, 0.25 + proximity * 0.95);
       } else if (this.hintPulseTimer > 0) {
@@ -3744,6 +3863,10 @@ export class SphericalJigsawGame extends EventEmitter<GameEvents> {
       theme: this.config.theme,
       variation: this.config.variation,
       hintEnabled: this.config.hintEnabled,
+      hintGridLines: this.config.hintGridLines,
+      hintCoreHighlight: this.config.hintCoreHighlight,
+      hintProximityGlow: this.config.hintProximityGlow,
+      hintAnswerButton: this.config.hintAnswerButton,
       baseContrast: this.config.baseContrast,
       baseBlur: this.config.baseBlur,
       baseBlurMode: this.config.baseBlurMode,

@@ -11,7 +11,7 @@ export interface SubdivisionCustomSpec {
 
 export const SUBDIVISION_CUSTOM_SPECS: Record<SubdivisionMethod, SubdivisionCustomSpec> = {
   octahedron: { baseQuadCount: 24, edgeBase: 2, minMultiplier: 1, maxMultiplier: 20 },
-  cube: { baseQuadCount: 6, edgeBase: 1, minMultiplier: 1, maxMultiplier: 40 },
+  cube: { baseQuadCount: 6, edgeBase: 1, minMultiplier: 2, maxMultiplier: 40 },
   tetrahedron: { baseQuadCount: 12, edgeBase: 2, minMultiplier: 1, maxMultiplier: 28 },
   triacontahedron: { baseQuadCount: 30, edgeBase: 1, minMultiplier: 1, maxMultiplier: 18 },
   icosahedron: { baseQuadCount: 60, edgeBase: 2, minMultiplier: 1, maxMultiplier: 12 },
@@ -91,11 +91,15 @@ export const SUBDIVISION_METHODS: Record<SubdivisionMethod, SubdivisionMethodMet
     defaultPieceCount: 96,
     quickOptions: [
       { count: 24, subLabel: '2分割/辺' },
-      { count: 96, subLabel: '4分割/辺' },
+      { count: 54, subLabel: '3分割/辺' },
     ],
     dropdownOptions: [
+      { count: 96, subLabel: '4分割/辺' },
+      { count: 150, subLabel: '5分割/辺' },
       { count: 216, subLabel: '6分割/辺' },
+      { count: 294, subLabel: '7分割/辺' },
       { count: 384, subLabel: '8分割/辺' },
+      { count: 486, subLabel: '9分割/辺' },
       { count: 600, subLabel: '10分割/辺' },
     ],
   },
@@ -175,6 +179,56 @@ export function getAllowedPieceCounts(method: SubdivisionMethod): PieceCount[] {
   ];
 }
 
+export interface AnySubdivisionPieceOption {
+  count: PieceCount;
+  method: SubdivisionMethod;
+}
+
+/**
+ * Canonical priority order when multiple subdivision methods share a piece count
+ * (e.g. octahedron & cube share 24, 96, 216 as geometrically identical duals).
+ */
+const ANY_SUBDIVISION_PRIORITY: readonly SubdivisionMethod[] = [
+  'octahedron',
+  'tetrahedron',
+  'triacontahedron',
+  'icosahedron',
+  'fullerene',
+  'cube',
+];
+
+const ANY_QUICK_COUNTS: readonly PieceCount[] = [12, 24];
+
+export function getAllSubdivisionPieceOptions(maxExclusive = 250): {
+  quickOptions: AnySubdivisionPieceOption[];
+  dropdownOptions: AnySubdivisionPieceOption[];
+} {
+  const countToMethod = new Map<PieceCount, SubdivisionMethod>();
+  for (const method of ANY_SUBDIVISION_PRIORITY) {
+    for (const count of getAllowedPieceCounts(method)) {
+      if (count < maxExclusive && !countToMethod.has(count)) {
+        countToMethod.set(count, method);
+      }
+    }
+  }
+
+  const quickSet = new Set<PieceCount>(ANY_QUICK_COUNTS);
+  const quickOptions: AnySubdivisionPieceOption[] = [];
+  for (const count of ANY_QUICK_COUNTS) {
+    const method = countToMethod.get(count);
+    if (method) {
+      quickOptions.push({ count, method });
+    }
+  }
+
+  const dropdownOptions: AnySubdivisionPieceOption[] = Array.from(countToMethod.entries())
+    .filter(([count]) => !quickSet.has(count))
+    .sort(([a], [b]) => a - b)
+    .map(([count, method]) => ({ count, method }));
+
+  return { quickOptions, dropdownOptions };
+}
+
 export function isValidSubdivisionMethod(v: unknown): v is SubdivisionMethod {
   return (
     v === 'octahedron' ||
@@ -251,6 +305,8 @@ export type BestTimes = Partial<Record<PieceCount, number | null>>;
 
 export type BaseBlurMode = 'standard' | 'gaussian' | 'luma_preserve' | 'box';
 
+export type HintFeatureKey = 'gridLines' | 'coreHighlight' | 'proximityGlow' | 'answerButton';
+
 export interface GameConfig {
   pieceCount: PieceCount;
   subdivisionMethod: SubdivisionMethod;
@@ -258,6 +314,10 @@ export interface GameConfig {
   theme: GlobeTheme;
   variation: GlobeVariation;
   hintEnabled: boolean;
+  hintGridLines: boolean;
+  hintCoreHighlight: boolean;
+  hintProximityGlow: boolean;
+  hintAnswerButton: boolean;
   baseContrast: number; // 0.0 (v4 soft) .. 1.0 (v5 high), default 0.5 (midpoint)
   baseBlur: number; // 0.0 (sharp) .. 1.0 (heavy blur), default 0.5
   baseBlurMode: BaseBlurMode; // 'standard' | 'gaussian' | 'luma_preserve' | 'box'
@@ -270,6 +330,10 @@ export interface GameConfig {
 
 export type PersistedConfig = Omit<
   GameConfig,
+  | 'hintGridLines'
+  | 'hintCoreHighlight'
+  | 'hintProximityGlow'
+  | 'hintAnswerButton'
   | 'baseContrast'
   | 'baseBlur'
   | 'baseBlurMode'
@@ -328,6 +392,10 @@ export interface GameStateSnapshot {
   theme: GlobeTheme;
   variation: GlobeVariation;
   hintEnabled: boolean;
+  hintGridLines: boolean;
+  hintCoreHighlight: boolean;
+  hintProximityGlow: boolean;
+  hintAnswerButton: boolean;
   baseContrast: number;
   baseBlur: number;
   baseBlurMode: BaseBlurMode;
